@@ -93,7 +93,7 @@ Execution receipts establish observed outcomes. Neither proves live revocation,
 trust admission, durable replay state, restored-state continuity, content truth,
 or a host's operational decision.
 
-## ES256 sibling coverage in 1.5.0
+## ES256 sibling coverage
 
 The [ES256 sibling](../../spec/bap-content-assertion-es256-v1.md) has its own `REQ-CAE1-`
 range and 223-case corpus. Structure, verification, digest, assembly, successor and separation

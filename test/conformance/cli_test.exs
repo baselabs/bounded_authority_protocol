@@ -59,8 +59,22 @@ defmodule BoundedAuthorityProtocol.Conformance.CliTest do
     assert Cli.run(["--corpus", @shipped_v3_corpus]) == 0
   end
 
-  test "the corpus dispatcher rejects non-map input" do
-    assert Corpus.load_any(:not_a_map) == {:error, :invalid}
+  test "the corpus dispatcher and every corpus loader reject non-map input" do
+    loaders = [
+      &Corpus.load_any/1,
+      &Corpus.load/1,
+      &Corpus.load_strict_ed25519/1,
+      &Corpus.load_producer_canonicality/1,
+      &Corpus.load_selector_float_zero/1,
+      &Corpus.load_string_or_uri/1,
+      &Corpus.load_local_loopback_http/1,
+      &Corpus.load_role_attestation/1,
+      &Corpus.load_content_assertion/1
+    ]
+
+    for loader <- loaders do
+      assert loader.(:not_a_map) == {:error, :invalid}, inspect(loader)
+    end
   end
 
   test "profile CLI reports all applicable Elixir verdicts and the SDK-owned census" do
