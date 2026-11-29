@@ -82,7 +82,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
       {:ex_doc, "~> 0.40.3", only: [:dev, :test], runtime: false},
       # Pre-1.0: a minor release can change validation, so take minors one Dependabot PR at
       # a time and let the corpus schema gates decide.
-      {:jsonschex, "~> 0.11.0", only: [:dev, :test], runtime: false},
+      {:jsonschex, "~> 0.12.0", only: [:dev, :test], runtime: false},
       {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false},
       # scripts/generate_sbom.exs runs through mix run --no-start and calls SBoM.CLI
       # after explicit startup; hex_core stays code-only so its :ssh dependency
