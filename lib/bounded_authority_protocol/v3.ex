@@ -302,6 +302,9 @@ defmodule BoundedAuthorityProtocol.V3 do
   @doc """
   Verifies a raw grant-and-proof envelope against server-derived expected context.
 
+  Derive the typed arguments once at the request boundary. Supply that binding in
+  `ExpectedRequest` and dispatch it after the host admits the request.
+
   ## Examples
 
       iex> BoundedAuthorityProtocol.V3.check_envelope(%{}, %{})

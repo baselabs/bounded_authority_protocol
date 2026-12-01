@@ -95,6 +95,7 @@ defmodule BapReader.MiddlewareTest do
     assert %Plug.Conn{} = verified
     refute verified.halted
     assert verified.state == :unset
+    assert verified.assigns.bounded_authority_arguments === proof.cast_arguments
     facts = verified.assigns.bounded_authority_facts
     assert facts.operation == proof.operation
     assert facts.invocation_id == proof.invocation_id
@@ -105,6 +106,14 @@ defmodule BapReader.MiddlewareTest do
       reject(%{conn | req_headers: List.keydelete(headers, name, 0)}, opts)
       reject(%{conn | req_headers: [{name, value} | headers]}, opts)
     end
+
+    # Both projections satisfy the grant selectors. Only the first matches the signed request.
+    second_projection = Map.put(binding[:params], "format", "csv")
+    {:ok, second_arguments} = V1.Json.from_term(second_projection, %{})
+    [%V1.Operation{selectors: selectors}] = grant.operations
+    assert :ok = V1.Selector.match_all(selectors, second_arguments, %{})
+    refute second_arguments === verified.assigns.bounded_authority_arguments
+    reject(%{conn | body_params: second_projection}, opts)
 
     reject(%{conn | body_params: Map.put(binding[:params], "rows", 500.0)}, opts)
     reject(%{conn | body_params: Map.put(binding[:params], "dataset", "salinity")}, opts)
@@ -143,5 +152,6 @@ defmodule BapReader.MiddlewareTest do
     assert rejected.resp_body == ""
     assert {401, _headers, ""} = Plug.Test.sent_resp(rejected)
     refute Map.has_key?(rejected.assigns, :bounded_authority_facts)
+    refute Map.has_key?(rejected.assigns, :bounded_authority_arguments)
   end
 end

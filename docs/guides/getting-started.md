@@ -177,7 +177,9 @@ declared types before tagging; whole floats keep their float tag.
 ### 4. Verify
 
 The service supplies everything: the trusted issuer key, the expected issuer and audience, the
-values it derived from the incoming request, the evaluation time, and the limits.
+values it derived from the incoming request, the evaluation time, and the limits. Bind the
+typed arguments once at the service boundary. This example reuses those arguments to model
+a holder signing the same request.
 
 ```elixir
 trusted = %TrustedIssuer{key_id: "issuer-2026-10", public_key: issuer_public}
@@ -206,7 +208,8 @@ credentials = %Credentials{grant: grant_compact, proof: proof_compact}
 
 The result is `{"restart_service", "grant-restart-001", :not_evaluated}`. `EnvelopeFacts`
 carries identifiers, digests, and times, never the raw signature, key, nonce, or arguments, and
-its `authorization` field is always `:not_evaluated`.
+its `authorization` field is always `:not_evaluated`. After host admission, dispatch with
+the same `arguments` binding supplied to `ExpectedRequest`.
 
 To check a grant on its own (for example when the holder registers it), use
 `verify_grant/3`:

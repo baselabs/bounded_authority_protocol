@@ -211,7 +211,9 @@ end
 ## Verify against host-derived request context
 
 Supply the trusted issuer and the method, target, invocation, operation, and tagged arguments
-derived by the service. Keep only the operation and non-authorization marker for display.
+derived by the service. Bind the typed arguments once. Use `arguments` in
+`ExpectedRequest` and pass that binding to dispatch after host admission. Display only
+the operation and non-authorization marker here.
 
 ```elixir
 expected = %ExpectedRequest{

@@ -401,6 +401,9 @@ defmodule BoundedAuthorityProtocol.V1 do
   operation. Returns `{:ok, %BoundedAuthorityProtocol.V1.EnvelopeFacts{authorization: :not_evaluated}}`
   or `{:error, :invalid}`. Replay reservation of the invocation id stays with the caller.
 
+  Derive the typed arguments once at the request boundary. Supply that binding in
+  `ExpectedRequest` and dispatch it after the host admits the request.
+
   ## Examples
 
       iex> BoundedAuthorityProtocol.V1.check_envelope(%{}, %{})

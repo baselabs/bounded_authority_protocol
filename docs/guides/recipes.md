@@ -83,8 +83,10 @@ defmodule MyAppWeb.BoundedAuthority do
 
   def call(conn, options) do
     case verify(conn, Map.merge(options, config()), System.os_time(:second)) do
-      {:ok, facts} ->
-        Plug.Conn.assign(conn, :bounded_authority_facts, facts)
+      {:ok, facts, arguments} ->
+        conn
+        |> Plug.Conn.assign(:bounded_authority_facts, facts)
+        |> Plug.Conn.assign(:bounded_authority_arguments, arguments)
 
       {:error, :invalid} ->
         conn |> Plug.Conn.send_resp(401, "") |> Plug.Conn.halt()
@@ -115,7 +117,10 @@ defmodule MyAppWeb.BoundedAuthority do
         bounds: %{}
       }
 
-      V1.check_envelope(%Credentials{grant: grant, proof: proof}, expected)
+      case V1.check_envelope(%Credentials{grant: grant, proof: proof}, expected) do
+        {:ok, facts} -> {:ok, facts, arguments}
+        {:error, :invalid} = error -> error
+      end
     else
       _rejected -> {:error, :invalid}
     end
@@ -141,9 +146,10 @@ end
 ```
 
 The value is `:ok`. In Phoenix, add the plug to a pipeline or a controller, then read
-`conn.assigns.bounded_authority_facts` in the action. The facts say the bytes verified; your
-action still reserves the issuer/grant/invocation execution identity atomically in shared durable
-storage, checks revocation of `facts.grant_id`, and decides. Keep that reservation through
+both assigns in the action. After checking revocation and applying host policy, register the
+issuer/grant/invocation execution identity atomically in shared durable storage. Dispatch with
+`conn.assigns.bounded_authority_arguments`, the same binding used in `ExpectedRequest`.
+Keep the execution identity through
 `facts.expires_at + maximum_permitted_clock_skew`, or retain an authoritative durable execution
 record longer. Proof freshness is not the retention period: a holder can sign a fresh proof
 carrying the same invocation while the grant remains valid. A restart or retry must not erase
@@ -214,7 +220,8 @@ options = %{
   issuer_keys: %{"issuer-2027-01" => issuer_public}
 }
 
-{:ok, facts} = MyAppWeb.BoundedAuthority.verify(conn, options, now)
+{:ok, facts, dispatch_arguments} = MyAppWeb.BoundedAuthority.verify(conn, options, now)
+^arguments = dispatch_arguments
 
 {facts.operation, facts.invocation_id,
  MyAppWeb.BoundedAuthority.verify(%{conn | body_params: %{params | "dataset" => "salinity"}}, options, now)}

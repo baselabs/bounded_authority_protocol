@@ -131,7 +131,8 @@ proof = %Proof{
 proof_signature = :crypto.sign(:eddsa, :none, proof_input.message, [holder_private, :ed25519])
 {:ok, proof_compact} = V1.assemble_compact(proof_input, proof_signature)
 
-# The service verifies the raw bytes against what IT derived from the request.
+# The service derives one typed argument binding at its own request boundary.
+dispatch_arguments = {:object, [{"section", {:string, "science"}}, {"title", {:string, "Tides"}}]}
 expected = %ExpectedRequest{
   trusted_issuer: %TrustedIssuer{key_id: "issuer-1", public_key: issuer_public},
   issuer: "https://issuer.example",
@@ -140,7 +141,7 @@ expected = %ExpectedRequest{
   target_uri: "https://docs.example/articles",
   invocation_id: "9b2f1c3e-7a51-4d0e-8f6a-2c4b5d6e7f80",
   operation: "publish_article",
-  cast_arguments: arguments,
+  cast_arguments: dispatch_arguments,
   evaluation_time: now,
   clock_skew: 60,
   proof_max_age: 300,
@@ -159,7 +160,7 @@ other_section = {:object, [{"section", {:string, "sports"}}, {"title", {:string,
 ```
 
 The final value is `{"publish_article", :not_evaluated}`: the bytes verified, and the
-authorization decision is still yours to make.
+host still owns authorization. After admission, dispatch with `dispatch_arguments`.
 
 ## Verifying a grant before issuing it
 

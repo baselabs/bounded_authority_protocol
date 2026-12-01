@@ -12,14 +12,15 @@ class. No framework dependency or host policy enters the verifier package.
 3. Build the external target from configured, authenticated origin information and the actual
    request path. At a trusted proxy boundary validate that boundary's forwarding policy first;
    never trust arbitrary `Host`, `Forwarded`, or `X-Forwarded-*` values.
-4. Map the route to the operation and cast arguments through the host's own schema. Preserve
-   integer and float tags. Derive method and invocation identity from the accepted request.
+4. Map the route to the operation and cast arguments once through the host's own schema. Preserve
+   integer and float tags. Use this binding in `ExpectedRequest.cast_arguments`. Derive method and
+   invocation identity from the accepted request.
 5. Select one already-trusted issuer public key, expected audience, time policy, nonce policy,
    and tightened bounds. Call the chosen profile's `check_envelope/2` with raw credentials.
 6. On `{:error, :invalid}`, send the same host refusal for every invalid credential. Do not
    fall back to another profile or reveal diagnostic comparisons to the requester.
-7. On success, check revocation, reserve the issuer/grant/invocation execution identity atomically,
-   and apply host authorization policy before executing the effect.
+7. On success, check revocation, register the issuer/grant/invocation execution identity atomically,
+   and apply host authorization policy. Dispatch with the same typed argument binding.
 
 The [Plug/Phoenix recipe](recipes.md#plug-and-phoenix-integration) contains the
 executable middleware example. A worker derives the same expected context from its authenticated
