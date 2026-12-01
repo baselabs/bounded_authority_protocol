@@ -55,24 +55,19 @@ pub fn verify_assertion(
     shared::verify::<true, _>(compact, expected, (&expected.attestor).into())
 }
 
-/// Check the lineage relation between verified ES256 assertions.
+/// The independently verified ES256 assertions in a consistent succession.
+pub type Succession = shared::AssertionSuccession<true>;
+
+/// Authenticate both ES256 compacts and check their exact lineage link.
 ///
-/// A profile change starts a new lineage. The input types admit ES256 facts only.
-///
-/// ```compile_fail
-/// use bounded_authority_protocol::{content_assertion_es256, Bounds, ContentAssertionFacts};
-///
-/// fn mixed(
-///     eddsa: &ContentAssertionFacts,
-///     es256: &content_assertion_es256::ContentAssertionFacts,
-/// ) {
-///     content_assertion_es256::verify_successor(eddsa, es256, &Bounds::maximum());
-/// }
-/// ```
+/// Supply the predecessor's historical acceptance time and trusted key in its expected context.
 pub fn verify_successor(
-    predecessor: &ContentAssertionFacts,
-    successor: &ContentAssertionFacts,
-    bounds: &Bounds,
-) -> Result<()> {
-    shared::successor::<true>(predecessor, successor, bounds)
+    predecessor: &[u8],
+    predecessor_expected: &ExpectedContentAssertion,
+    successor: &[u8],
+    successor_expected: &ExpectedContentAssertion,
+) -> Result<Succession> {
+    let predecessor = verify_assertion(predecessor, predecessor_expected)?;
+    let successor = verify_assertion(successor, successor_expected)?;
+    shared::successor_relation(predecessor, successor)
 }

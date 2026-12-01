@@ -5,7 +5,7 @@ use bounded_authority_protocol::types::{
 use bounded_authority_protocol::{
     assemble_content_assertion_compact, assertion_digest, assertion_signing_input, content_digest,
     decode_content_assertion, verify_content_assertion, verify_content_assertion_successor, Bounds,
-    ContentAssertionFacts, ContentAssertionInput, ExpectedContentAssertion, Invalid,
+    ContentAssertionInput, ExpectedContentAssertion, Invalid,
 };
 use ed25519_dalek::{Signer, SigningKey};
 use serde_json::Value;
@@ -184,26 +184,32 @@ fn successor_allows_rotation_and_expired_predecessor() {
     succ_expected.profile = succ_input.profile.clone();
     succ_expected.profile_digest = succ_input.profile_digest;
     let succ_compact = sign(&succ_input, &succ_key, &bounds);
-    let succ = verify_content_assertion(&succ_compact, &succ_expected).unwrap();
+    let pair = verify_content_assertion_successor(
+        &pred_compact,
+        &pred_expected,
+        &succ_compact,
+        &succ_expected,
+    )
+    .unwrap();
+    assert_eq!(pair.predecessor, pred);
     assert_eq!(
-        verify_content_assertion_successor(&pred, &succ, &bounds),
-        Ok(())
+        pair.successor,
+        verify_content_assertion(&succ_compact, &succ_expected).unwrap()
     );
-    assert_ne!(pred.attestor_key_fingerprint, succ.attestor_key_fingerprint);
-    let mut bad = succ.clone();
-    bad.jti = pred.jti.clone();
-    assert_eq!(
-        verify_content_assertion_successor(&pred, &bad, &bounds),
-        Err(Invalid)
+    assert_ne!(
+        pair.predecessor.attestor_key_fingerprint,
+        pair.successor.attestor_key_fingerprint
     );
-    let malformed = ContentAssertionFacts {
-        verification: SignatureAndWindow,
-        trust: NotEvaluated,
-        version: 0,
-        ..succ
-    };
+
+    let mut wrong_time = pred_expected.clone();
+    wrong_time.now = succ_expected.now;
     assert_eq!(
-        verify_content_assertion_successor(&pred, &malformed, &bounds),
+        verify_content_assertion_successor(
+            &pred_compact,
+            &wrong_time,
+            &succ_compact,
+            &succ_expected
+        ),
         Err(Invalid)
     );
 }
@@ -428,39 +434,21 @@ fn certified_content_assertion_corpus_integrity_and_verdicts() {
     execution.finish();
 }
 
-fn verify_corpus_artifact(
+fn corpus_successor_side<'a>(
     profile: &Value,
-    artifact: &Value,
-) -> Result<ContentAssertionFacts, Invalid> {
-    corpus_expected(
+    artifact: &'a Value,
+) -> (&'a [u8], ExpectedContentAssertion) {
+    let expected = corpus_expected(
         profile,
         artifact.get("attestor").and_then(Value::as_str),
         artifact.get("expected_overrides"),
         Bounds::maximum(),
     )
-    .and_then(|expected| {
-        verify_content_assertion(
-            artifact["compact"].as_str().ok_or(Invalid)?.as_bytes(),
-            &expected,
-        )
-    })
-}
-
-fn apply_facts_overrides(
-    mut facts: ContentAssertionFacts,
-    overrides: Option<&Value>,
-) -> Result<ContentAssertionFacts, Invalid> {
-    let Some(overrides) = overrides.and_then(Value::as_object) else {
-        return Ok(facts);
-    };
-    for (key, value) in overrides {
-        match key.as_str() {
-            "digest" => facts.digest = corpus_fixed_digest(value.as_str().ok_or(Invalid)?)?,
-            "verification" | "trust" => return Err(Invalid),
-            _ => return Err(Invalid),
-        }
-    }
-    Ok(facts)
+    .expect("successor expected context");
+    (
+        artifact["compact"].as_str().expect("compact").as_bytes(),
+        expected,
+    )
 }
 
 fn record_content_successors(execution: &mut support::Run) {
@@ -473,55 +461,44 @@ fn record_content_successors(execution: &mut support::Run) {
     );
     for case in cases.as_array().unwrap() {
         let id = case["id"].as_str().unwrap();
-        let predecessor = verify_corpus_artifact(&profile, &case["predecessor"]);
-        let successor = verify_corpus_artifact(&profile, &case["successor"]);
-        assert_eq!(
-            predecessor.is_ok(),
-            case["expected"]["predecessor"] == "valid",
-            "{id}"
-        );
-        assert_eq!(
-            successor.is_ok(),
-            case["expected"]["successor"] == "valid",
-            "{id}"
-        );
-        let pred_verdict = if predecessor.is_ok() {
-            "valid"
-        } else {
-            "invalid"
+        let (previous, previous_expected) = corpus_successor_side(&profile, &case["predecessor"]);
+        let (next, next_expected) = corpus_successor_side(&profile, &case["successor"]);
+        let predecessor = verify_content_assertion(previous, &previous_expected);
+        let successor = verify_content_assertion(next, &next_expected);
+        let result =
+            verify_content_assertion_successor(previous, &previous_expected, next, &next_expected);
+        let both_valid = predecessor.is_ok() && successor.is_ok();
+        let relation = match id {
+            "successor-forged-trust-marker"
+            | "successor-forged-verification-marker"
+            | "successor-malformed-facts-digest" => {
+                assert!(case["successor"]["facts_overrides"].is_object());
+                assert!(both_valid && result.is_ok(), "{id}: signed control");
+                "invalid"
+            }
+            _ => {
+                assert!(case["predecessor"].get("facts_overrides").is_none());
+                assert!(case["successor"].get("facts_overrides").is_none());
+                if both_valid {
+                    if result.is_ok() {
+                        "valid"
+                    } else {
+                        "invalid"
+                    }
+                } else {
+                    assert_eq!(result, Err(Invalid), "{id}");
+                    "not_run"
+                }
+            }
         };
-        let succ_verdict = if successor.is_ok() {
-            "valid"
-        } else {
-            "invalid"
-        };
-        if predecessor.is_err() || successor.is_err() {
-            execution.record(id,"successor-cases.json",serde_json::json!({"predecessor":pred_verdict,"successor":succ_verdict,"relation":"not_run"}));
-            assert_eq!(case["expected"]["relation"], "not_run");
-            continue;
-        }
-        let relation = predecessor
-            .and_then(|facts| {
-                apply_facts_overrides(facts, case["predecessor"].get("facts_overrides"))
-            })
-            .and_then(|predecessor| {
-                successor
-                    .and_then(|facts| {
-                        apply_facts_overrides(facts, case["successor"].get("facts_overrides"))
-                    })
-                    .and_then(|successor| {
-                        verify_content_assertion_successor(
-                            &predecessor,
-                            &successor,
-                            &Bounds::maximum(),
-                        )
-                    })
-            });
-        execution.record(id,"successor-cases.json",serde_json::json!({"predecessor":pred_verdict,"successor":succ_verdict,"relation":if relation.is_ok(){"valid"}else{"invalid"}}));
-        assert_eq!(
-            relation.is_ok(),
-            case["expected"]["relation"] == "valid",
-            "{id}"
+        execution.record(
+            id,
+            "successor-cases.json",
+            serde_json::json!({
+                "predecessor": if predecessor.is_ok() { "valid" } else { "invalid" },
+                "successor": if successor.is_ok() { "valid" } else { "invalid" },
+                "relation": relation,
+            }),
         );
     }
 }

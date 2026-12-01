@@ -81,7 +81,7 @@ pub use content_assertion::{
     assemble_content_assertion_compact, assertion_digest, assertion_signing_input, content_digest,
     decode_content_assertion, verify_content_assertion, verify_content_assertion_successor,
     ContentAssertionFacts, ContentAssertionInput, DecodedContentAssertion,
-    ExpectedContentAssertion,
+    ExpectedContentAssertion, Succession,
 };
 pub use digest::request_digest;
 pub use ed25519::{acceptable_public_key, torsion_free, verify_strict};

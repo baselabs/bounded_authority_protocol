@@ -25,6 +25,8 @@ use std::path::PathBuf;
 
 const APPROVAL: &str = "content-profiles/action-approval/v1";
 const ES256: &str = "attestation-profiles/content-assertion-es256/v1";
+const AUTHENTICATED: &str = "authenticated-operations";
+const AUTHENTICATED_PIN: &str = "7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df";
 
 fn root(profile: &str) -> Option<PathBuf> {
     let source = std::env::var_os("BAP_CANDIDATE_SOURCE")?;
@@ -362,32 +364,6 @@ fn producer(signing: &Value) -> ContentAssertionInput {
     }
 }
 
-fn facts(value: &Value) -> bap::Result<es256::ContentAssertionFacts> {
-    if value["verification"] != "signature_and_window" || value["trust"] != "not_evaluated" {
-        return Err(Invalid);
-    }
-    Ok(AssertionFacts {
-        version: n(&value["version"]),
-        attestor_key_id: string(&value["attestor_key_id"]),
-        jti: string(&value["jti"]),
-        iss: string(&value["iss"]),
-        aud: string(&value["aud"]),
-        sub: string(&value["sub"]),
-        profile: string(&value["profile"]),
-        profile_digest: digest(&value["profile_digest"]),
-        content_digest: digest(&value["content_digest"]),
-        generation: n(&value["gen"]),
-        previous: digest(&value["prev"]),
-        issued_at: n(&value["iat"]),
-        not_before: n(&value["nbf"]),
-        expires_at: n(&value["exp"]),
-        digest: digest(&value["digest"]),
-        attestor_key_fingerprint: digest(&value["attestor_key_fingerprint"]),
-        trust: NotEvaluated,
-        verification: SignatureAndWindow,
-    })
-}
-
 fn expected_assertion(value: &Value) -> bap::Result<es256::ExpectedContentAssertion> {
     let key = key(&value["attestor"]).ok_or(Invalid)?;
     Ok(es256::ExpectedContentAssertion {
@@ -477,22 +453,42 @@ fn es256_case(name: &str, case: &Value, signing: &SigningInput) -> bap::Result<V
             assert!(!foreign_accepts(id, candidate, &b), "{id}");
             Ok(json!("both_reject"))
         }
-        "successor-cases.json" => {
-            // A mixed-suite call cannot be expressed by either Rust successor API.
-            if suite(&case["previous_suite"]) != Suite::Es256
-                || suite(&case["next_suite"]) != Suite::Es256
-            {
-                return Err(Invalid);
-            }
-            es256::verify_successor(
-                &facts(&case["predecessor"])?,
-                &facts(&case["successor"])?,
-                &b,
-            )?;
-            Ok(json!("ok"))
-        }
         other => panic!("unknown ES256 case file {other}"),
     }
+}
+
+fn signed_successor(case: &Value) -> Value {
+    let predecessor = &case["predecessor"];
+    let successor = &case["successor"];
+    let (previous, previous_expected) = (
+        s(&predecessor["compact"]).as_bytes(),
+        expected_assertion(&predecessor["context"]).expect("predecessor context"),
+    );
+    let (next, next_expected) = (
+        s(&successor["compact"]).as_bytes(),
+        expected_assertion(&successor["context"]).expect("successor context"),
+    );
+    let first = es256::verify_assertion(previous, &previous_expected);
+    let second = es256::verify_assertion(next, &next_expected);
+    let result = es256::verify_successor(previous, &previous_expected, next, &next_expected);
+    let outcome = json!({
+        "predecessor": if first.is_ok() { "valid" } else { "invalid" },
+        "successor": if second.is_ok() { "valid" } else { "invalid" },
+        "relation": if result.is_ok() { "ok" } else { "invalid" },
+    });
+    if let Ok(pair) = result {
+        assert_eq!(pair.predecessor, first.unwrap());
+        assert_eq!(pair.successor, second.unwrap());
+    }
+    outcome
+}
+
+#[test]
+fn authenticated_operations_candidate() {
+    run(AUTHENTICATED, AUTHENTICATED_PIN, 15, |name, case, _, _| {
+        assert_eq!(name, "signed-successor-cases.json");
+        signed_successor(case)
+    });
 }
 
 fn run(
@@ -560,11 +556,51 @@ fn action_approval_candidate() {
 
 #[test]
 fn es256_content_assertion_candidate() {
+    let Some(signed_root) = root(AUTHENTICATED) else {
+        eprintln!("{ES256}: skipped; set BAP_CANDIDATE_SOURCE to run source-only conformance");
+        return;
+    };
+    let (_, signed) = support::load_index(&signed_root, AUTHENTICATED_PIN);
+    let signed_by_id: BTreeMap<_, _> = signed
+        .iter()
+        .map(|(_, case)| (s(&case["id"]), case))
+        .collect();
+    let legacy: Value =
+        serde_json::from_slice(&fs::read(signed_root.join("legacy-map.json")).unwrap()).unwrap();
+    let mapped = legacy[ES256].as_object().unwrap();
+    let (_, archived) = support::load_index(
+        &root(ES256).unwrap(),
+        "2bb41b8fbc9fbdc0267f72976d56280be0541420e4c14241ca622f1dd071d0cb",
+    );
+    let archived_ids: std::collections::BTreeSet<_> = archived
+        .iter()
+        .filter(|(file, _)| file == "successor-cases.json")
+        .map(|(_, case)| s(&case["id"]))
+        .collect();
+    assert_eq!(
+        mapped
+            .keys()
+            .map(String::as_str)
+            .collect::<std::collections::BTreeSet<_>>(),
+        archived_ids
+    );
+    assert_eq!(
+        mapped
+            .values()
+            .map(s)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        mapped.len()
+    );
     run(
         ES256,
         "2bb41b8fbc9fbdc0267f72976d56280be0541420e4c14241ca622f1dd071d0cb",
         223,
         |name, case, metadata, _| {
+            if name == "successor-cases.json" {
+                return signed_successor(signed_by_id[s(&mapped[s(&case["id"])])])["relation"]
+                    .clone();
+            }
             let m = &metadata["signing"];
             let signing = es256::assertion_signing_input(&producer(m), &Bounds::maximum()).unwrap();
             assert_eq!(signing.kind, SigningKind::ContentAssertionEs256);

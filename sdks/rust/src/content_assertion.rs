@@ -201,6 +201,18 @@ pub type DecodedContentAssertion = DecodedAssertionClaims<false>;
 /// Verified facts of the EdDSA content-assertion profile.
 pub type ContentAssertionFacts = AssertionFacts<false>;
 
+/// The independently verified assertions in a consistent succession.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssertionSuccession<const ES256: bool> {
+    /// Verified predecessor under its historical expected context.
+    pub predecessor: AssertionFacts<ES256>,
+    /// Verified successor under its own expected context.
+    pub successor: AssertionFacts<ES256>,
+}
+
+/// Verified succession for the EdDSA content-assertion profile.
+pub type Succession = AssertionSuccession<false>;
+
 pub(crate) struct AssertionClaims {
     jti: String,
     pub(crate) iss: String,
@@ -541,28 +553,29 @@ impl<const ES256: bool> ParsedAssertion<'_, ES256> {
     }
 }
 
-/// Check consecutive verified generations and the exact predecessor digest link.
+/// Authenticate both EdDSA compacts and check their exact lineage link.
+///
+/// Supply the predecessor's historical acceptance time and trusted key in its expected context.
 pub fn verify_content_assertion_successor(
-    predecessor: &ContentAssertionFacts,
-    successor: &ContentAssertionFacts,
-    bounds: &Bounds,
-) -> Result<()> {
-    self::successor::<false>(predecessor, successor, bounds)
+    predecessor: &[u8],
+    predecessor_expected: &ExpectedContentAssertion,
+    successor: &[u8],
+    successor_expected: &ExpectedContentAssertion,
+) -> Result<Succession> {
+    let predecessor = verify_content_assertion(predecessor, predecessor_expected)?;
+    let successor = verify_content_assertion(successor, successor_expected)?;
+    successor_relation(predecessor, successor)
 }
 
-pub(crate) fn successor<const ES256: bool>(
-    predecessor: &AssertionFacts<ES256>,
-    successor: &AssertionFacts<ES256>,
-    bounds: &Bounds,
-) -> Result<()> {
-    validate_facts(predecessor, bounds)?;
-    validate_facts(successor, bounds)?;
+pub(crate) fn successor_relation<const ES256: bool>(
+    predecessor: AssertionFacts<ES256>,
+    successor: AssertionFacts<ES256>,
+) -> Result<AssertionSuccession<ES256>> {
     if predecessor.iss != successor.iss
         || predecessor.aud != successor.aud
         || predecessor.sub != successor.sub
         || predecessor.profile != successor.profile
         || !equal_digest(&predecessor.profile_digest, &successor.profile_digest)
-        || predecessor.generation >= bounds.integer_magnitude() as i64
         || successor.generation != predecessor.generation + 1
         || !equal_digest(&successor.previous, &predecessor.digest)
         || successor.issued_at < predecessor.issued_at
@@ -570,7 +583,10 @@ pub(crate) fn successor<const ES256: bool>(
     {
         return Err(Invalid);
     }
-    Ok(())
+    Ok(AssertionSuccession {
+        predecessor,
+        successor,
+    })
 }
 
 pub(crate) fn parse<'a, const ES256: bool>(
@@ -684,31 +700,6 @@ fn validate_payload(payload: &JsonValue, raw: &[u8], bounds: &Bounds) -> Result<
         return Err(Invalid);
     }
     Ok(claims)
-}
-
-fn validate_facts<const ES256: bool>(facts: &AssertionFacts<ES256>, bounds: &Bounds) -> Result<()> {
-    if facts.version != 1 || facts.verification != SignatureAndWindow || facts.trust != NotEvaluated
-    {
-        return Err(Invalid);
-    }
-    validate_kid(&facts.attestor_key_id, bounds)?;
-    for value in [
-        &facts.jti,
-        &facts.iss,
-        &facts.aud,
-        &facts.sub,
-        &facts.profile,
-    ] {
-        validate_identifier(value, bounds)?;
-    }
-    validate_numbers(
-        facts.generation,
-        facts.issued_at,
-        facts.not_before,
-        facts.expires_at,
-        &facts.previous,
-        bounds,
-    )
 }
 
 fn validate_numbers(

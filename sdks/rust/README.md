@@ -183,6 +183,11 @@ also has its own EC JWK and thumbprint functions). Each major rejects the others
 | Strict Ed25519 | `verify_strict`, `acceptable_public_key`, `torsion_free` |
 | Primitives | `json_decode`, `jcs_encode`, `base64url_decode`, `base64url_encode`, `uri_normalize`, `jwk_decode_public`, `jwk_encode_public`, `thumbprint_preimage`, `thumbprint`, `thumbprint_raw`, `public_key_thumbprint_raw`, `Bounds::maximum`, `Bounds::new`, `resolve_bounds`, `require_bounds_equal` |
 
+Use `verify_content_assertion_successor` for EdDSA and `content_assertion_es256::verify_successor`
+for ES256. Pass the predecessor compact and expected context followed by the successor compact
+and expected context. The predecessor context carries its historical acceptance time and trusted
+key. Both functions return `Result<Succession>` with verified predecessor and successor facts.
+
 The argument structs are in `types`, the facts in `facts`, and the content-assertion structs
 (`ContentAssertionInput`, `ExpectedContentAssertion`, `DecodedContentAssertion`,
 `ContentAssertionFacts`) in `content_assertion`, also re-exported at the root.
@@ -223,8 +228,8 @@ snapshot for the selected suite. Errors carry only a stable, host-local diagnost
 and revision check at execution.
 
 The `content_assertion_es256` module also verifies standalone ES256 assertions over opaque
-content with an explicitly supplied P-256 public key. Its facts type restricts successor checks
-to ES256 lineages.
+content with an explicitly supplied P-256 public key. Its successor verifier authenticates both
+compacts under the ES256 profile.
 
 ## Strict Ed25519
 
