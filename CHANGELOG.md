@@ -32,7 +32,7 @@ adds 15 independently signed ES256 cases under index SHA-256
 `7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df`. Legacy corpora retain their published bytes.
 Request-verification examples use one server-derived argument binding for verification and
 dispatch after host admission. The [request-admission example](docs/guides/testing-your-integration.md)
-uses SQLite to exercise replay, revocation, a concurrent chain-head update, and delivery
+uses Mnesia to exercise replay, chain ordering, revocation, store failure, and delivery
 recovery across fresh BEAM processes.
 
 ## [1.5.0] (2026-11-28)

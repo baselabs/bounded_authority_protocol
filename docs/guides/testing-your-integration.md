@@ -1,7 +1,7 @@
 # Testing your integration
 
 Execute your integration against the real host parser, trusted-key configuration, signer,
-revocation source, and durable replay store. The package's conformance suite proves
+revocation source, and durable admission store. The package's conformance suite proves
 protocol byte behavior; it cannot prove the correctness of your route mapping or transaction.
 
 For each selected profile, create a valid request, verify it through the real request boundary,
@@ -20,17 +20,18 @@ For evidence, test changed bytes, missing and reordered rows, wrong expected obj
 key-history gaps, expired attestations, and content lineage forks. Pairwise successor success
 cannot replace a durable high-water check.
 
-Run the durable request-admission example from the source checkout with the SQLite CLI on PATH.
+Run the durable request-admission example from the source checkout.
 
 ```bash
 mix run docs/examples/request-admission.exs
 ```
 
-The example tests proof and invocation replay, a chain-head race, both revocation orderings,
-store loss before commit, and recovery across fresh BEAM processes. It recovers interrupted
-effects from durable intent and confirms a delivered effect before acknowledging it. A retry
-must authenticate under the original scope and request fingerprint. CI runs this example and
-the documented Plug recipe in its package consumer.
+The example uses OTP's Mnesia with separate transactions for the host ledger and destination
+tables. It checks proof, challenge, and invocation replay, a chain-head race within one BEAM,
+both revocation orderings, and store loss before commit. Fresh BEAM processes recover
+interrupted delivery from the same on-disk tables. A retry must authenticate under the
+original scope and request fingerprint. CI runs this example in the documentation tests and
+checks the documented Plug recipe in a fresh package consumer.
 
 For ES256 content assertions, change the content bytes and suite independently. For custody
 attestations, change the expected holder key and ID and move time to the exclusive expiry.

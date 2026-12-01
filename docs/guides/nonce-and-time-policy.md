@@ -15,11 +15,14 @@ entire window must fit inside the supplied attestor key's validity.
 insufficient. A host creates, scopes, stores, and retires challenges; the local-loopback profile
 always requires one. Never accept a nonce just because the credential supplies it.
 
-Proof freshness and execution replay are separate policies. Register the issuer/grant/invocation
-identity durably and atomically before an effect, through grant expiry plus the service's
-maximum permitted skew, or longer in authoritative execution history. A holder can sign a new
-proof for an old invocation after the first proof expires. The
+Proof freshness and execution replay are separate policies. Record proof and challenge use
+and the trusted issuer/grant/invocation identity atomically before an effect. Keep the replay
+identities through grant expiry plus the service's maximum permitted skew, or longer in
+authoritative execution history. A holder can sign a new proof for an old invocation after the
+first proof expires. The
 [service notebook](../notebooks/service-integration.livemd) asserts this retention boundary and
-its runner test proves that proof-lifetime retention fails it. The
-[request-admission example](testing-your-integration.md) exercises both replay identities in
-SQLite and recovers interrupted delivery across fresh BEAM processes.
+its runner test proves that proof-lifetime retention fails it.
+
+The [request-admission example](testing-your-integration.md) exercises both replay identities,
+including a fresh proof for an invocation whose first proof has expired. Mnesia keeps the
+replay rows for the life of each example database.
