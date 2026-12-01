@@ -218,6 +218,11 @@ root, because those profiles bind contract-major 1 or stand alone. Import `v3` e
 | Strict Ed25519 | `verify_strict`, `acceptable_public_key`, `torsion_free` |
 | Primitives | `json_decode`, `jcs_encode`, `base64url_decode`, `base64url_encode`, `uri_normalize`, `jwk_decode_public`, `jwk_encode_public`, `jwk_from_public_key`, `thumbprint_preimage`, `thumbprint`, `thumbprint_raw`, `public_key_thumbprint_raw`, `bounds_new`, `bounds_maximum` |
 
+Content assertion succession takes `verify_successor(predecessor_compact, predecessor_expected,
+successor_compact, successor_expected)` and returns `Result[Succession]` in both profile modules.
+Supply the predecessor's historical acceptance time and trusted public key in its expected context.
+Use the returned `predecessor` and `successor` fields to read the verified pair.
+
 `check_envelope` takes the grant and proof compact bytes as two arguments, then the
 `ExpectedRequest`. See [`src/bounded_authority_verifier/__init__.py`](src/bounded_authority_verifier/__init__.py)
 for every exported name, including the argument dataclasses and the tagged JSON types

@@ -1270,3 +1270,11 @@ targetRules = ["generic-api-key"]
 regexTarget = "line"
 paths = ['''^lib/bounded_authority_protocol/conformance/cli\.ex$''']
 regexes = ['''^\s*:authenticated_operations => "fZx10h2AQHKOThzL40bG6Umd3ch0fh0ubNWGhq-YM98",$''']
+
+[[allowlists]]
+description = "Exact authenticated-operations corpus index digest in the Python runner"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+paths = ['''^sdks/python/candidate/test_profiles\.py$''']
+regexes = ['''^\s*AUTHENTICATED: "7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df",$''']

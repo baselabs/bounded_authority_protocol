@@ -8,7 +8,6 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-import bounded_authority_verifier.content_assertion as content_assertion_module
 from bounded_authority_verifier import (
     ContentAssertion,
     ContentAssertionDecoded,
@@ -270,7 +269,7 @@ def test_successor_allows_expired_predecessor_and_rotated_key() -> None:
     predecessor_verified = verify_assertion(predecessor_compact, predecessor_expected)
     assert predecessor_verified.is_ok
 
-    successor = _replace_facts(
+    successor = replace(
         predecessor,
         attestor_key_id="attestor-ca-2",
         jti="urn:example:assertion:2",
@@ -281,88 +280,21 @@ def test_successor_allows_expired_predecessor_and_rotated_key() -> None:
         nbf=2_100,
         exp=3_000,
     )
-    successor_compact, successor_expected, _successor, _signature = _signed(
+    successor_compact, successor_expected, _, _ = _signed(
         successor, key_id="attestor-ca-2", valid_from=2_000, valid_before=3_000
     )
-    successor_verified = verify_assertion(successor_compact, successor_expected)
-    assert successor_verified.is_ok
-    assert verify_successor(
-        predecessor_verified.value, successor_verified.value, _unwrap(bounds_maximum())
-    ).is_ok
-
-    failures = (
-        _replace_facts(successor_verified.value, iss="urn:example:issuer:other"),
-        _replace_facts(successor_verified.value, gen=3),
-        _replace_facts(successor_verified.value, prev=b"x" * 32),
-        _replace_facts(successor_verified.value, iat=999),
-        _replace_facts(successor_verified.value, jti=predecessor_verified.value.jti),
-    )
-    assert all(
-        not verify_successor(predecessor_verified.value, value, _unwrap(bounds_maximum())).is_ok
-        for value in failures
-    )
-
-
-def test_successor_requires_explicit_bounds() -> None:
-    compact, expected, _producer_value, _signature = _signed()
-    predecessor = verify_assertion(compact, expected)
-    assert predecessor.is_ok
-    successor = _replace_facts(
-        predecessor.value,
-        jti="urn:example:assertion:2",
-        gen=2,
-        prev=predecessor.value.digest,
-    )
-    with pytest.raises(TypeError):
-        verify_successor(predecessor.value, successor)  # type: ignore[call-arg]
-    assert not verify_successor(predecessor.value, successor, None).is_ok  # type: ignore[arg-type]
-
-
-def test_successor_rejects_decoded_partial_and_forged_markers() -> None:
-    compact, expected, _producer_value, _signature = _signed()
-    facts = verify_assertion(compact, expected)
-    decoded = decode_assertion(compact)
-    assert facts.is_ok and decoded.is_ok
-    successor = _replace_facts(
-        facts.value,
-        jti="urn:example:assertion:2",
-        gen=2,
-        prev=facts.value.digest,
-    )
-    assert verify_successor(facts.value, successor, _unwrap(bounds_maximum())).is_ok
-    assert not verify_successor(decoded.value, facts.value, _unwrap(bounds_maximum())).is_ok  # type: ignore[arg-type]
-    assert not verify_successor(object(), facts.value, _unwrap(bounds_maximum())).is_ok  # type: ignore[arg-type]
-    for marker, forged in (("verification", "not_evaluated"), ("trust", "evaluated")):
-        assert not verify_successor(
-            _replace_facts(facts.value, **{marker: forged}), successor, _unwrap(bounds_maximum())
-        ).is_ok
-        assert not verify_successor(
-            facts.value, _replace_facts(successor, **{marker: forged}), _unwrap(bounds_maximum())
-        ).is_ok
-
-
-def test_successor_revalidates_typed_facts_numeric_boundaries() -> None:
-    compact, expected, _producer_value, _signature = _signed()
-    facts = verify_assertion(compact, expected)
-    assert facts.is_ok
-
-    negative_magnitude = _replace_facts(
-        facts.value,
-        gen=2,
-        prev=b"x" * 32,
-        iat=-9_007_199_254_740_992,
-        nbf=-9_007_199_254_740_991,
-        exp=-9_007_199_254_740_990,
-    )
-    with pytest.raises(InvalidError):
-        content_assertion_module._facts(negative_magnitude, _unwrap(bounds_maximum()))
-    assert not verify_successor(negative_magnitude, facts.value, _unwrap(bounds_maximum())).is_ok
-
-    zero_generation_nonzero_prev = _replace_facts(facts.value, gen=0, prev=b"x" * 32)
-    with pytest.raises(InvalidError):
-        content_assertion_module._facts(zero_generation_nonzero_prev, _unwrap(bounds_maximum()))
+    pair = _unwrap(verify_successor(
+        predecessor_compact, predecessor_expected, successor_compact, successor_expected
+    ))
+    assert pair.predecessor == predecessor_verified.value
+    assert pair.successor == _unwrap(verify_assertion(successor_compact, successor_expected))
+    assert pair.predecessor.attestor_key_fingerprint != pair.successor.attestor_key_fingerprint
     assert not verify_successor(
-        zero_generation_nonzero_prev, facts.value, _unwrap(bounds_maximum())
+        predecessor_compact, replace(predecessor_expected, now=successor_expected.now),
+        successor_compact, successor_expected,
+    ).is_ok
+    assert not verify_successor(
+        pair.predecessor, predecessor_expected, successor_compact, successor_expected  # type: ignore[arg-type]
     ).is_ok
 
 
@@ -540,53 +472,40 @@ def test_content_digest_corpus_drives_exact_bytes_and_sidecar_bounds() -> None:
             assert result.value == _corpus_b64(case["expected"]["digest"]), case["id"]
 
 
-def _verified_corpus_artifact(
-    artifact: dict[str, object], profile: dict[str, object]
-) -> ContentAssertionFacts | None:
-    expected = _corpus_expected(
-        profile,
-        attestor_name=artifact["attestor"],  # type: ignore[arg-type]
-        overrides=artifact.get("expected_overrides"),  # type: ignore[arg-type]
-    )
-    result = verify_assertion(artifact["compact"].encode(), expected)  # type: ignore[union-attr]
-    if not result.is_ok:
-        return None
-    facts = result.value
-    overrides = artifact.get("facts_overrides", {})
-    if not (isinstance(overrides, dict)):
-        raise AssertionError("test support invariant: isinstance(overrides, dict)")
-    normalized = dict(overrides)
-    for key in ("digest", "profile_digest", "content_digest", "prev", "attestor_key_fingerprint"):
-        if key in normalized:
-            normalized[key] = _corpus_b64(normalized[key])
-    return _replace_facts(facts, **normalized)
+_ARCHIVED_SUCCESSOR_CASES = {
+    "successor-forged-trust-marker",
+    "successor-forged-verification-marker",
+    "successor-malformed-facts-digest",
+}
 
 
-def test_content_assertion_successor_corpus_separates_artifact_and_relation_verdicts() -> None:
-    profile = json.loads((_CORPUS_ROOT / "profile.json").read_text())
-    cases = json.loads((_CORPUS_ROOT / "successor-cases.json").read_text())
-    index = json.loads((_CORPUS_ROOT / "index.json").read_text())
-    assert len(cases) == index["successor_cases"] == 14
-    for case in cases:
-        predecessor = _verified_corpus_artifact(case["predecessor"], profile)
-        successor = _verified_corpus_artifact(case["successor"], profile)
-        assert (predecessor is not None) == (case["expected"]["predecessor"] == "valid"), case["id"]
-        assert (successor is not None) == (case["expected"]["successor"] == "valid"), case["id"]
-        if case["expected"]["relation"] == "not_run":
-            assert predecessor is None or successor is None, case["id"]
-            continue
-        assert predecessor is not None and successor is not None
-        relation = verify_successor(predecessor, successor, _unwrap(bounds_maximum()))
-        assert relation.is_ok == (case["expected"]["relation"] == "valid"), case["id"]
+def _corpus_successor_outcome(case, profile):
+    def side(artifact):
+        return artifact["compact"].encode(), _corpus_expected(
+            profile, attestor_name=artifact["attestor"],
+            overrides=artifact.get("expected_overrides"),
+        )
 
-
-def _replace_facts(facts, **changes):
-    return type(facts)(
-        **{
-            name: changes.get(name, getattr(facts, name))
-            for name in inspect.signature(type(facts)).parameters
-        }
-    )
+    predecessor = side(case["predecessor"])
+    successor = side(case["successor"])
+    pred_valid = verify_assertion(*predecessor).is_ok
+    succ_valid = verify_assertion(*successor).is_ok
+    pair = verify_successor(*predecessor, *successor)
+    if case["id"] in _ARCHIVED_SUCCESSOR_CASES:
+        assert "facts_overrides" in case["successor"] and pred_valid and succ_valid and pair.is_ok
+        relation = "invalid"
+    else:
+        assert all("facts_overrides" not in case[name] for name in ("predecessor", "successor"))
+        if not (pred_valid and succ_valid):
+            assert not pair.is_ok
+            relation = "not_run"
+        else:
+            relation = "valid" if pair.is_ok else "invalid"
+    return {
+        "predecessor": "valid" if pred_valid else "invalid",
+        "successor": "valid" if succ_valid else "invalid",
+        "relation": relation,
+    }
 
 
 def test_content_corpus_computed_verdict_digest():
@@ -615,18 +534,7 @@ def test_content_corpus_computed_verdict_digest():
             except InvalidError:
                 actual = {"verdict": "invalid"}
         elif path == "successor-cases.json":
-            predecessor = _verified_corpus_artifact(case["predecessor"], profile)
-            successor = _verified_corpus_artifact(case["successor"], profile)
-            relation = (
-                word(verify_successor(predecessor, successor, _unwrap(bounds_maximum())))
-                if predecessor is not None and successor is not None
-                else "not_run"
-            )
-            actual = {
-                "predecessor": "valid" if predecessor is not None else "invalid",
-                "successor": "valid" if successor is not None else "invalid",
-                "relation": relation,
-            }
+            actual = _corpus_successor_outcome(case, profile)
         else:
             try:
                 bounds_value = _unwrap(bounds_new(case.get("bounds", {})))

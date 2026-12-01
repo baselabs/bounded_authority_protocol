@@ -587,42 +587,36 @@ def assertion_digest(compact: bytes, bounds: Bounds | None = None) -> Result[byt
     return _trying(lambda: _assertion_digest(compact, bounds, _EDDSA))
 
 
-def _facts(value: ContentAssertionFacts, bounds: Bounds) -> None:
-    if value.version != VERSION:
-        _fail("content assertion successor: version")
-    if value.verification != "signature_and_window" or value.trust != "not_evaluated":
-        _fail("content assertion successor: markers")
-    _kid(value.attestor_key_id, bounds)
-    _digest(value.attestor_key_fingerprint)
-    for identifier in (value.jti, value.iss, value.aud, value.sub, value.profile):
-        _identifier(identifier, bounds)
-    _digest(value.profile_digest)
-    _digest(value.content_digest)
-    _digest(value.prev)
-    _digest(value.digest)
-    gen = _integer(value.gen, bounds)
-    iat = _integer(value.iat, bounds)
-    nbf = _integer(value.nbf, bounds)
-    exp = _integer(value.exp, bounds)
-    _structure(gen, value.prev, iat, nbf, exp, bounds)
+@dataclass(frozen=True)
+class Succession:
+    """The independently verified EdDSA assertions in a consistent succession."""
+
+    predecessor: ContentAssertionFacts
+    successor: ContentAssertionFacts
 
 
-@_closed_shape
 def verify_successor(
-    predecessor: ContentAssertionFacts,
-    successor: ContentAssertionFacts,
-    bounds: Bounds,
-) -> Result[None]:
-    """Check verified predecessor/successor facts for consecutive generation and exact digest linkage."""
-    return _trying(lambda: _verify_successor(predecessor, successor, bounds))
+    predecessor: bytes,
+    predecessor_expected: ExpectedContentAssertion,
+    successor: bytes,
+    successor_expected: ExpectedContentAssertion,
+) -> Result[Succession]:
+    """Authenticate both compacts and check their exact lineage link.
+
+    Supply the predecessor's historical acceptance time and trusted key in its context.
+    """
+    def verify() -> Succession:
+        previous = _verify_assertion(predecessor, predecessor_expected, _EDDSA)
+        next_ = _verify_assertion(successor, successor_expected, _EDDSA)
+        _successor_relation(previous, next_)
+        return Succession(previous, next_)
+
+    return _trying(verify)
 
 
-def _verify_successor(
-    predecessor: ContentAssertionFacts, successor: ContentAssertionFacts, bounds: Bounds
+def _successor_relation(
+    predecessor: ContentAssertionFacts, successor: ContentAssertionFacts
 ) -> None:
-    b = _unwrap(coerce_bounds(bounds))
-    _facts(predecessor, b)
-    _facts(successor, b)
     if (
         predecessor.iss,
         predecessor.aud,
@@ -637,8 +631,7 @@ def _verify_successor(
         _fail("content assertion successor: context")
     if not _bytes_equal(predecessor.profile_digest, successor.profile_digest):
         _fail("content assertion successor: profile digest")
-    magnitude = _unwrap(bounds_resolve(b, "integer_magnitude"))
-    if predecessor.gen >= magnitude or successor.gen != predecessor.gen + 1:
+    if successor.gen != predecessor.gen + 1:
         _fail("content assertion successor: generation")
     if not _bytes_equal(successor.prev, predecessor.digest):
         _fail("content assertion successor: predecessor")
@@ -646,4 +639,3 @@ def _verify_successor(
         _fail("content assertion successor: time")
     if successor.jti == predecessor.jti:
         _fail("content assertion successor: identity")
-    return

@@ -40,7 +40,9 @@ from bounded_authority_verifier.json_alg import json_decode
 SOURCE = Path("priv/conformance")
 APPROVAL = "content-profiles/action-approval/v1"
 ES256 = "attestation-profiles/content-assertion-es256/v1"
+AUTHENTICATED = "authenticated-operations"
 PINS = {
+    AUTHENTICATED: "7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df",
     APPROVAL: "5384b8680fb6757360696c6889c5d6b3b706e8728edccae6dd0c5c468a819a64",
     ES256: "2bb41b8fbc9fbdc0267f72976d56280be0541420e4c14241ca622f1dd071d0cb",
 }
@@ -94,9 +96,10 @@ def load(corpus):
         if "cases" in item:
             assert len(doc) == item["cases"]
             cases.extend((name, case) for case in doc)
-        else:
-            assert name == "profile.json"
+        elif name == "profile.json":
             metadata = doc
+        else:
+            assert corpus == AUTHENTICATED and name == "legacy-map.json"
     assert len({c["id"] for _, c in cases}) == len(cases)
     return index, metadata, cases
 
@@ -359,16 +362,8 @@ def es256_outcome(name, case, meta):
         del facts["version"]
         return facts | {"v": version, "digest": b64(_unwrap(digest))}
     elif name == "assertion-verification-cases.json":
-        expected = binary_fields(case["context"])
-        expected["attestor"] = key(expected["attestor"])
-        expected["bounds"] = MAXIMUM_BOUNDS
-        result = es256.verify_assertion(case["compact"].encode(), es256.ExpectedContentAssertion(**expected))
+        result = es256.verify_assertion(*assertion_side(case))
         return assertion(result.value, verified=True) if isinstance(result, Ok) else "invalid"
-    elif name == "successor-cases.json":
-        types = {"es256": es256.ContentAssertionFacts, "eddsa": eddsa.ContentAssertionFacts}
-        prev = types[case["previous_suite"]](**binary_fields(case["predecessor"]))
-        next_ = types[case["next_suite"]](**binary_fields(case["successor"]))
-        return "ok" if es256.verify_successor(prev, next_, MAXIMUM_BOUNDS).is_ok else "invalid"
     elif name == "separation-cases.json":
         foreign, candidate = case["foreign"].encode(), case["candidate"].encode()
         assert foreign_accepts(case["id"], foreign)
@@ -381,15 +376,50 @@ def es256_outcome(name, case, meta):
     return b64(result.value) if isinstance(result, Ok) else "invalid"
 
 
-@pytest.mark.parametrize("corpus", [APPROVAL, ES256])
+def assertion_side(artifact):
+    expected = binary_fields(artifact["context"])
+    expected["attestor"] = key(expected["attestor"])
+    expected["bounds"] = MAXIMUM_BOUNDS
+    return artifact["compact"].encode(), es256.ExpectedContentAssertion(**expected)
+
+
+def signed_successor_outcome(case):
+    predecessor = assertion_side(case["predecessor"])
+    successor = assertion_side(case["successor"])
+    first = es256.verify_assertion(*predecessor)
+    second = es256.verify_assertion(*successor)
+    result = es256.verify_successor(*predecessor, *successor)
+    if result.is_ok:
+        assert result.value.predecessor == _unwrap(first)
+        assert result.value.successor == _unwrap(second)
+    return {
+        "predecessor": "valid" if first.is_ok else "invalid",
+        "successor": "valid" if second.is_ok else "invalid",
+        "relation": "ok" if result.is_ok else "invalid",
+    }
+
+
+@pytest.mark.parametrize("corpus", [APPROVAL, ES256, AUTHENTICATED])
 def test_candidate_corpus(corpus, caplog):
     caplog.set_level(logging.DEBUG)
     index, meta, cases = load(corpus)
     by_id = {case["id"]: case for _, case in cases}
+    if corpus == ES256:
+        _, _, signed = load(AUTHENTICATED)
+        signed_by_id = {case["id"]: case for _, case in signed}
+        legacy = json.loads((SOURCE / AUTHENTICATED / "legacy-map.json").read_bytes())[ES256]
+        assert set(legacy) == {case["id"] for name, case in cases if name == "successor-cases.json"}
+        assert len(set(legacy.values())) == len(legacy)
     executed = []
     for name, case in cases:
-        if corpus == ES256:
-            actual = es256_outcome(name, case, meta)
+        if corpus == AUTHENTICATED:
+            assert name == "signed-successor-cases.json"
+            actual = signed_successor_outcome(case)
+        elif corpus == ES256:
+            if name == "successor-cases.json":
+                actual = signed_successor_outcome(signed_by_id[legacy[case["id"]]])["relation"]
+            else:
+                actual = es256_outcome(name, case, meta)
         elif name in ("approval-cases.json", "multi-fault-cases.json"):
             caplog.clear()
             result = pure_result(case)
