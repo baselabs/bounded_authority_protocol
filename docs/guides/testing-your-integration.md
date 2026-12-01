@@ -1,7 +1,7 @@
 # Testing your integration
 
 Execute your integration against the real host parser, trusted-key configuration, signer,
-revocation source, and authoritative reservation store. The package's conformance suite proves
+revocation source, and durable replay store. The package's conformance suite proves
 protocol byte behavior; it cannot prove the correctness of your route mapping or transaction.
 
 For each selected profile, create a valid request, verify it through the real request boundary,
@@ -20,13 +20,20 @@ For evidence, test changed bytes, missing and reordered rows, wrong expected obj
 key-history gaps, expired attestations, and content lineage forks. Pairwise successor success
 cannot replace a durable high-water check.
 
-The [service notebook](../notebooks/service-integration.livemd) is a sequential explanation of
-retention and ordering; its map is not a concurrent or durable store. Your host tests establish
-those properties against your real backend. CI also executes the exact documented Plug recipe
-against the real Plug dependency in a fresh package consumer.
+Run the durable request-admission example from the source checkout with the SQLite CLI on PATH.
+
+```bash
+mix run docs/examples/request-admission.exs
+```
+
+The example tests proof and invocation replay, a chain-head race, both revocation orderings,
+store loss before commit, and recovery across fresh BEAM processes. It recovers interrupted
+effects from durable intent and confirms a delivered effect before acknowledging it. A retry
+must authenticate under the original scope and request fingerprint. CI runs this example and
+the documented Plug recipe in its package consumer.
 
 For ES256 content assertions, change the content bytes and suite independently. For custody
 attestations, change the expected holder key and ID and move time to the exclusive expiry.
 For action approval, vary the revision, approver role, exact action and resource set, and
 exercise both identity collisions and recovery after a restart. The
-[SQLite approval example](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v1.5.0/docs/examples/action-approval.exs) demonstrates those transactional checks.
+[SQLite approval example](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/docs/examples/action-approval.exs) demonstrates those transactional checks.

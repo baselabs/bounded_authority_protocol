@@ -31,6 +31,13 @@ defmodule BoundedAuthorityProtocol.DocsSamplesTest do
     assert {:ok, _binding} = Code.eval_file(example)
   end
 
+  test "the request admission example runs against durable host and destination stores" do
+    guide = File.read!("docs/guides/testing-your-integration.md")
+    assert [{"bash", command}] = BoundedAuthorityProtocol.Documentation.blocks(guide)
+    assert ["mix", "run", "docs/examples/request-admission.exs" = example] = String.split(command)
+    assert {:ok, _binding} = Code.eval_file(example)
+  end
+
   test "every getting-started block runs, in order, with the value the prose states" do
     path = "docs/guides/getting-started.md"
 

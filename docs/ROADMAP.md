@@ -13,6 +13,7 @@ specifications under [`spec/`](../spec/), and the [errata registry](errata.md).
   covers that release.
 - **2.0.0 candidate:** both content-assertion suites authenticate successor pairs, all three
   contract-majors expose selector matching, and a fourteenth corpus exercises signed succession.
+  The SQLite request-admission example covers replay, revocation, and delivery recovery.
 - **Verifiers in other languages:** TypeScript is published on npm. Python, Rust, and Go live
   under [`sdks/`](../sdks/), install from pinned source, and run ten standalone corpora.
   They also verify ES256 content assertions and action approval in source-checkout jobs.
