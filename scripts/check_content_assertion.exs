@@ -7,7 +7,7 @@ code = """
 ExUnit.start(autorun: false, seed: 42)
 Code.require_file(#{inspect(test_file)})
 result = ExUnit.run()
-if result.failures != 0 or result.total != 4, do: System.halt(1)
+if result.failures != 0 or result.total != 5, do: System.halt(1)
 {head, 0} = System.cmd("git", ["rev-parse", "HEAD"])
 {status, 0} = System.cmd("git", ["status", "--porcelain"])
 index = File.read!("priv/conformance/attestation-profiles/content-assertion/v1/index.json")

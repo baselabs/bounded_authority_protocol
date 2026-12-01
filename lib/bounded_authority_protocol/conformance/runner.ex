@@ -983,7 +983,6 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
     end)
   end
 
-  defp verdict_name(:ok), do: "valid"
   defp verdict_name({:ok, _value}), do: "valid"
   defp verdict_name(_error), do: "invalid"
 

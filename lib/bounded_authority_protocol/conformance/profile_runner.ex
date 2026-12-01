@@ -444,8 +444,6 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
 
   defp field_value(:suite, "eddsa"), do: :eddsa
   defp field_value(:suite, "es256"), do: :es256
-  defp field_value(:trust, "not_evaluated"), do: :not_evaluated
-  defp field_value(:verification, "signature_and_window"), do: :signature_and_window
   defp field_value(:valid_before, "unbounded"), do: :unbounded
   defp field_value(_, value), do: fields(value)
 
