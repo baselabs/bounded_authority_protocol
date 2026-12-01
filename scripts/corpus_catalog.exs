@@ -40,11 +40,20 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
     {"test/bounded_authority_protocol/action_approval/corpus_test.exs",
      [{:action_approval, :hex, 1}, {:content_assertion_es256, :hex, 1}]},
     {"sdks/python/candidate/test_profiles.py",
-     [{:action_approval, :hex, 1}, {:content_assertion_es256, :hex, 1}]},
+     [
+       {:action_approval, :hex, 1},
+       {:content_assertion_es256, :hex, 1},
+       {:authenticated_operations, :hex, 1}
+     ]},
     {"sdks/rust/conformance/run_approval.rs",
-     [{:action_approval, :hex, 1}, {:content_assertion_es256, :hex, 1}]},
+     [
+       {:action_approval, :hex, 1},
+       {:content_assertion_es256, :hex, 2},
+       {:authenticated_operations, :hex, 1}
+     ]},
     {"sdks/go/action_approval_corpus_test.go", [{:action_approval, :hex, 1}]},
-    {"sdks/go/content_assertion_es256_corpus_test.go", [{:content_assertion_es256, :hex, 1}]},
+    {"sdks/go/content_assertion_es256_corpus_test.go",
+     [{:content_assertion_es256, :hex, 1}, {:authenticated_operations, :hex, 1}]},
     {"scripts/check_role_attestation.exs", [{:role_attestation, :hex, 1}]},
     {"test/bounded_authority_protocol/application_profile/local_loopback_http/v1_test.exs",
      [{:local_loopback_http, :hex, 1}]},
@@ -99,6 +108,9 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
     {"spec/bap-content-assertion-es256-v1.md",
      [{:content_assertion_es256, :hex, 1}, {:authenticated_operations, :hex, 1}]},
     {"spec/bap-holder-custody-attestation-v1.md", [{:holder_custody_attestation, :hex, 1}]},
+    # Exact secret-scan allowlist entries for the digest lines whose names contain "auth".
+    {".gitleaks.toml",
+     [{:authenticated_operations, :base64url, 1}, {:authenticated_operations, :hex, 2}]},
     # Released changelog sections record the digest each release certified; history is never
     # rewritten, so a rotation edits this entry, not the changelog.
     {"CHANGELOG.md",
@@ -122,6 +134,7 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
     {"docs/design/content-assertion-requirement-map.md",
      [
        {:content_assertion, :hex, 1},
+       {:authenticated_operations, :hex, 1},
        {:strict_ed25519, :hex, 1},
        {:producer_canonicality, :hex, 1}
      ]},
@@ -150,6 +163,7 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
      [{:role_attestation, :hex, 1}, {:strict_ed25519, :hex, 1}, {:producer_canonicality, :hex, 1}]},
     {"docs/errata.md",
      [
+       {:authenticated_operations, :hex, 1},
        {:strict_ed25519, :hex, 1},
        {:producer_canonicality, :hex, 1},
        {:selector_float_zero, :hex, 1},

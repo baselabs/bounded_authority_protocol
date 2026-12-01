@@ -195,7 +195,9 @@ lineage. Merely decoding a generation would not establish these facts.
 
 ```elixir
 successor_expected = %{expected_assertion | content_digest: successor_digest, now: now + 180}
-{:ok, successor_facts} = ContentAssertionV1.verify_assertion(successor_compact, successor_expected)
+
+{:ok, successor_facts} =
+  ContentAssertionV1.verify_assertion(successor_compact, successor_expected)
 
 Map.take(successor_facts, [:sub, :gen, :verification, :trust])
 ```

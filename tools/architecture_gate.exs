@@ -2301,7 +2301,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
     do: ~w(Access Enum Map String StringOrUri URI)
 
   defp approved_source_modules("lib/bounded_authority_protocol/conformance/profile_runner.ex"),
-    do: ~w(Atom Enum Integer Map)
+    do: ~w(Atom Enum Integer List Map)
 
   defp approved_source_modules("lib/bounded_authority_protocol/conformance/corpus.ex"),
     do: ~w(Access Bitwise Enum List Map MapSet String)
@@ -2782,7 +2782,6 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
            {"Integer", :to_string},
            {"List", :keyfind},
            {"Map", :delete},
-           {"Map", :fetch!},
            {"Map", :drop},
            {"Map", :fetch},
            {"Map", :fetch!},
@@ -2840,6 +2839,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
            {"Enum", :reverse},
            {"Enum", :sort_by},
            {"Map", :delete},
+           {"Map", :fetch!},
            {"Map", :get},
            {"Map", :new},
            {"String", :ends_with?},

@@ -407,7 +407,9 @@ accept = fn credentials, expected, replay_log ->
   case V1.check_envelope(credentials, expected) do
     {:ok, facts} ->
       key = {facts.issuer, facts.grant_id, facts.invocation_id}
-      replay_log = Map.reject(replay_log, fn {_key, until} -> until <= expected.evaluation_time end)
+
+      replay_log =
+        Map.reject(replay_log, fn {_key, until} -> until <= expected.evaluation_time end)
 
       if Map.has_key?(replay_log, key) do
         {{:rejected, :replayed}, replay_log}
