@@ -12,6 +12,18 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
   defp read(path), do: YamlElixir.read_from_file!(path)
   defp uses?(step, action), do: String.starts_with?(step["uses"] || "", action)
 
+  test "each Mix build lock override has its removal condition" do
+    removal =
+      "# Remove when the Elixir pin moves to the first stable release carrying " <>
+        "elixir-lang/elixir d3f4cc8."
+
+    for path <- workflows(),
+        [_, comment] <- Regex.scan(~r/^(.*)\n[ \t]+MIX_OS_CONCURRENCY_LOCK:/m, File.read!(path)) do
+      assert String.trim(comment) == removal,
+             "#{path} must put the removal condition immediately above MIX_OS_CONCURRENCY_LOCK"
+    end
+  end
+
   test "every job that runs steps uses a GitHub-hosted runner" do
     for path <- workflows(),
         {name, job} <- read(path)["jobs"],
