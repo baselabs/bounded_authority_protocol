@@ -14,12 +14,12 @@ for operators. Every presenter-facing verification failure uses the uniform `inv
 | Action approval record encoding and decoding | `{:error, :invalid}` | Invalid or over-limit record, or noncanonical wire bytes | Use the exact canonical record and its effective bounds |
 | Action approval verification | `{:error, code}` | Value-free diagnostic for the first failed stage | Use the code locally and return uniform `invalid` to presenters |
 | JSON, JCS, base64url, URI, JWK, bounds construction/coercion and digest primitives | `{:error, :invalid}` | Invalid type/tag/encoding, duplicate member or exceeded ceiling | Pass valid tagged values and canonical encodings; tighten only known bounds |
-| `ContentAssertion.V1.verify_successor/3` | `{:error, :invalid}` | Supplied facts are inconsistent, not a provenance judgment | Verify both assertions, compare forward generations, maintain durable high-water state |
+| `verify_successor/4` in either content-assertion suite | `{:error, :invalid}` | Either compact failed verification or the two assertions fail the lineage relation | Supply independent expected contexts and maintain durable high-water state |
 | Crypto predicates | `false` | Invalid key/signature or failed predicate | Enroll acceptable keys; use the selected suite and canonical signature form |
 | ES256 conversion/normalization | `{:error, :invalid}` | Invalid DER, width or scalar range | Convert a valid signer result and normalize low S before assembly |
 
 `Bounds.maximum/0` has no refusal. Successful tuple operations return `{:ok, value}`;
-`verify_successor/3` returns `:ok`. See the [complete result matrix](api-stability.md#result-families).
+`Selector.match_all/3` returns `:ok` or `{:error, :invalid}`. See the [complete result matrix](api-stability.md#result-families).
 The SDK spellings are Python `Err(InvalidError())`, Go `ErrInvalid`, and Rust `Err(Invalid)`;
 crypto predicates use booleans. Verifier failures carry no partial facts.
 

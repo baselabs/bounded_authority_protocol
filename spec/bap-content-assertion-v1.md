@@ -146,6 +146,10 @@ facts contain no raw key, signature, decision, or authorization marker
 
 ## 5. Successor verification
 
+This section defines the lineage relation and records the archived 1.x input contract.
+The [2.0.0 successor API](#authenticated-successor-api-package-revision) supersedes the
+facts-taking entry point and its provenance requirements.
+
 `verify_successor(predecessor_facts, successor_facts, bounds)` accepts only complete
 `ContentAssertionFacts` structs with version 1, `verification:
 :signature_and_window`, and `trust: :not_evaluated`. It MUST validate their scalar
@@ -188,7 +192,7 @@ The profile namespace provides:
 | `decode_assertion/2` | `{:ok, DecodedContentAssertion.t()}`; no signature or trust claim. |
 | `verify_assertion/2` | `{:ok, ContentAssertionFacts.t()}`. |
 | `content_digest/2`, `assertion_digest/2` | `{:ok, raw_32_byte_digest}`. |
-| `verify_successor/3` | `:ok`. |
+| `verify_successor/4` | `{:ok, %Succession{predecessor: facts, successor: facts}}` in package 2.x. |
 
 Every failure is exactly `{:error, :invalid}`; no values leak in errors
 (`REQ-CA1-API-complete`). All runtime functions are pure. No private key or signing
@@ -266,3 +270,17 @@ in `docs/design/iana/media-types.json` and `docs/design/iana/media-types.md`.
 Submission to IANA for registration remains gated on the protocol's first external submission; this profile and
 its protected `ba+content-assertion` wire `typ` do not claim an existing registration
 (`REQ-CA1-IANA-template`).
+
+
+## Authenticated successor API (package revision)
+
+**REQ-CA1-AUTH-SUCCESSOR.** In package 2.0.0, `verify_successor/4` MUST take the
+predecessor compact and its `ExpectedContentAssertion`, then the successor compact and its own
+`ExpectedContentAssertion`. Authenticate both under section 4 using the selected suite.
+The predecessor's context uses its historical acceptance time and trusted key.
+
+**REQ-CA1-AUTH-SUCCESSOR-RESULT.** If either verification or the section 5 relation
+fails, return `{:error, :invalid}`. Success returns `{:ok, %Succession{predecessor: facts,
+successor: facts}}` with the two verified results. The relation compares lineage, generation,
+the exact predecessor digest, issuance time, and JTI. The host owns high-water state and
+authorization.

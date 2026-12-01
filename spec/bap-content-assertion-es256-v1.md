@@ -151,6 +151,10 @@ with the ES256-qualified `BoundedAuthorityProtocol.ContentAssertion.ES256.V1.Con
 
 ## 5. Successor verification
 
+This section defines the lineage relation and records the archived 1.x input contract.
+The [2.0.0 successor API](#authenticated-successor-api-package-revision) supersedes the
+facts-taking entry point and its provenance requirements.
+
 `verify_successor(predecessor_facts, successor_facts, bounds)` accepts only complete
 `ContentAssertionFacts` structs with version 1, `verification:
 :signature_and_window`, and `trust: :not_evaluated`. It MUST validate their scalar
@@ -200,7 +204,7 @@ The profile namespace provides:
 | `decode_assertion/2` | `{:ok, DecodedContentAssertion.t()}`; no signature or trust claim. |
 | `verify_assertion/2` | `{:ok, ContentAssertionFacts.t()}`. |
 | `content_digest/2`, `assertion_digest/2` | `{:ok, raw_32_byte_digest}`. |
-| `verify_successor/3` | `:ok`. |
+| `verify_successor/4` | `{:ok, %Succession{predecessor: facts, successor: facts}}` in package 2.x. |
 
 Every failure is exactly `{:error, :invalid}`; no values leak in errors
 (`REQ-CAE1-API-complete`). All runtime functions are pure. No private key or signing
@@ -284,3 +288,23 @@ The RFC 6838 LIMITED USE registration template for
 [rendered form](../docs/design/iana/media-types.md). The wire `typ` remains
 `ba+content-assertion-es256`. Submission is gated on the protocol's first
 external submission (`REQ-CAE1-IANA-template`).
+
+
+## Authenticated successor API (package revision)
+
+**REQ-CAE1-AUTH-SUCCESSOR.** In package 2.0.0, `verify_successor/4` MUST take the
+predecessor compact and its `ExpectedContentAssertion`, then the successor compact and its own
+`ExpectedContentAssertion`. Authenticate both under section 4 using the selected suite.
+The predecessor's context uses its historical acceptance time and trusted key. The verifier
+MUST reject foreign-profile compacts on either side. A suite change starts a new lineage.
+
+**REQ-CAE1-AUTH-SUCCESSOR-RESULT.** If either verification or the section 5 relation
+fails, return `{:error, :invalid}`. Success returns `{:ok, %Succession{predecessor: facts,
+successor: facts}}` with the two verified results. The relation compares lineage, generation,
+the exact predecessor digest, issuance time, and JTI. The host owns high-water state and
+authorization.
+
+The additive `bap-authenticated-operations/1` corpus pins index SHA-256
+`7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df` (15 cases). Its
+[legacy map](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/priv/conformance/authenticated-operations/legacy-map.json) pairs each archived
+facts-only case with a signed replacement. The archived corpus retains its published identity.

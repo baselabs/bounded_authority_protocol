@@ -4,6 +4,31 @@ All notable changes to `bounded_authority_protocol` are documented here.
 
 ## [Unreleased]
 
+## [2.0.0] (2026-12-01)
+
+Content assertion succession now authenticates both compacts under separate expected contexts.
+The package-major API revision preserves both profile wire formats and the lineage relation.
+All three contract-majors expose their selector matcher as `Selector.match_all/3` for tagged
+arguments and the selected operation's selectors.
+
+### Migrate from facts-taking operations
+
+| Removed | Replacement |
+|---|---|
+| `ContentAssertion.V1.verify_successor/3` | `ContentAssertion.V1.verify_successor/4` with the two signed compacts and their respective expected contexts. |
+| `ContentAssertion.ES256.V1.verify_successor/3` | `ContentAssertion.ES256.V1.verify_successor/4` with the two signed compacts and ES256 expected contexts. |
+
+Pass the predecessor's historical acceptance time and trusted key in its context.
+Read the verified pair from `{:ok, %Succession{predecessor: facts, successor: facts}}`.
+Either verification or a failed lineage comparison returns `{:error, :invalid}`.
+If you retain lineage evidence, keep the original compacts and the host's expected contexts.
+
+The [authenticated-operations corpus](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/priv/conformance/authenticated-operations/index.json)
+adds 15 independently signed ES256 cases under index SHA-256
+`7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df`. Legacy corpora retain their published bytes.
+Request-verification examples use one server-derived argument binding for verification and
+dispatch after host admission.
+
 ## [1.5.0] (2026-11-28)
 
 - Clarify in erratum 7 that StringOrURI IP-literal hosts require IPv6. Align

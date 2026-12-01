@@ -105,3 +105,12 @@ common fields. Approval requires all 202 applicable Elixir cases to execute and 
 SDK-owned cases run in the Python, Rust, and Go source-checkout suites, which also run the 223
 ES256 assertion cases. All 76 custody cases run in Elixir. The published TypeScript verifier
 qualifies the exact profiles through its own release process.
+
+
+## Authenticated operations in 2.0.0
+
+The `authenticated-operations` corpus uses the profile report format
+`bounded-authority-protocol-authenticated-operations-conformance-report`.
+Its digest covers `[file/id, outcome]` pairs, where the outcome records each side's independent
+verification verdict and the authenticated relation verdict. The legacy map is an indexed
+sidecar. Archived ES256 facts-only pairs keep their original projection and digest.

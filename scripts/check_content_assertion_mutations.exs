@@ -7,7 +7,6 @@ source = File.read!("lib/bounded_authority_protocol/content_assertion/v1/codec.e
 mutations = [
   {"signature", "Ed25519.verify_strict(", "true or Ed25519.verify_strict("},
   {"successor-context", "[:iss, :aud, :sub, :profile]", "[]"},
-  {"facts-completeness", "shape?(f, @facts_fields, ContentAssertionFacts)", "true"},
   {"content-byte-bound", "byte_size(bytes) <= bounds.content_bytes", "true"},
   {"nonempty-content", "byte_size(bytes) > 0", "true"},
   {"content-domain", "<<\"BAP1-CONTENT\", 0>>", "<<\"BAP1-CONTENT\">>"},
@@ -25,16 +24,25 @@ mutations = [
   {"canonical-bytes", "canonical == bytes", "true"},
   {"genesis-pair", "value.gen == 1 == FixedBytes.equal?(value.prev, @zero)", "true"},
   {"structural-window", "value.iat <= value.nbf and value.nbf < value.exp", "true"},
-  {"negative-magnitude", "value >= -bounds.integer_magnitude", "true"},
+  {"negative-magnitude-edge", "value >= -bounds.integer_magnitude",
+   "value > -bounds.integer_magnitude"},
   {"successor-schema", "FixedBytes.equal?(previous.profile_digest, next.profile_digest)", "true"},
   {"successor-generation", "next.gen == previous.gen + 1", "true"},
   {"successor-digest", "FixedBytes.equal?(next.prev, previous.digest)", "true"},
   {"successor-time", "next.iat >= previous.iat", "true"},
-  {"successor-identity", "next.jti != previous.jti", "true"},
-  {"facts-verification", "f.verification == :signature_and_window", "true"},
-  {"facts-trust", "f.trust == :not_evaluated", "true"},
-  {"facts-digest-width", "digest?(f.digest)", "true"}
+  {"successor-identity", "next.jti != previous.jti", "true"}
 ]
+
+# Replace one side's signature check while leaving context, bounds and the relation in force.
+unsigned_verifier =
+  source
+  |> String.split("  def verify(compact", parts: 2)
+  |> List.last()
+  |> String.split("  defp expected_shape?", parts: 2)
+  |> hd()
+  |> then(&("  defp unsigned_verify(compact" <> &1))
+  |> String.replace(~r/, suite .*:eddsa\) do/, ", suite) do")
+  |> String.replace("           :ok <- signature(parsed, attestor, suite),\n", "")
 
 paths =
   Path.expand("..", __DIR__)
@@ -53,13 +61,13 @@ run = fn changed, label, expected_exit ->
   Code.require_file("test/bounded_authority_protocol/content_assertion/corpus_test.exs")
   result = ExUnit.run()
   IO.puts("CONTENT_MUTATION_RESULT total=" <> Integer.to_string(result.total) <> " failures=" <> Integer.to_string(result.failures))
-  System.halt(if result.total == 11 and result.failures > 0, do: 42, else: if(result.total == 11 and result.failures == 0, do: 0, else: 1))
+  System.halt(if result.total == 12 and result.failures > 0, do: 42, else: if(result.total == 12 and result.failures == 0, do: 0, else: 1))
   """
 
   {output, status} = System.cmd("elixir", args ++ ["-e", code], stderr_to_stdout: true)
 
   unless status == expected_exit and
-           String.contains?(output, "CONTENT_MUTATION_RESULT total=11 failures=") do
+           String.contains?(output, "CONTENT_MUTATION_RESULT total=12 failures=") do
     IO.puts(output)
     raise "content assertion mutation #{label} did not produce expected test verdict: #{status}"
   end
@@ -68,6 +76,17 @@ run = fn changed, label, expected_exit ->
 end
 
 run.(source, "unmodified", 0)
+
+for {label, call} <- [
+      {"successor-authenticates-predecessor",
+       "verify(previous_compact, previous_expected, suite)"},
+      {"successor-authenticates-successor", "verify(next_compact, next_expected, suite)"}
+    ] do
+  [_match] = :binary.matches(source, call)
+  probe = String.replace(source, call, "unsigned_" <> call)
+  probe = String.replace_suffix(probe, "end\n", unsigned_verifier <> "end\n")
+  run.(probe, label, 42)
+end
 
 Enum.each(mutations, fn {label, old, replacement} ->
   unless length(:binary.matches(source, old)) == 1,

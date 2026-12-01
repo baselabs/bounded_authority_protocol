@@ -1,23 +1,32 @@
-# Upgrading to 1.5
+# Upgrading to 2.0
 
 Package 1.0.0 is the first release under the 1.x stability contract: from here on, anything that
-would break your code waits for 2.0.0, with two exceptions a minor release may carry. A soundness
+would break your code requires a new package major, with two exceptions a minor release may carry. A soundness
 repair can reject inputs that no conforming producer emits, and a raised Elixir or Erlang/OTP floor
 is announced in the changelog ([API stability and versioning](api-stability.md)). This page lists what changes when you move
-from a 0.x release to 1.0, and how to adopt 1.5.0 from any 1.x release. The
+from 0.x through 2.0.0. The
 [changelog](../../CHANGELOG.md) has the full history.
 
 ## Move the requirement
 
 ```elixir
 defp deps do
-  [{:bounded_authority_protocol, "~> 1.5"}]
+  [{:bounded_authority_protocol, "~> 2.0"}]
 end
 ```
 
-`~> 1.5` admits every 1.x release at or above 1.5.0. A 0.x requirement such as `~> 0.9.1`
+`~> 2.0` admits every 2.x release at or above 2.0.0. A 0.x requirement such as `~> 0.9.1`
 never selects 1.x, so the change is explicit. Then run `mix deps.update bounded_authority_protocol`
 and the packaged corpora ([Recipes](recipes.md#run-every-packaged-corpus)).
+
+## From 1.x to 2.0
+
+Replace each facts-taking content-assertion succession call with the two compact assertions and
+their independent expected contexts. Use the predecessor's historical acceptance time and key.
+On success, read the verified facts from `Succession.predecessor` and `Succession.successor`.
+See the [migration table](../../CHANGELOG.md#migrate-from-facts-taking-operations).
+
+Run all fourteen packaged corpora, including the additive authenticated-operations corpus.
 
 ## From 1.0 or 1.1 to 1.5
 
@@ -100,4 +109,4 @@ Apply every row from your starting release down to 1.0.
 Read the changelog's entry for each minor release you adopt. A minor release may add a
 contract-major, a sibling profile, functions, optional arguments, defaulted struct fields, or a
 soundness repair recorded in the errata registry, and may raise the Elixir or Erlang/OTP floor;
-none requires a code change. A 2.0.0 release would say what to change.
+none requires a code change.

@@ -11,14 +11,14 @@ check proof time boundaries, diagnose mismatches, and retain invocation replay i
 through the grant lifetime.
 
 A successful verifier result is not an execution decision. The host owns authenticated trust
-configuration, revocation, durable replay reservation, and authorization. The reservation map
+configuration, revocation, durable replay checks, and authorization. The replay map
 below explains ordering and retention only; it is not a concurrent or durable store. Keys and
 maps stay in memory. No processes, ETS tables, databases, or files are created.
 
-[Open this 1.5.0 release notebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v1.5.0%2Fdocs%2Fnotebooks%2Fservice-integration.livemd).
+[Open this 2.0.0 release notebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.0.0%2Fdocs%2Fnotebooks%2Fservice-integration.livemd).
 The launch opens this journey at its immutable release tag.
 
-For exact-action approval, run the [offline SQLite example](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v1.5.0/docs/examples/action-approval.exs) to see durable claims and restart recovery.
+For exact-action approval, run the [offline SQLite example](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/docs/examples/action-approval.exs) to see durable claims and restart recovery.
 
 ## Setup
 
@@ -26,7 +26,7 @@ Install the exact published package. Fixed evaluation times keep the results rep
 only safe semantic values are persisted, never keys, signatures, tokens, or nonces.
 
 ```elixir
-Mix.install([{:bounded_authority_protocol, "== 1.5.0"}])
+Mix.install([{:bounded_authority_protocol, "== 2.0.0"}])
 ```
 
 <!-- livebook:{"output":true} -->
@@ -400,24 +400,24 @@ issuer/grant/invocation identity after verification and before any effect.
 ## Define the host retention rule
 
 This sequential map sketch retains execution identity through grant expiry plus permitted
-skew. A real host implements atomic reservation in durable state shared by every instance.
+skew. A real host implements atomically tracked invocation identities in durable state shared by every instance.
 
 ```elixir
-accept = fn credentials, expected, reserved ->
+accept = fn credentials, expected, replay_log ->
   case V1.check_envelope(credentials, expected) do
     {:ok, facts} ->
       key = {facts.issuer, facts.grant_id, facts.invocation_id}
-      reserved = Map.reject(reserved, fn {_key, until} -> until <= expected.evaluation_time end)
+      replay_log = Map.reject(replay_log, fn {_key, until} -> until <= expected.evaluation_time end)
 
-      if Map.has_key?(reserved, key) do
-        {{:rejected, :replayed}, reserved}
+      if Map.has_key?(replay_log, key) do
+        {{:rejected, :replayed}, replay_log}
       else
         until = facts.expires_at + expected.clock_skew
-        {{:accepted, facts.operation}, Map.put(reserved, key, until)}
+        {{:accepted, facts.operation}, Map.put(replay_log, key, until)}
       end
 
     {:error, :invalid} ->
-      {{:rejected, :invalid}, reserved}
+      {{:rejected, :invalid}, replay_log}
   end
 end
 
@@ -436,10 +436,10 @@ The first presentation records the execution identity. Repeating it is refused b
 even though its cryptographic proof is still valid.
 
 ```elixir
-{{:accepted, "trigger_build"}, reserved} = accept.(credentials, expected, %{})
-{{:rejected, :replayed}, reserved} = accept.(credentials, expected, reserved)
+{{:accepted, "trigger_build"}, replay_log} = accept.(credentials, expected, %{})
+{{:rejected, :replayed}, replay_log} = accept.(credentials, expected, replay_log)
 
-map_size(reserved)
+map_size(replay_log)
 ```
 
 <!-- livebook:{"output":true} -->
@@ -460,7 +460,7 @@ fresh = sign_proof.(proof_id: "proof-build-002", issued_at: later.evaluation_tim
 
 {:error, :invalid} = V1.check_envelope(credentials, later)
 {:ok, fresh_facts} = V1.check_envelope(fresh, later)
-{{:rejected, :replayed}, _reserved} = accept.(fresh, later, reserved)
+{{:rejected, :replayed}, _replay_log} = accept.(fresh, later, replay_log)
 
 %{operation: fresh_facts.operation, fresh_proof: :verified, invocation: :replayed}
 ```
@@ -472,6 +472,6 @@ fresh = sign_proof.(proof_id: "proof-build-002", issued_at: later.evaluation_tim
 ```
 
 Use a real clock and an authenticated trust configuration in a host. Test its transaction,
-restart, and concurrency behavior against its real reservation store; see
+restart, and concurrency behavior against its real replay store; see
 [testing your integration](../guides/testing-your-integration.md) and
 [operations](../guides/operations.md).

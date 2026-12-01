@@ -491,13 +491,18 @@ defmodule BoundedAuthorityProtocol.ActionApproval.CorpusTest do
     assert ES256.assertion_signing_input(%{}, %{}) == {:error, :invalid}
   end
 
-  test "successor checks reject mixed provenance and malformed facts" do
-    for item <- fixture(@es256_root, "successor-cases.json") do
-      previous = build_facts(item["previous_suite"], item["predecessor"])
-      next = build_facts(item["next_suite"], item["successor"])
-      verdict = if item["expected"] == "ok", do: :ok, else: {:error, :invalid}
-      assert ES256.verify_successor(previous, next, %{}) == verdict, item["id"]
-      assert CA1.verify_successor(previous, next, %{}) == {:error, :invalid}, item["id"]
+  test "every archived ES256 pair maps to a distinct signed replacement with the same verdict" do
+    root = "priv/conformance/authenticated-operations"
+    mapping = fixture(root, "legacy-map.json")["attestation-profiles/content-assertion-es256/v1"]
+    signed = fixture(root, "signed-successor-cases.json")
+    indexed = Map.new(signed, &{&1["id"], &1["expected"]["relation"]})
+    archived = fixture(@es256_root, "successor-cases.json")
+
+    assert Enum.sort(Map.keys(mapping)) == Enum.sort(Enum.map(archived, & &1["id"]))
+    assert length(Enum.uniq(Map.values(mapping))) == length(archived)
+
+    for item <- archived do
+      assert Map.fetch!(indexed, Map.fetch!(mapping, item["id"])) == item["expected"]
     end
   end
 
@@ -534,9 +539,6 @@ defmodule BoundedAuthorityProtocol.ActionApproval.CorpusTest do
         &codec.parse(&1, bounds)
     end
   end
-
-  defp build_facts("es256", values), do: struct!(ES256.ContentAssertionFacts, fields(values))
-  defp build_facts("eddsa", values), do: struct!(CA1.ContentAssertionFacts, fields(values))
 
   # These inputs are frozen, hash-pinned public fixtures.
   defp fields(value) when is_map(value) do

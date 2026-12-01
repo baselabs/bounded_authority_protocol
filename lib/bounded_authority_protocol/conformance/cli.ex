@@ -29,8 +29,9 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
   | `attestation-profiles/content-assertion-es256/v1` | ES256 content assertions |
   | `attestation-profiles/holder-custody-attestation/v1` | holder custody attestations |
   | `content-profiles/action-approval/v1` | action approval |
+  | `authenticated-operations` | signed content-assertion successors |
 
-  These three profile reports name their profile, the digest of executed Elixir verdicts, and the
+  These profile reports name their profile, the digest of executed Elixir verdicts, and the
   SDK-owned case count. Approval's SDK-owned cases cover host predicates and presentation; their
   results are qualified by the SDK suites that exercise those helpers.
 
@@ -70,17 +71,17 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
   - `format`: `"bounded-authority-protocol-<corpus>-conformance-report"`, where `<corpus>` is
     `v1`, `v2`, `v3`, `strict-ed25519`, `producer-canonicality`, `selector-float-zero`,
     `string-or-uri`, `local-loopback-http`, `role-attestation`, `content-assertion`,
-    `action-approval`, `content-assertion-es256`, or `holder-custody-attestation`;
+    `action-approval`, `content-assertion-es256`, `holder-custody-attestation`, or `authenticated-operations`;
   - `agreement`: `true` only for exit 0;
   - `exit_status`: `0` or `1`, the status the run returns when the report is written;
   - `total`, `agreed`, `disagreed`: case counts;
   - `index_sha256_base64url`: base64url SHA-256 of the exact `index.json` bytes.
 
-  The action approval, ES256 content assertion, and holder custody attestation reports also
+  The action approval, ES256 content assertion, holder custody attestation and authenticated operations reports also
   include `profile` (the versioned profile identifier), `elixir_verdict_sha256` (the lowercase
   hexadecimal SHA-256 of the canonical Elixir verdicts), and `sdk_owned` (the SDK-owned case count).
   Their `total` counts only Elixir-run cases.
-  Report members, flags, and exit statuses are stable within package 1.x. A failure
+  Report members, flags, and exit statuses are stable within package 2.x. A failure
   before a report exists (usage, refusal, integrity, certification) writes no report.
 
   Every failure writes one line to standard error naming its class, for example
@@ -125,6 +126,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
   # SDK runner's pin in the same change (scripts/regen_corpus_digests.exs). Every corpus in this map
   # is covered by the shared tooling catalog; no entry may be omitted from rotation.
   @certified_index_sha256 %{
+    :authenticated_operations => "fZx10h2AQHKOThzL40bG6Umd3ch0fh0ubNWGhq-YM98",
     :strict_ed25519 => "cyEX3-GIG1U5mBJqlSSpW_sRcSV-OI1UMKCgmfIofLk",
     :producer_canonicality => "me5vu_MnWLA9RjBkf3IdjU40nwYo2GBJPWZ_5udixgE",
     :selector_float_zero => "l_16mc2_OswKePW6HGVW4jpj4K1m9TPjH9afgtxfMAM",
@@ -215,7 +217,12 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
   end
 
   defp run_corpus(%Corpus{major: major} = corpus)
-       when major in [:content_assertion_es256, :holder_custody_attestation, :action_approval],
+       when major in [
+              :action_approval,
+              :authenticated_operations,
+              :content_assertion_es256,
+              :holder_custody_attestation
+            ],
        do: ProfileRunner.run(corpus)
 
   defp run_corpus(corpus) do

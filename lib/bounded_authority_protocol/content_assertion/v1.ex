@@ -27,8 +27,8 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1 do
   * `content_digest/2` returns `{:ok, raw_32_byte_digest}` for nonempty exact content bytes.
     `assertion_digest/2` returns the same result shape for exact profile-parseable compact bytes;
     it does not check their signature or canonicalize them.
-  * `verify_successor/3` returns `:ok`, not new facts, for a consistent pair of supplied facts.
-    It checks their lineage relationship without verifying either fact's provenance.
+  * `verify_successor/4` independently verifies both compacts and returns a `Succession` for
+    a consistent pair.
 
   Each operation returns exactly `{:error, :invalid}` for invalid inputs or a failed check. A
   digest proves neither content meaning nor approval. The caller must verify each assertion,
@@ -66,22 +66,23 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1 do
       ...>   issuer: "issuer", audience: "reader", subject: "article-1", profile: "article-profile",
       ...>   profile_digest: <<1::256>>, content_digest: digest, now: 120, bounds: %{}
       ...> }
-      iex> {:ok, first} = Content.verify_assertion(compact, expected)
+      iex> first_compact = compact
       iex> {:ok, predecessor} = Content.assertion_digest(compact, %{})
       iex> second_input = %{assertion | jti: "assertion-2", gen: 2, prev: predecessor, iat: 130, nbf: 130}
       iex> {:ok, input} = Content.assertion_signing_input(second_input, %{})
       iex> signature = :crypto.sign(:eddsa, :none, input.message, [private, :ed25519])
       iex> {:ok, compact} = Content.assemble_compact(input, signature)
-      iex> {:ok, second} = Content.verify_assertion(compact, %{expected | now: 140})
-      iex> {decoded.gen, second.gen, Content.verify_successor(first, second, %{})}
-      {1, 2, :ok}
+      iex> {:ok, succession} = Content.verify_successor(first_compact, expected, compact, %{expected | now: 140})
+      iex> {decoded.gen, succession.successor.gen}
+      {1, 2}
   """
   alias BoundedAuthorityProtocol.ContentAssertion.V1.{
     Codec,
     ContentAssertion,
     ContentAssertionFacts,
     DecodedContentAssertion,
-    ExpectedContentAssertion
+    ExpectedContentAssertion,
+    Succession
   }
 
   alias BoundedAuthorityProtocol.V1.{Bounds, SigningInput}
@@ -177,18 +178,23 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1 do
   defdelegate assertion_digest(compact, limits), to: Codec
 
   @doc """
-  Checks pairwise lineage consistency and returns `:ok` or `{:error, :invalid}`.
+  Verifies both compacts against independent expected contexts and checks their lineage.
 
-  This compares caller-supplied facts; it neither verifies their provenance nor returns new
-  verified facts. Verify both assertions first and retain authoritative high-water state to
-  detect forks or rollback. Current trust and authorization remain the caller's responsibility.
+  Supply the predecessor's historical acceptance time and trusted key. A consistent pair
+  yields verified facts for both sides. Hosts own durable high-water state and authorization.
 
   ## Examples
 
-      iex> BoundedAuthorityProtocol.ContentAssertion.V1.verify_successor(%{}, %{}, %{})
+      iex> BoundedAuthorityProtocol.ContentAssertion.V1.verify_successor(nil, nil, nil, nil)
       {:error, :invalid}
   """
-  @spec verify_successor(ContentAssertionFacts.t(), ContentAssertionFacts.t(), Bounds.t() | map()) ::
-          :ok | {:error, :invalid}
-  defdelegate verify_successor(previous, next, limits), to: Codec
+  @spec verify_successor(
+          binary(),
+          ExpectedContentAssertion.t(),
+          binary(),
+          ExpectedContentAssertion.t()
+        ) ::
+          {:ok, Succession.t()} | {:error, :invalid}
+  def verify_successor(previous, previous_expected, next, next_expected),
+    do: Codec.verify_successor(previous, previous_expected, next, next_expected, :eddsa)
 end

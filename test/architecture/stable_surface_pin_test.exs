@@ -2,7 +2,7 @@ Code.require_file("../../tools/architecture_gate.exs", __DIR__)
 
 defmodule BoundedAuthorityProtocol.Architecture.StableSurfacePinTest do
   @moduledoc """
-  The package 1.x stable surface pinned in the architecture gate matches the compiled package:
+  The package 2.x stable surface pinned in the architecture gate matches the compiled package:
   every documented module is listed, every listed module is documented, every stable struct's
   field set equals its pin, and every exclusion names something that exists and is hidden.
   """
@@ -105,6 +105,7 @@ defmodule BoundedAuthorityProtocol.Architecture.StableSurfacePinTest do
   test "the released sibling facades have stable module and compiled export pins" do
     for facade <- [
           "BoundedAuthorityProtocol.RoleAttestation.V1",
+          "BoundedAuthorityProtocol.ContentAssertion.V1",
           "BoundedAuthorityProtocol.ContentAssertion.ES256.V1",
           "BoundedAuthorityProtocol.HolderCustodyAttestation.V1",
           "BoundedAuthorityProtocol.ActionApproval.V1"

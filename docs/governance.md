@@ -20,6 +20,7 @@ byte-distinct sibling proof profile (independent normative/corpus/API identity,
 § [Byte-distinct sibling proof profiles](#byte-distinct-sibling-proof-profiles)) · byte-distinct
 sibling attestation profile (same identity shape, under its own class conditions,
 § [Byte-distinct sibling attestation profiles](#byte-distinct-sibling-attestation-profiles)) ·
+package-major API revision (§ [Package-major API revisions](#package-major-api-revisions)) ·
 existing-profile wire or verification behavior (contract-major only). Each class maps to a
 package version as § [Package versions](#package-versions) states.
 
@@ -37,10 +38,19 @@ From package 1.0.0:
   § [Soundness repairs](#soundness-repairs); a clarifying change; a raised toolchain floor
   (Elixir or Erlang/OTP), announced in the CHANGELOG.
 - **Patch:** an editorial erratum, or a fix that changes no documented behavior or verdict.
-- **Major (2.0.0):** removing a namespace, or changing a struct field, a function arity, a return
-  shape, an enforced key, or a documented error.
+- **Major:** a package-major API revision, removing a namespace, or changing a struct field,
+  a function arity, a return shape, an enforced key, or a documented error.
 
 Before 1.0.0, a breaking change shipped as a `0.x.0` release; that rule ends at 1.0.0.
+
+## Package-major API revisions
+
+A package-major API revision can require authenticated inputs for an existing operation. It
+preserves the wire format, verification verdicts on the same issuer-signed bytes and expected
+context, and the underlying relation. Legacy corpora retain their certified bytes and
+identities. The revision maps legacy value-contract cases that the new inputs cannot express
+and uses separately identified additive corpora for new obligations. Every maintained SDK and
+runner ships the revision in the same release window.
 
 ## Soundness repairs
 

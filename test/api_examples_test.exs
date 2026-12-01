@@ -3,8 +3,11 @@ defmodule BoundedAuthorityProtocol.ApiExamplesTest do
 
   @modules [
     BoundedAuthorityProtocol.V1,
+    BoundedAuthorityProtocol.V1.Selector,
     BoundedAuthorityProtocol.V2,
+    BoundedAuthorityProtocol.V2.Selector,
     BoundedAuthorityProtocol.V3,
+    BoundedAuthorityProtocol.V3.Selector,
     BoundedAuthorityProtocol.V1.Json,
     BoundedAuthorityProtocol.V1.Jcs,
     BoundedAuthorityProtocol.V1.Base64Url,

@@ -240,16 +240,8 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
   end
 
   defp computed_case(:content_assertion, %{"kind" => "successor"} = c, profile, _) do
-    {:ok, limits} = case_bounds(c)
-    {:ok, previous} = side_verdict(profile, c["predecessor"])
-    {:ok, next} = side_verdict(profile, c["successor"])
-    {:ok, relation} = successor_relation(previous, next, c["predecessor"], c["successor"], limits)
-
-    %{
-      "predecessor" => verdict_name(previous),
-      "successor" => verdict_name(next),
-      "relation" => relation
-    }
+    {:ok, outcome} = successor_outcome(c, profile)
+    outcome
   end
 
   defp computed_case(:producer_canonicality, %{"profile" => profile} = c, _, _) do
@@ -697,19 +689,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
   end
 
   defp sibling_agrees?(:content_assertion, %{"kind" => "successor"} = case_obj, profile, _raws) do
-    predecessor = Map.get(case_obj, "predecessor", %{})
-    successor = Map.get(case_obj, "successor", %{})
-    declared = Map.get(case_obj, "expected", %{})
-
-    with {:ok, limits} <- case_bounds(case_obj),
-         {:ok, previous} <- side_verdict(profile, predecessor),
-         {:ok, next} <- side_verdict(profile, successor),
-         {:ok, relation} <- successor_relation(previous, next, predecessor, successor, limits) do
-      verdict_name(previous) == declared["predecessor"] and
-        verdict_name(next) == declared["successor"] and relation == declared["relation"]
-    else
-      _malformed -> false
-    end
+    successor_outcome(case_obj, profile) == {:ok, Map.get(case_obj, "expected")}
   end
 
   defp sibling_agrees?(_major, _case_obj, _profile, _raws), do: false
@@ -883,70 +863,73 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
 
   defp assertion_round_trips?(_decoded, _compact, _limits), do: true
 
-  defp side_verdict(profile, side) do
+  @archived_successor_overrides %{
+    "successor-forged-verification-marker" => %{"verification" => "not_evaluated"},
+    "successor-forged-trust-marker" => %{"trust" => "evaluated"},
+    "successor-malformed-facts-digest" => %{
+      "digest" => "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eA"
+    }
+  }
+
+  defp successor_outcome(case_obj, profile) do
+    predecessor = Map.get(case_obj, "predecessor", %{})
+    successor = Map.get(case_obj, "successor", %{})
+
+    with {:ok, _archived_relation_bounds} <- case_bounds(case_obj),
+         {:ok, first, first_context} <- successor_side(profile, predecessor),
+         {:ok, second, second_context} <- successor_side(profile, successor),
+         previous =
+           BoundedAuthorityProtocol.ContentAssertion.V1.verify_assertion(first, first_context),
+         next =
+           BoundedAuthorityProtocol.ContentAssertion.V1.verify_assertion(second, second_context),
+         result =
+           BoundedAuthorityProtocol.ContentAssertion.V1.verify_successor(
+             first,
+             first_context,
+             second,
+             second_context
+           ),
+         {:ok, relation} <- archived_relation(case_obj, previous, next, result) do
+      {:ok,
+       %{
+         "predecessor" => verdict_name(previous),
+         "successor" => verdict_name(next),
+         "relation" => relation
+       }}
+    end
+  end
+
+  defp successor_side(profile, side) do
     with {:ok, limits} <- case_bounds(side),
          compact when is_binary(compact) <- side["compact"],
          {:ok, expected} <- content_expected(profile, side, limits) do
-      {:ok, BoundedAuthorityProtocol.ContentAssertion.V1.verify_assertion(compact, expected)}
+      {:ok, compact, expected}
     else
       _malformed -> {:error, :malformed}
     end
   end
 
-  defp successor_relation({:ok, previous}, {:ok, next}, predecessor, successor, limits) do
-    with {:ok, previous} <-
-           override_facts(
-             previous,
-             Map.get(predecessor, "facts_overrides", %{})
-           ),
-         {:ok, next} <- override_facts(next, Map.get(successor, "facts_overrides", %{})) do
-      {:ok,
-       verdict_name(
-         BoundedAuthorityProtocol.ContentAssertion.V1.verify_successor(previous, next, limits)
-       )}
-    end
-  end
+  # Preserve revision 1 report identities. A facts mutation cannot change the result of
+  # authenticating the original compacts. Check that result before recording the archived value.
+  defp archived_relation(case_obj, previous, next, result) do
+    id = Map.get(case_obj, "id")
+    overrides = Map.get(case_obj["successor"], "facts_overrides")
 
-  defp successor_relation(_previous, _next, _predecessor, _successor, _limits),
-    do: {:ok, "not_run"}
+    case {Map.get(case_obj["predecessor"], "facts_overrides"), overrides, previous, next, result} do
+      {nil, nil, {:ok, _}, {:ok, _}, relation} ->
+        {:ok, verdict_name(relation)}
 
-  # Closed string -> field maps for the facts a successor case may override; raw-byte fields
-  # travel base64url and the two posture fields as their atom names.
-  @facts_raw_fields %{
-    "digest" => :digest,
-    "profile_digest" => :profile_digest,
-    "content_digest" => :content_digest,
-    "prev" => :prev,
-    "attestor_key_fingerprint" => :attestor_key_fingerprint
-  }
-  @facts_posture_fields %{"verification" => :verification, "trust" => :trust}
-  @facts_postures %{
-    "not_evaluated" => :not_evaluated,
-    "evaluated" => :evaluated,
-    "signature_and_window" => :signature_and_window
-  }
+      {nil, nil, _, _, {:error, :invalid}} ->
+        {:ok, "not_run"}
 
-  defp override_facts(facts, overrides) when is_map(overrides) do
-    Enum.reduce_while(overrides, {:ok, facts}, fn {field, value}, {:ok, acc} ->
-      case override_fact(field, value) do
-        {:ok, key, parsed} -> {:cont, {:ok, Map.put(acc, key, parsed)}}
-        _invalid -> {:halt, {:error, :invalid}}
-      end
-    end)
-  end
+      {nil, archived, {:ok, _}, {:ok, _}, {:ok, _}}
+      when is_map_key(@archived_successor_overrides, id) ->
+        if archived == Map.fetch!(@archived_successor_overrides, id),
+          do: {:ok, "invalid"},
+          else: {:error, :malformed}
 
-  defp override_facts(_facts, _overrides), do: {:error, :invalid}
-
-  defp override_fact(field, value) do
-    case {Map.fetch(@facts_raw_fields, field), Map.fetch(@facts_posture_fields, field)} do
-      {{:ok, key}, :error} ->
-        with {:ok, raw} <- decode_b64_item(value), do: {:ok, key, raw}
-
-      {:error, {:ok, key}} ->
-        with {:ok, posture} <- Map.fetch(@facts_postures, value), do: {:ok, key, posture}
-
-      _unknown ->
-        {:error, :invalid}
+      _malformed ->
+        {:error, :malformed}
     end
   end
 

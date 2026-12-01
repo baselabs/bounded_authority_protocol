@@ -23,6 +23,7 @@ defmodule BoundedAuthorityProtocol.PublishedSurfaceHygieneTest do
   @roots [
     "lib",
     "spec",
+    "priv/conformance/authenticated-operations",
     "priv/conformance/verdict-digests.json",
     "priv/conformance/v1/corpus",
     "priv/conformance/v1/schemas",

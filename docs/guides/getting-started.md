@@ -34,7 +34,7 @@ Mix prints the created files and `Your Mix project was created successfully.` Op
 
 ```elixir
 defp deps do
-  [{:bounded_authority_protocol, "~> 1.5"}]
+  [{:bounded_authority_protocol, "~> 2.0"}]
 end
 ```
 
@@ -235,7 +235,7 @@ Verification is one input to your decision. Before you act, your service still h
 the invocation id against replay, check that the grant is not revoked, and apply its own policy.
 Reserve the issuer/grant/invocation execution identity atomically in shared durable storage
 through grant expiry plus the service's maximum permitted skew, or longer in an authoritative
-execution record. Expiring a reservation with its first proof lets a holder use a fresh proof
+execution record. Expiring an invocation entry with its first proof lets a holder use a fresh proof
 for the same invocation. See the [executed service notebook](../notebooks/service-integration.livemd).
 See [usage rules](../../usage-rules.md).
 
@@ -328,7 +328,7 @@ usage error). Install it once and run it against a packaged corpus from your pro
 `mix deps.get`:
 
 ```sh
-mix escript.install hex bounded_authority_protocol 1.5.0
+mix escript.install hex bounded_authority_protocol 2.0.0
 bounded_authority_conformance --corpus deps/bounded_authority_protocol/priv/conformance/v1/corpus
 ```
 
@@ -345,7 +345,7 @@ fails, the [troubleshooting checklist](troubleshooting.md) finds the input that 
 ## The three rules that surprise newcomers
 
 1. **Facts are not authority.** A successful verification proves byte-level properties against
-   the inputs you supplied. A decision also needs trust selection, replay reservation, and
+   the inputs you supplied. A decision also needs trust selection, durable replay checks, and
    revocation, which live outside this package.
 2. **Everything is closed.** Unknown members, alternate encodings, duplicate names, and
    over-limit structures are rejected. There is no permissive mode.
@@ -381,7 +381,7 @@ verification paths and links to recipes for the released profiles.
 The core walkthrough covers contract-major 1; contract-major 2 ranges and contract-major 3 ES256 have their own notebooks.
 Each file has setup instructions, one explained step per code cell, and safe persisted outputs.
 Import a file into Livebook and choose **Run all**; the release launch links open each journey
-under `docs/notebooks/` at the immutable 1.5.0 tag.
+under `docs/notebooks/` at the immutable 2.0.0 tag.
 
 ## Where to go next
 

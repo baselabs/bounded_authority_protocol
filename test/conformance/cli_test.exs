@@ -242,6 +242,45 @@ defmodule BoundedAuthorityProtocol.Conformance.CliTest do
              |> run_profile()
   end
 
+  test "signed successors compute verdicts and the archived pair list is immutable" do
+    root = "authenticated-operations"
+    file = "signed-successor-cases.json"
+    {files, index} = profile_files(root)
+
+    assert {:ok, bytes, 0} = run_profile(files)
+    report = :json.decode(bytes)
+    assert report["agreement"] and report["total"] == 15 and report["sdk_owned"] == 0
+    assert report["elixir_verdict_sha256"] == index["elixir_verdict_sha256"]
+
+    {out, err} = run_captured(["--corpus", Path.join(@priv_conformance, root)])
+    assert err == ""
+    assert :json.decode(out) == report
+
+    [item | rest] = :json.decode(files[file])
+    altered = put_in(item, ["successor", "compact"], "a.b.c")
+
+    assert {:ok, bytes, 1} =
+             run_profile(replace_profile_file(files, index, file, [altered | rest]))
+
+    assert :json.decode(bytes)["disagreed"] == 1
+
+    root = "attestation-profiles/content-assertion-es256/v1"
+    file = "successor-cases.json"
+    {files, index} = profile_files(root)
+    [item | rest] = :json.decode(files[file])
+    changed = [%{item | "expected" => "invalid"} | rest]
+    assert {:error, :integrity} = run_profile(replace_profile_file(files, index, file, changed))
+
+    remaining_entries = Enum.reject(index["files"], &(&1["path"] == file))
+
+    files_without_cases =
+      files
+      |> Map.delete(file)
+      |> Map.put("index.json", json_bytes(%{index | "files" => remaining_entries}))
+
+    assert {:error, :integrity} = run_profile(files_without_cases)
+  end
+
   test "profile execution records a failed cross-profile rejection" do
     for {root, file} <- [
           {"attestation-profiles/content-assertion-es256/v1", "separation-cases.json"},

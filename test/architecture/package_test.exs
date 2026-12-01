@@ -18,6 +18,7 @@ defmodule BoundedAuthorityProtocol.Architecture.PackageTest do
     assert output =~ "Generated bounded_authority_protocol_consumer app"
 
     for corpus <- [
+          "authenticated-operations",
           "string-or-uri",
           "attestation-profiles/content-assertion-es256/v1",
           "attestation-profiles/holder-custody-attestation/v1",

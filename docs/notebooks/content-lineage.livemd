@@ -13,7 +13,7 @@ The host chooses trusted attestors, content semantics, and the semantic profile 
 Pairwise consistency does not establish the latest generation: durable high-water state,
 current trust, and replay handling stay with the host. No processes or files are created.
 
-[Open this 1.5.0 release notebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v1.5.0%2Fdocs%2Fnotebooks%2Fcontent-lineage.livemd).
+[Open this 2.0.0 release notebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.0.0%2Fdocs%2Fnotebooks%2Fcontent-lineage.livemd).
 The launch opens this journey at its immutable release tag.
 
 For P-256 signed content, continue with the [ES256 content assertion recipe](../guides/recipes.md#verify-an-es256-content-assertion).
@@ -24,7 +24,7 @@ Install the exact published package. Fixed evaluation times keep the results rep
 only safe semantic values are persisted, never keys, signatures, tokens, or nonces.
 
 ```elixir
-Mix.install([{:bounded_authority_protocol, "== 1.5.0"}])
+Mix.install([{:bounded_authority_protocol, "== 2.0.0"}])
 ```
 
 <!-- livebook:{"output":true} -->
@@ -194,12 +194,8 @@ Verify the successor signature, revised content digest, and complete context bef
 lineage. Merely decoding a generation would not establish these facts.
 
 ```elixir
-{:ok, successor_facts} =
-  ContentAssertionV1.verify_assertion(successor_compact, %{
-    expected_assertion
-    | content_digest: successor_digest,
-      now: now + 180
-  })
+successor_expected = %{expected_assertion | content_digest: successor_digest, now: now + 180}
+{:ok, successor_facts} = ContentAssertionV1.verify_assertion(successor_compact, successor_expected)
 
 Map.take(successor_facts, [:sub, :gen, :verification, :trust])
 ```
@@ -212,17 +208,26 @@ Map.take(successor_facts, [:sub, :gen, :verification, :trust])
 
 ## Check the successor relationship
 
-The pairwise check requires the same lineage context, a forward generation, and the exact
-predecessor digest. It returns `:ok`, not a new facts value or an authority decision.
+The pairwise check verifies both signatures and their separate expected contexts before checking
+lineage, generation and predecessor digest. Use the predecessor's historical acceptance time and
+trusted key. Display the two generations from the verified result.
 
 ```elixir
-:ok = ContentAssertionV1.verify_successor(assertion_facts, successor_facts, %{})
+{:ok, succession} =
+  ContentAssertionV1.verify_successor(
+    assertion_compact,
+    expected_assertion,
+    successor_compact,
+    successor_expected
+  )
+
+{succession.predecessor.gen, succession.successor.gen}
 ```
 
 <!-- livebook:{"output":true} -->
 
 ```
-:ok
+{1, 2}
 ```
 
 ## Refuse changed content and expiry
@@ -260,7 +265,13 @@ Both generations were verified, but their order cannot be reversed. A content as
 cannot be decoded as a role attestation or a grant.
 
 ```elixir
-{:error, :invalid} = ContentAssertionV1.verify_successor(successor_facts, assertion_facts, %{})
+{:error, :invalid} =
+  ContentAssertionV1.verify_successor(
+    successor_compact,
+    successor_expected,
+    assertion_compact,
+    expected_assertion
+  )
 
 {:error, :invalid} =
   BoundedAuthorityProtocol.RoleAttestation.V1.decode_attestation(assertion_compact, %{})

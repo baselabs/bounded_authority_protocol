@@ -7,9 +7,9 @@ apart.
 
 ## Two version numbers
 
-- **Package versions** (`0.9.1`, `1.0.0`, `1.1.0`) are Hex releases of this library, following
-  [Semantic Versioning](https://semver.org). "Package 1.x" means every release from 1.0.0 before
-  2.0.0.
+- **Package versions** (`0.9.1`, `1.0.0`, `2.0.0`) are Hex releases of this library, following
+  [Semantic Versioning](https://semver.org). "Package 2.x" means every release from 2.0.0 before
+  3.0.0.
 - **Contract-majors** (1, 2, 3) are closed wire profiles, each with its own namespace
   (`BoundedAuthorityProtocol.V1`, `V2`, `V3`), suite (`BAP1-Ed25519-SHA256`,
   `BAP2-Ed25519-SHA256`, `BAP3-ES256-SHA256`), specification, and corpus.
@@ -27,26 +27,26 @@ normative text):
 |---|---|
 | Patch (1.0.x) | An editorial erratum, or a fix that changes no documented behavior or verdict. |
 | Minor (1.x.0) | A new contract-major or sibling profile; a new public function, optional argument, or struct field with a default; a soundness repair that meets every governance condition; a raised Elixir or Erlang/OTP floor, announced in the changelog. |
-| Major (2.0.0) | Removing a namespace, or changing a struct field, a function arity, a return shape, an enforced key, or a documented error. |
+| Major (2.0.0) | A package-major API revision, removing a namespace, or changing a struct field, a function arity, a return shape, an enforced key, or a documented error. |
 
 A soundness repair is the one way a verdict changes inside a contract-major: it changes verdicts
 only from accept to reject, only on inputs no conforming producer emits, and it is recorded in
-the [errata registry](../errata.md). Use the major-bounded requirement `~> 1.5`, which admits
-every 1.x release at or above 1.5.0, and run the packaged corpora after each upgrade
+the [errata registry](../errata.md). Use the major-bounded requirement `~> 2.0`, which admits
+every 2.x release at or above 2.0.0, and run the packaged corpora after each upgrade
 ([Recipes](recipes.md#run-every-packaged-corpus)).
 
 Within a contract-major, the accepted bytes and verdicts never change except through such a
 repair. The contract-major and sibling-profile producers, decoders, and credential/evidence
 verifiers return `{:ok, value}` or `{:error, :invalid}`. Action approval verification returns
-verified facts or an ordered local diagnostic. Each content assertion suite
-returns `:ok` or `{:error, :invalid}` from `verify_successor/3` after comparing supplied facts. Facts structs keep
-their not-evaluated markers. Public crypto
+verified facts or an ordered local diagnostic. Each suite's
+`verify_successor/4` verifies both compacts before comparing lineage and returns a pair of
+verified facts in `{:ok, %Succession{}}` or `{:error, :invalid}`. Facts retain their not-evaluated markers. Public crypto
 predicates, including `BoundedAuthorityProtocol.Ed25519.verify_strict/3` and
 `BoundedAuthorityProtocol.Es256.verify_strict/3`, return booleans instead.
 
 ## Stable surface
 
-Within package 1.x, these modules keep their public functions (name, arity, argument and return
+Within package 2.x, these modules keep their public functions (name, arity, argument and return
 shapes), their struct fields, and their documented errors. New functions and new defaulted
 fields may be added.
 
@@ -157,11 +157,13 @@ Sibling profiles:
 - `BoundedAuthorityProtocol.ContentAssertion.V1.ContentAssertionFacts`
 - `BoundedAuthorityProtocol.ContentAssertion.V1.DecodedContentAssertion`
 - `BoundedAuthorityProtocol.ContentAssertion.V1.ExpectedContentAssertion`
+- `BoundedAuthorityProtocol.ContentAssertion.V1.Succession`
 - `BoundedAuthorityProtocol.ContentAssertion.ES256.V1`
 - `BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertion`
 - `BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertionFacts`
 - `BoundedAuthorityProtocol.ContentAssertion.ES256.V1.DecodedContentAssertion`
 - `BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ExpectedContentAssertion`
+- `BoundedAuthorityProtocol.ContentAssertion.ES256.V1.Succession`
 - `BoundedAuthorityProtocol.ActionApproval.V1`
 - `BoundedAuthorityProtocol.ActionApproval.V1.Record`
 - `BoundedAuthorityProtocol.ActionApproval.V1.VerifiedApprovalFacts`
@@ -174,10 +176,10 @@ Conformance:
   usage error), and its report's JSON fields (`format`, `agreement`, `exit_status`, `total`,
   `agreed`, `disagreed`, `index_sha256_base64url`) are part of the contract.
 
-Package 1.5.0 adds [ES256 content assertions](../../spec/bap-content-assertion-es256-v1.md),
+Package 1.5.0 added [ES256 content assertions](../../spec/bap-content-assertion-es256-v1.md),
 [action approval](../../spec/bap-action-approval-v1.md), and
 [holder custody attestations](../../spec/bap-holder-custody-attestation-v1.md) to this stable surface.
-Their CLI reports use [distinct format identifiers](../design/corpus-verdict-digests.md)
+The CLI reports for those profiles and the authenticated-operations corpus use [distinct format identifiers](../design/corpus-verdict-digests.md)
 and include `profile`, `elixir_verdict_sha256`, and `sdk_owned`. Their `total` counts only
 Elixir-run cases.
 Use `BoundedAuthorityProtocol.ActionApproval.V1.encode_record/4` to author exact
@@ -209,11 +211,11 @@ change in any release:
   `BoundedAuthorityProtocol.Ed25519.strict_gate?/2`;
 - the selector helpers that verification and the producers share, in each of `BoundedAuthorityProtocol.V1.Selector`, `BoundedAuthorityProtocol.V2.Selector`, and `BoundedAuthorityProtocol.V3.Selector`:
   - `BoundedAuthorityProtocol.V1.Selector.float_zero_free?/1`, `BoundedAuthorityProtocol.V1.Selector.integral_float_free?/1`,
-    `BoundedAuthorityProtocol.V1.Selector.match_all/3`, `BoundedAuthorityProtocol.V1.Selector.semantic_equal?/2`;
+    `BoundedAuthorityProtocol.V1.Selector.semantic_equal?/2`;
   - `BoundedAuthorityProtocol.V2.Selector.float_zero_free?/1`, `BoundedAuthorityProtocol.V2.Selector.integral_float_free?/1`,
-    `BoundedAuthorityProtocol.V2.Selector.match_all/3`, `BoundedAuthorityProtocol.V2.Selector.semantic_equal?/2`;
+    `BoundedAuthorityProtocol.V2.Selector.semantic_equal?/2`;
   - `BoundedAuthorityProtocol.V3.Selector.float_zero_free?/1`, `BoundedAuthorityProtocol.V3.Selector.integral_float_free?/1`,
-    `BoundedAuthorityProtocol.V3.Selector.match_all/3`, `BoundedAuthorityProtocol.V3.Selector.semantic_equal?/2`;
+    `BoundedAuthorityProtocol.V3.Selector.semantic_equal?/2`;
 - every function or module marked `@doc false` or `@moduledoc false`.
 
 Decoded diagnostics and fully redacted facts follow the
@@ -229,8 +231,8 @@ the CLI writes to standard error are also not covered.
 Whatever the package version:
 
 - contract-major and sibling-profile producers, decoders, and credential/evidence verifiers
-  return `{:ok, value}` or exactly `{:error, :invalid}`. The successor consistency check returns
-  `:ok` or `{:error, :invalid}`; crypto predicates return `false` for invalid inputs, while the ES256
+  return `{:ok, value}` or exactly `{:error, :invalid}`. Crypto predicates return `false` for
+  invalid inputs, while the ES256
   conversion and normalization helpers use the success/error tuple convention;
 - the facts are redacted and never authorize (`authorization: :not_evaluated`,
   `trust: :not_evaluated`);
@@ -245,7 +247,8 @@ Whatever the package version:
 | Contract-major producers, assembly, decoders, credential and evidence verifiers | `{:ok, value}` | `{:error, :invalid}` | contract-major 1, contract-major 2, contract-major 3 |
 | Sibling-profile producers, assembly, decoders and verifiers | `{:ok, value}` | `{:error, :invalid}` | Local loopback, role and holder custody attestations, content assertions |
 | Content digests and assertion digests | `{:ok, digest}` | `{:error, :invalid}` | No content interpretation or trust selection |
-| `ContentAssertion.V1.verify_successor/3` | `:ok` | `{:error, :invalid}` | Consistency of supplied facts, no provenance verification |
+| Content assertion `verify_successor/4` in both suites | `{:ok, %Succession{}}` | `{:error, :invalid}` | Independent compact verification and pairwise lineage |
+| `Selector.match_all/3` in contract-majors 1, 2, and 3 | `:ok` | `{:error, :invalid}` | Tagged arguments match the selected operation's selectors |
 | `Ed25519.verify_strict/3`, `acceptable_public_key?/1`, `torsion_free?/1` | `true` | `false` | Signature/key predicates |
 | `Es256.verify_strict/3`, `acceptable_public_key?/1`, `canonical_signature?/1` | `true` | `false` | Signature/key predicates |
 | `Es256.der_to_raw/1`, `normalize_low_s/1` | `{:ok, raw_signature}` | `{:error, :invalid}` | Conversion/normalization, no trust |

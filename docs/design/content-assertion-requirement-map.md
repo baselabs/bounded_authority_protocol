@@ -7,7 +7,7 @@ profiles](../governance.md#byte-distinct-sibling-attestation-profiles).
 The evidence column names the required checks. The profile was first released in
 package 0.7.0.
 
-Current releases follow the package 1.x policy in [API stability](../guides/api-stability.md)
+Current releases follow the package 2.x policy in [API stability](../guides/api-stability.md)
 and the [release-candidate contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/release-candidate-contract.md). A new sibling profile
 requires a minor release; this released profile keeps its bytes and verdicts except for a
 soundness repair meeting the published governance conditions.
@@ -101,3 +101,20 @@ cases cover the corresponding normative rules. The pinned signing known answer c
 signing-input and compact byte equality. The Elixir CLI and the in-tree Python, Rust and Go
 source-checkout runners exercise the full index. Shipped-SDK certification and independent
 signer evidence remain release conditions.
+
+
+## Authenticated successor API revision
+
+| Requirement | Required evidence |
+|---|---|
+| `REQ-CA1-AUTH-SUCCESSOR` | Run all 14 original compact pairs using their own contexts. Verify the historical predecessor through key rotation. Reject facts structs and a compact with an invalid signature. |
+| `REQ-CA1-AUTH-SUCCESSOR-RESULT` | Return both verified EdDSA facts on success. Refuse mismatched lineage, generation, digest, issuance time, or JTI. |
+| `REQ-CAE1-AUTH-SUCCESSOR` | Run the independent signed ES256 corpus. Verify historical context through rotation. Refuse foreign suites, wrong expected types, facts structs, and signature failure on either side. |
+| `REQ-CAE1-AUTH-SUCCESSOR-RESULT` | Return both verified ES256 facts on success. Run the signed failure case for each relation comparison. |
+
+The additive corpus has 15 cases and index SHA-256
+`7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df`. The
+[legacy map](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/priv/conformance/authenticated-operations/legacy-map.json) marks three EdDSA
+facts mutations as unrepresentable and maps twelve ES256 facts pairs to signed replacements.
+The archived API rows above describe 1.x evidence. The mutation gate checks that skipping
+either signature and weakening each relation check fails the covering tests.

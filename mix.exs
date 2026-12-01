@@ -1,7 +1,7 @@
 defmodule BoundedAuthorityProtocol.MixProject do
   use Mix.Project
 
-  @version "1.5.0"
+  @version "2.0.0"
   @source_url "https://github.com/baselabs/bounded_authority_protocol"
 
   def project do
@@ -98,6 +98,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
       files: [
         "lib",
         "spec",
+        "priv/conformance/authenticated-operations",
         "priv/conformance/verdict-digests.json",
         "priv/conformance/v1/corpus",
         "priv/conformance/v1/schemas",
@@ -238,15 +239,12 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "BoundedAuthorityProtocol.Ed25519.strict_gate?/2",
         "BoundedAuthorityProtocol.V1.Selector.float_zero_free?/1",
         "BoundedAuthorityProtocol.V1.Selector.integral_float_free?/1",
-        "BoundedAuthorityProtocol.V1.Selector.match_all/3",
         "BoundedAuthorityProtocol.V1.Selector.semantic_equal?/2",
         "BoundedAuthorityProtocol.V2.Selector.float_zero_free?/1",
         "BoundedAuthorityProtocol.V2.Selector.integral_float_free?/1",
-        "BoundedAuthorityProtocol.V2.Selector.match_all/3",
         "BoundedAuthorityProtocol.V2.Selector.semantic_equal?/2",
         "BoundedAuthorityProtocol.V3.Selector.float_zero_free?/1",
         "BoundedAuthorityProtocol.V3.Selector.integral_float_free?/1",
-        "BoundedAuthorityProtocol.V3.Selector.match_all/3",
         "BoundedAuthorityProtocol.V3.Selector.semantic_equal?/2"
       ],
       extras: [
@@ -499,6 +497,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "cmd ./bounded_authority_conformance --corpus priv/conformance/strict-ed25519",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/producer-canonicality",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/selector-float-zero",
+        "cmd ./bounded_authority_conformance --corpus priv/conformance/authenticated-operations",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/string-or-uri",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/application-profiles/local-loopback-http/v1",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/attestation-profiles/role-attestation/v1",
@@ -531,6 +530,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "cmd python3 scripts/build_content_assertion_corpus.py --verify",
         "cmd uv sync --project sdks/python --locked --no-dev --no-install-project",
         "cmd uv run --project sdks/python --no-sync python scripts/build_approval_corpora.py --verify",
+        "cmd uv run --project sdks/python --no-sync python -B scripts/build_authenticated_operations_corpus.py --verify",
         "cmd uv run --project sdks/python --no-sync python -B scripts/build_holder_custody_corpus.py --verify"
       ],
       "corpus.distribution.mutations": [

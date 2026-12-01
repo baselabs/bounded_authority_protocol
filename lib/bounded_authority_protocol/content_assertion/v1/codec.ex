@@ -10,7 +10,8 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1.Codec do
     ContentAssertion,
     ContentAssertionFacts,
     DecodedContentAssertion,
-    ExpectedContentAssertion
+    ExpectedContentAssertion,
+    Succession
   }
 
   alias BoundedAuthorityProtocol.{Ed25519, Es256}
@@ -40,8 +41,6 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1.Codec do
   @producer_fields Map.keys(ContentAssertion.__struct__())
   @es_producer_fields Map.keys(EsAssertion.__struct__())
   @es_expected_fields Map.keys(ES256.ExpectedContentAssertion.__struct__())
-  @es_facts_fields Map.keys(EsFacts.__struct__())
-  @facts_fields Map.keys(ContentAssertionFacts.__struct__())
   @expected_fields Map.keys(ExpectedContentAssertion.__struct__())
   @input_fields Map.keys(SigningInput.__struct__())
   @key_fields Map.keys(HistoricalPublicKey.__struct__())
@@ -223,11 +222,23 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1.Codec do
     stage(result, :invalid)
   end
 
-  def verify_successor(previous, next, limits, suite \\ :eddsa) do
+  def verify_successor(previous_compact, previous_expected, next_compact, next_expected, suite) do
+    with {:ok, previous} <- verify(previous_compact, previous_expected, suite),
+         {:ok, next} <- verify(next_compact, next_expected, suite),
+         :ok <- successor_relation(previous, next) do
+      {:ok, succession(previous, next, suite)}
+    end
+  end
+
+  defp succession(previous, next, :eddsa),
+    do: %Succession{predecessor: previous, successor: next}
+
+  defp succession(previous, next, :es256),
+    do: %ES256.Succession{predecessor: previous, successor: next}
+
+  defp successor_relation(previous, next) do
     result =
-      with {:ok, bounds} <- Bounds.coerce(limits),
-           true <- valid_facts?(previous, bounds, suite) and valid_facts?(next, bounds, suite),
-           true <-
+      with true <-
              Enum.all?(
                [:iss, :aud, :sub, :profile],
                &(Map.fetch!(previous, &1) == Map.fetch!(next, &1))
@@ -346,16 +357,6 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1.Codec do
     do:
       p.iat >= key.valid_from and p.nbf >= key.valid_from and
         (key.valid_before == :unbounded or p.exp <= key.valid_before)
-
-  defp valid_facts?(f, bounds, suite) do
-    facts_shape?(f, suite) and f.version == 1 and
-      f.verification == :signature_and_window and f.trust == :not_evaluated and
-      digest?(f.digest) and digest?(f.attestor_key_fingerprint) and valid_claims?(f, bounds)
-  end
-
-  defp facts_shape?(f, :eddsa), do: shape?(f, @facts_fields, ContentAssertionFacts)
-
-  defp facts_shape?(f, :es256), do: shape?(f, @es_facts_fields, EsFacts)
 
   defp facts_type(:eddsa), do: ContentAssertionFacts
   defp facts_type(:es256), do: EsFacts

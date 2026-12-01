@@ -323,3 +323,11 @@ signing known answer and bidirectional profile separation. For
 202 pure verifier cases and exercise all 129 SDK-owned predicate and presentation cases where
 the SDK exposes those helpers. See the [digest contract](../design/corpus-verdict-digests.md)
 for the projection and the two case counts.
+
+
+## Authenticated succession
+
+Run the additive [authenticated-operations corpus](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/priv/conformance/authenticated-operations/index.json)
+for signed ES256 successors. Independently verify each side and run the lineage relation only
+after both verify. Exercise the saved EdDSA compacts through the same API. Preserve the archived
+verdict projection using the [legacy map](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/priv/conformance/authenticated-operations/legacy-map.json).

@@ -2,21 +2,21 @@
 
 ## Supported versions
 
-The `1.5.x` source release line is supported. `baselabs_bounded_authority_protocol-v1.5.0` is the current tagged source release and contains
+The `2.0.x` source release line is supported. `baselabs_bounded_authority_protocol-v2.0.0` is the current tagged source release and contains
 contract-majors 1, 2, and 3, local-loopback HTTP proofs, role and holder custody attestations,
 EdDSA and ES256 content assertions, and action approval. It incorporates strict Ed25519
 verification (erratum 2), producer-canonicality signature refusal (erratum 3), the selector
 float-zero soundness repair (erratum 6), and the IPv6-only StringOrURI clarification
 (erratum 7). Its public API follows the
-[1.x stability contract](docs/guides/api-stability.md). Registry consumers use the published Hex
-archive: [registry release](https://hex.pm/packages/bounded_authority_protocol/1.5.0).
+[2.x stability contract](docs/guides/api-stability.md). Registry consumers use the published Hex
+archive: [registry release](https://hex.pm/packages/bounded_authority_protocol/2.0.0).
 
 Releases `0.9.1` and earlier accept a float-tagged zero in an `equals` or `one_of` selector value
 (erratum 6); they stay installable and are not supported. Releases `0.7.0` and earlier also
 accept Ed25519 signatures that the strict rule rejects; releases `0.1.0` through `0.7.0` are
 retired on Hex for security (see the security advisory
 [GHSA-jwvm-w9r9-qqf8](https://github.com/baselabs/bounded_authority_protocol/security/advisories/GHSA-jwvm-w9r9-qqf8)).
-Upgrade to `1.x` with the [upgrade guide](docs/guides/upgrading.md).
+Upgrade to `2.x` with the [upgrade guide](docs/guides/upgrading.md).
 
 The verifier returns redacted, non-authorizing facts: trust and authorization, where a result
 carries them, are explicitly not evaluated. Callers supply already-trusted public keys and time.

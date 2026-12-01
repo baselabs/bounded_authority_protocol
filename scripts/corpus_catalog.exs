@@ -28,6 +28,7 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
      "content_assertion_corpus_test.go"},
     {:content_assertion_es256, "attestation-profiles/content-assertion-es256/v1", nil},
     {:holder_custody_attestation, "attestation-profiles/holder-custody-attestation/v1", nil},
+    {:authenticated_operations, "authenticated-operations", nil},
     {:action_approval, "content-profiles/action-approval/v1", nil}
   ]
 
@@ -95,7 +96,8 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
   # Published explanations must match certification, but require an explicit editorial update.
   @prose [
     {"spec/bap-action-approval-v1.md", [{:action_approval, :hex, 1}]},
-    {"spec/bap-content-assertion-es256-v1.md", [{:content_assertion_es256, :hex, 1}]},
+    {"spec/bap-content-assertion-es256-v1.md",
+     [{:content_assertion_es256, :hex, 1}, {:authenticated_operations, :hex, 1}]},
     {"spec/bap-holder-custody-attestation-v1.md", [{:holder_custody_attestation, :hex, 1}]},
     # Released changelog sections record the digest each release certified; history is never
     # rewritten, so a rotation edits this entry, not the changelog.
@@ -105,6 +107,7 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
        {:producer_canonicality, :hex, 1},
        {:strict_ed25519, :hex, 1},
        {:content_assertion, :hex, 1},
+       {:authenticated_operations, :hex, 1},
        {2, :hex, 1},
        {:local_loopback_http, :hex, 1}
      ]},

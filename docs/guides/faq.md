@@ -14,7 +14,7 @@ credentials, use the [troubleshooting checklist](troubleshooting.md), which comp
 claims with your expectations.
 
 This is the credential-verifier error contract. Public crypto predicates return booleans instead;
-`ContentAssertion.V1.verify_successor/3` returns `:ok` or `{:error, :invalid}`;
+`ContentAssertion.V1.verify_successor/4` returns `{:ok, %Succession{}}` or `{:error, :invalid}`;
 `Bounds.maximum/0` returns bounds directly. `Conformance.Cli.run/1` returns exit status
 `0`, `1`, or `2`. The [API stability page](api-stability.md) distinguishes each function family's result shape.
 
@@ -43,7 +43,7 @@ decides how they compose. The proof format follows DPoP
 ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) and adds a digest of the operation and its
 typed arguments, so a proof for one set of arguments never verifies for another. The wire
 profile is closed: there is no algorithm negotiation and no unknown member is ignored. Pure
-verification returns facts, not permission to execute. Trusted-key selection, replay reservation,
+verification returns facts, not permission to execute. Trusted-key selection, replay prevention,
 revocation checks, and the authorization decision remain the host's responsibility.
 
 ### Which contract-major should I use?

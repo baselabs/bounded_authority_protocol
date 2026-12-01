@@ -644,6 +644,26 @@ defmodule BoundedAuthorityProtocol.Architecture.PurityTest do
            )
   end
 
+  test "content succession exports accept compacts and declare their own suite result" do
+    for {facade, result} <- [
+          {BoundedAuthorityProtocol.ContentAssertion.V1,
+           BoundedAuthorityProtocol.ContentAssertion.V1.Succession},
+          {BoundedAuthorityProtocol.ContentAssertion.ES256.V1,
+           BoundedAuthorityProtocol.ContentAssertion.ES256.V1.Succession}
+        ] do
+      assert {:module, ^facade} = Code.ensure_loaded(facade)
+      assert function_exported?(facade, :verify_successor, 4)
+      refute function_exported?(facade, :verify_successor, 3)
+
+      assert result |> struct() |> Map.from_struct() |> Map.keys() |> Enum.sort() ==
+               [:predecessor, :successor]
+    end
+
+    codec = BoundedAuthorityProtocol.ContentAssertion.V1.Codec
+    assert {:module, ^codec} = Code.ensure_loaded(codec)
+    refute function_exported?(codec, :successor_relation, 2)
+  end
+
   test "chain facts expose no generic collection or string protocol and no raw evidence fields" do
     modules = %{
       BoundedAuthorityProtocol.V1.AnchorFacts =>

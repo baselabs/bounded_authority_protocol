@@ -576,6 +576,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
   def load_content_assertion(_map), do: {:error, :invalid}
 
   @profiles %{
+    "bap-authenticated-operations/1" => :authenticated_operations,
     "bap-action-approval/1" => :action_approval,
     "bap-content-assertion-es256/1" => :content_assertion_es256,
     "bap-holder-custody-attestation/1" => :holder_custody_attestation

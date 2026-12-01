@@ -22,9 +22,9 @@ defmodule BoundedAuthorityProtocol do
       rules each suite's verification and producer surfaces share.
 
   Credential and evidence verifiers return `{:ok, facts}` or `{:error, :invalid}`; facts have
-  redacted inspection. `BoundedAuthorityProtocol.ContentAssertion.V1.verify_successor/3` instead
-  checks consistency between supplied facts and returns `:ok` or `{:error, :invalid}` without
-  establishing their provenance. Public signature and key predicates return booleans. No result
+  redacted inspection. `BoundedAuthorityProtocol.ContentAssertion.V1.verify_successor/4`
+  and its ES256 counterpart verify both compacts before checking lineage. They return
+  `{:ok, %Succession{}}` or `{:error, :invalid}`. Public signature and key predicates return booleans. No result
   is an authorization decision. Already-trusted public keys and time are explicit inputs; this
   package has no private-key access or custody. `BoundedAuthorityProtocol.V1.Bounds.maximum/0`
   returns its struct directly; the conformance CLI returns an integer exit status, `0`, `1` or

@@ -32,7 +32,7 @@ standard-library public-key import boundary, and the exact union equals the cano
 across every tracked vector. Repository-wide discovery remains a supplemental private-material
 and unlisted-key gate; it cannot satisfy import reach. Every fixture key occupies a
 schema-declared key-bearing field, and the import boundary computes RFC 7638 OKP thumbprints
-instead of trusting claimed fingerprints.
+instead of trusting supplied fingerprints.
 
 The gate fails in both directions: when a listed fingerprint is removed while its key remains
 reachable, when a reached key is assigned to the wrong verifier, and when an unreferenced
@@ -73,7 +73,7 @@ verifiers, so it is worse than a missing one). BAP-06 owns immutable candidate-a
 The byte-distinct profile `bap-application-proof/local-loopback-http/1` has its own certified corpus
 under `priv/conformance/application-profiles/local-loopback-http/v1`. `index.json` SHA-256 binds the
 profile fixture and proof-case file. The corpus contains public keys and signed compacts but no
-private key, seed, nonce reservation state, production identifier, or endpoint.
+private key, seed, nonce replay state, production identifier, or endpoint.
 
 Elixir, TypeScript, Python, Rust, and Go consume the same files. They agree on URI verdicts,
 deterministic producer and assembly bytes, local-versus-standard decode, mandatory nonce, exact
@@ -86,7 +86,7 @@ listeners on `127.0.0.1` and `::1`, derives expected targets from listener `sock
 request line, signs with fresh in-memory Ed25519 keys, verifies through the public profile API, and
 prints a secret-free JSON receipt. It uses no mock server, proxy, canned response, private fixture,
 or forwarded-header input. Passing this drill proves only direct local transport composition; the
-adopting authority runtime still owns nonce/invocation reservation, trust configuration, replay,
+adopting authority runtime still tracks nonce and invocation identities, trust configuration, replay,
 revocation, and effects.
 
 ## Strict-Ed25519 corpus
@@ -228,7 +228,7 @@ pins it. The spec subsection documents both thresholds and the reference impleme
 
 Hex carries the complete `priv/conformance/` tree, including the sibling
 `verdict-digests.json` manifest introduced in 1.1.0. The exact package census and the
-CLI's index identities cover all thirteen corpora. Each in-tree SDK carries the ten it
+CLI's index identities cover all fourteen corpora. Each in-tree SDK carries the ten it
 runs from its standalone archive, with the same shared files and their verdict entries.
 The distribution gate compares both inventories in both directions.
 
@@ -252,3 +252,12 @@ hashes the computed outcomes for the cases it executes.
 
 The published TypeScript verifier qualifies its own implementation against these same
 indexes before the Hex release, as required by [governance](../governance.md).
+
+
+## Authenticated operations in 2.0.0
+
+The CLI executes all 15 signed successor cases in `bap-authenticated-operations/1`.
+The EdDSA runner executes the original compact pairs through authenticated succession.
+For the ES256 profile corpus, the CLI preserves the twelve archived facts-only verdicts under
+their published identity. The additive [legacy map](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/priv/conformance/authenticated-operations/legacy-map.json)
+links those cases to signed replacements and records the three unrepresentable EdDSA facts mutations.

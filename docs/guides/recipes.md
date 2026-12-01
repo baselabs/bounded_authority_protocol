@@ -332,17 +332,18 @@ content_expected = %Content.ExpectedContentAssertion{
   profile: assertion.profile, profile_digest: profile_hash, content_digest: content_hash,
   now: now, bounds: %{}
 }
-{:ok, content_facts} = Content.verify_assertion(content_compact, content_expected)
 {:ok, predecessor_hash} = Content.assertion_digest(content_compact, %{})
 next_compact = sign_assertion.(%{assertion | jti: "content-2", gen: 2, prev: predecessor_hash})
-{:ok, next_facts} = Content.verify_assertion(next_compact, content_expected)
+next_expected = %{content_expected | now: now + 1}
+{:ok, succession} = Content.verify_successor(content_compact, content_expected, next_compact, next_expected)
 {:ok, decoded_content} = Content.decode_assertion(next_compact, %{})
-{decoded_content.gen, Content.verify_successor(content_facts, next_facts, %{}),
+{decoded_content.gen, succession.successor.gen,
  Content.verify_assertion(content_compact, %{content_expected | content_digest: <<0::256>>})}
 ```
 
-The value is `{2, :ok, {:error, :invalid}}`. `verify_successor/3` compares the facts supplied to
-it; it does not establish their provenance, current trust, or permission to act.
+The value is `{2, 2, {:error, :invalid}}`. `verify_successor/4` authenticates both compacts before
+checking lineage. Set each expected context from the host's evidence. Use the predecessor's
+historical acceptance time and trusted key.
 
 ## Verify a local-loopback request
 
@@ -582,8 +583,9 @@ dataset_facts.trust
 The value is `:not_evaluated`. The signature verifies under the supplied attestor key, and
 the archive owns the trust decision.
 
-To check succession, verify the predecessor and successor with this same facade before
-calling `Assertion.verify_successor/3`. Store the accepted lineage position at the host.
+To check succession, pass the predecessor and successor compacts with their separate
+`Assertion.ExpectedContentAssertion` values to `Assertion.verify_successor/4`. Store the
+accepted lineage position at the host.
 See the [profile specification](../../spec/bap-content-assertion-es256-v1.md).
 
 ## Verify an action approval
@@ -596,7 +598,7 @@ operation, clock and local limits. Use the approver role required by host policy
 Keep the verifier's ordered diagnostics inside the host and return a uniform refusal to
 presenters. After verification, compare the exact effect and revision against authoritative
 state and commit both claims with the effect or durable delivery intent. The
-[tested offline SQLite example](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v1.5.0/docs/examples/action-approval.exs) exercises the
+[tested offline SQLite example](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/docs/examples/action-approval.exs) exercises the
 concurrent comparison, rollback and recovery after restart.
 
 ## ES256 from a KMS or HSM
@@ -786,7 +788,7 @@ bounds how old a proof may be. A proof is accepted from `issued_at - clock_skew`
 The package ships every certified corpus in its `priv` directory, and
 `BoundedAuthorityProtocol.Conformance.Cli.run/1` verifies one and returns the exit status: `0`
 on complete agreement, `1` on any disagreement or integrity failure, `2` on a usage error. Run
-all thirteen from your own project's test suite, or after each upgrade:
+all fourteen from your own project's test suite, or after each upgrade:
 
 ```elixir
 alias BoundedAuthorityProtocol.Conformance.Cli
@@ -804,7 +806,8 @@ corpora = [
   "string-or-uri",
   "attestation-profiles/content-assertion-es256/v1",
   "attestation-profiles/holder-custody-attestation/v1",
-  "content-profiles/action-approval/v1"
+  "content-profiles/action-approval/v1",
+  "authenticated-operations"
 ]
 
 report = Path.join(System.tmp_dir!(), "bap-conformance-report.json")
@@ -825,10 +828,11 @@ The value is `[{0, %{"agreement" => true, "disagreed" => 0}}]`: every corpus agr
 The report is canonical JSON. Every report includes `format`, `agreement`, `exit_status`,
 `total`, `agreed`, `disagreed`, and `index_sha256_base64url`.
 
-The action approval, ES256 content assertion, and holder custody attestation reports use
+The action approval, ES256 content assertion, holder custody attestation, and authenticated
+operations reports use
 `bounded-authority-protocol-<profile>-conformance-report` as their `format`, with
-`action-approval`, `content-assertion-es256`, or `holder-custody-attestation` in place of
-`<profile>`. These reports also include `profile` (the versioned profile identifier),
+`action-approval`, `content-assertion-es256`, `holder-custody-attestation`, or
+`authenticated-operations` in place of `<profile>`. These reports also include `profile` (the versioned profile identifier),
 `elixir_verdict_sha256` (the lowercase hexadecimal SHA-256 of the canonical Elixir verdicts),
 and `sdk_owned` (the SDK-owned case count). Their `total` counts only cases run in Elixir.
 For action approval, Elixir runs 202 of the 331 cases, and `sdk_owned` is 129.

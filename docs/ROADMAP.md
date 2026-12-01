@@ -10,7 +10,9 @@ specifications under [`spec/`](../spec/), and the [errata registry](errata.md).
   proofs; role and holder custody attestations; EdDSA and ES256 content assertions;
   action approval; and thirteen certified corpora. The StringOrURI corpus verifies the
   IPv6 literal rule in erratum 7. The [1.x stability contract](guides/api-stability.md)
-  covers the new public modules.
+  covers that release.
+- **2.0.0 candidate:** both content-assertion suites authenticate successor pairs, all three
+  contract-majors expose selector matching, and a fourteenth corpus exercises signed succession.
 - **Verifiers in other languages:** TypeScript is published on npm. Python, Rust, and Go live
   under [`sdks/`](../sdks/), install from pinned source, and run ten standalone corpora.
   They also verify ES256 content assertions and action approval in source-checkout jobs.

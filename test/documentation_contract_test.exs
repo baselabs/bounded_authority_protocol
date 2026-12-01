@@ -286,6 +286,9 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
       BoundedAuthorityProtocol.V1,
       BoundedAuthorityProtocol.V2,
       BoundedAuthorityProtocol.V3,
+      BoundedAuthorityProtocol.V1.Selector,
+      BoundedAuthorityProtocol.V2.Selector,
+      BoundedAuthorityProtocol.V3.Selector,
       BoundedAuthorityProtocol.V1.Json,
       BoundedAuthorityProtocol.V1.Jcs,
       BoundedAuthorityProtocol.V1.Bounds,
@@ -298,6 +301,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
       BoundedAuthorityProtocol.RoleAttestation.V1,
       BoundedAuthorityProtocol.HolderCustodyAttestation.V1,
       BoundedAuthorityProtocol.ContentAssertion.V1,
+      BoundedAuthorityProtocol.ContentAssertion.ES256.V1,
       BoundedAuthorityProtocol.ApplicationProfile.LocalLoopbackHttp.V1
     ]
 
@@ -323,9 +327,14 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
               name not in [:normalize_low_s, :der_to_raw] ->
             assert signature =~ "boolean()"
 
-          name == :verify_successor ->
+          name == :match_all ->
             assert signature =~ ":ok | {:error, :invalid}"
-            refute signature =~ "{:ok,"
+
+          name == :verify_successor ->
+            assert arity == 4
+            assert signature =~ "{:ok,"
+            assert signature =~ "Succession.t()"
+            assert signature =~ "{:error, :invalid}"
 
           true ->
             assert signature =~ "{:ok,"
@@ -344,8 +353,8 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
           "docs/guides/faq.md"
         ] do
       text = File.read!(path)
-      assert text =~ "verify_successor/3", path
-      assert text =~ ":ok", path
+      assert text =~ "verify_successor/4", path
+      assert text =~ "{:ok, %Succession{}}", path
       assert text =~ ~r/boolean/i, path
     end
   end

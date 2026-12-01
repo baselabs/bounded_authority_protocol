@@ -399,7 +399,7 @@ defmodule BoundedAuthorityProtocol.V1 do
   The grant is re-verified, the proof signature is checked under the holder key the grant
   names, every binding is compared, and the arguments must satisfy every selector of the
   operation. Returns `{:ok, %BoundedAuthorityProtocol.V1.EnvelopeFacts{authorization: :not_evaluated}}`
-  or `{:error, :invalid}`. Replay reservation of the invocation id stays with the caller.
+  or `{:error, :invalid}`. The caller tracks the invocation id to prevent replay.
 
   Derive the typed arguments once at the request boundary. Supply that binding in
   `ExpectedRequest` and dispatch it after the host admits the request.

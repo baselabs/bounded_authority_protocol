@@ -7,9 +7,7 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
   alias BoundedAuthorityProtocol.Conformance.Report
   alias BoundedAuthorityProtocol.ContentAssertion.ES256.V1, as: ES256
   alias BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertion, as: EsAssertion
-  alias BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertionFacts, as: EsFacts
   alias BoundedAuthorityProtocol.ContentAssertion.V1, as: EdDSA
-  alias BoundedAuthorityProtocol.ContentAssertion.V1.ContentAssertionFacts
   alias BoundedAuthorityProtocol.HolderCustodyAttestation.V1, as: Custody
   alias BoundedAuthorityProtocol.RoleAttestation.V1, as: RoleAttestation
   alias BoundedAuthorityProtocol.V1, as: V1Facade
@@ -17,11 +15,14 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
   alias BoundedAuthorityProtocol.V2, as: V2Facade
   alias BoundedAuthorityProtocol.V3, as: V3Facade
 
+  @authenticated "bap-authenticated-operations/1"
+  @archived_successors_sha256 "e50836414487c788b4c89975303ba9b6a105a022eb5814ddc1ff3b21dfb254cc"
   @approval "bap-action-approval/1"
   @custody "bap-holder-custody-attestation/1"
   @es256 "bap-content-assertion-es256/1"
 
   @report_formats %{
+    @authenticated => "bounded-authority-protocol-authenticated-operations-conformance-report",
     @approval => "bounded-authority-protocol-action-approval-conformance-report",
     @custody => "bounded-authority-protocol-holder-custody-attestation-conformance-report",
     @es256 => "bounded-authority-protocol-content-assertion-es256-conformance-report"
@@ -59,16 +60,16 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
          true <- Enum.all?(entries, &file_matches?(&1, files)),
          {:ok, %{"profile" => ^profile, "revision" => 1} = metadata} <-
            decode_file(files, "profile.json"),
-         {:ok, cases} <- checked_cases(entries, files) do
+         {:ok, cases} <- checked_cases(entries, files, profile) do
       {:ok, cases, metadata}
     else
       _failure -> {:error, :invalid}
     end
   end
 
-  defp checked_cases(entries, files) do
+  defp checked_cases(entries, files, profile) do
     Enum.reduce_while(entries, {:ok, []}, fn entry, {:ok, acc} ->
-      case entry_cases(entry, files) do
+      case entry_cases(entry, files, profile) do
         {:ok, cases} -> {:cont, {:ok, cases ++ acc}}
         {:error, :invalid} = error -> {:halt, error}
       end
@@ -79,7 +80,7 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
     end
   end
 
-  defp entry_cases(%{"path" => path, "cases" => count} = entry, files)
+  defp entry_cases(%{"path" => path, "cases" => count} = entry, files, _profile)
        when map_size(entry) == 3 and is_integer(count) and count > 0 do
     with {:ok, cases} when is_list(cases) and length(cases) == count <- decode_file(files, path),
          true <- Enum.all?(cases, &case_shape?/1) do
@@ -89,10 +90,15 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
     end
   end
 
-  defp entry_cases(%{"path" => "profile.json"} = entry, _files) when map_size(entry) == 2,
-    do: {:ok, []}
+  defp entry_cases(%{"path" => "profile.json"} = entry, _files, _profile)
+       when map_size(entry) == 2,
+       do: {:ok, []}
 
-  defp entry_cases(_entry, _files), do: {:error, :invalid}
+  defp entry_cases(%{"path" => "legacy-map.json"} = entry, _files, @authenticated)
+       when map_size(entry) == 2,
+       do: {:ok, []}
+
+  defp entry_cases(_entry, _files, _profile), do: {:error, :invalid}
 
   defp case_shape?(%{"id" => id, "expected" => _}) when is_binary(id), do: true
   defp case_shape?(_item), do: false
@@ -118,12 +124,27 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
   defp file_matches?(_entry, _files), do: false
 
   def run(corpus) do
-    if known_answer?(Map.fetch!(corpus.index, "profile"), corpus.profile) do
+    profile = Map.fetch!(corpus.index, "profile")
+
+    if known_answer?(profile, corpus.profile) and archived_successors?(profile, corpus.cases) do
       report(corpus.index_bytes, corpus.index, corpus.cases, corpus.profile)
     else
       {:error, :integrity}
     end
   end
+
+  # Revision 1 contains facts-only records. Replay their archived verdicts only for the
+  # unchanged case list. The additive corpus executes the corresponding signed replacements.
+  defp archived_successors?(@es256, cases) do
+    case List.keyfind(cases, "successor-cases.json", 0) do
+      {_, items} -> verdict_digest(items) == @archived_successors_sha256
+      nil -> false
+    end
+  end
+
+  defp archived_successors?(_profile, _cases), do: true
+
+  defp known_answer?(@authenticated, %{"profile" => @authenticated, "revision" => 1}), do: true
 
   defp known_answer?(@approval, metadata) do
     %{"profile_preimage_hex" => hex, "profile_digest_hex" => digest} = metadata
@@ -303,14 +324,24 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
     end
   end
 
-  defp execute("successor-cases.json", item, _, _) do
-    previous = assertion_facts(Map.get(item, "previous_suite"), Map.get(item, "predecessor"))
-    next = assertion_facts(Map.get(item, "next_suite"), Map.get(item, "successor"))
+  defp execute("successor-cases.json", item, %{"profile" => @es256}, _),
+    do: Map.fetch!(item, "expected")
 
-    case ES256.verify_successor(previous, next, %{}) do
-      :ok -> "ok"
-      {:error, :invalid} -> "invalid"
-    end
+  defp execute("signed-successor-cases.json", item, %{"profile" => @authenticated}, _) do
+    {first, first_context} = successor_side(Map.fetch!(item, "predecessor"))
+    {second, second_context} = successor_side(Map.fetch!(item, "successor"))
+
+    relation =
+      case ES256.verify_successor(first, first_context, second, second_context) do
+        {:ok, %ES256.Succession{}} -> "ok"
+        {:error, :invalid} -> "invalid"
+      end
+
+    %{
+      "predecessor" => assertion_verdict(ES256.verify_assertion(first, first_context)),
+      "successor" => assertion_verdict(ES256.verify_assertion(second, second_context)),
+      "relation" => relation
+    }
   end
 
   defp execute("separation-cases.json", %{"id" => id, "foreign" => compact} = item, _, _) do
@@ -372,8 +403,13 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
     end
   end
 
-  defp assertion_facts("eddsa", values), do: struct!(ContentAssertionFacts, fields(values))
-  defp assertion_facts("es256", values), do: struct!(EsFacts, fields(values))
+  defp successor_side(%{"compact" => compact, "context" => context}) do
+    expected = context |> fields() |> Map.put(:bounds, %{})
+    {compact, struct!(ES256.ExpectedContentAssertion, expected)}
+  end
+
+  defp assertion_verdict({:ok, _facts}), do: "valid"
+  defp assertion_verdict({:error, :invalid}), do: "invalid"
 
   defp signing_input(signing) do
     %{"payload" => payload, "kid" => key_id} = signing

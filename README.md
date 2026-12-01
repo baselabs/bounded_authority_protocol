@@ -4,7 +4,7 @@
 [![HexDocs](https://img.shields.io/badge/hex-docs-blue.svg)](https://hexdocs.pm/bounded_authority_protocol)
 [![CI](https://github.com/baselabs/bounded_authority_protocol/actions/workflows/ci.yml/badge.svg)](https://github.com/baselabs/bounded_authority_protocol/actions/workflows/ci.yml)
 [![License](https://img.shields.io/hexpm/l/bounded_authority_protocol.svg)](LICENSE)
-[![Run in Livebook](https://livebook.dev/badge/v1/blue.svg)](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v1.5.0%2Fdocs%2Fnotebooks%2Fbap-walkthrough.livemd)
+[![Run in Livebook](https://livebook.dev/badge/v1/blue.svg)](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.0.0%2Fdocs%2Fnotebooks%2Fbap-walkthrough.livemd)
 
 The open wire profile, verifier, and conformance suite of the Bounded Authority Protocol: an
 issuer signs a **capability grant** that names exactly which operations a holder may invoke, with
@@ -14,8 +14,8 @@ the exact bytes and returns redacted facts. It never returns an authorization de
 The package is pure and deterministic, with no private-key access or custody, clock reads, I/O,
 or runtime dependencies. Already-trusted public keys and time are explicit caller inputs.
 Credential validation failures use the single value-free `{:error, :invalid}`; crypto predicates
-return booleans. `ContentAssertion.V1.verify_successor/3` returns `:ok` or
-`{:error, :invalid}`. `Bounds.maximum/0` returns its struct directly;
+return booleans. Both content-assertion suites expose `verify_successor/4`, which authenticates
+both compacts and returns `{:ok, %Succession{}}` or `{:error, :invalid}`. `Bounds.maximum/0` returns its struct directly;
 `Conformance.Cli.run/1` returns the integer exit status `0`, `1`, or `2`. See the
 [result matrix](docs/guides/api-stability.md#result-families). The wire profile is closed, with no
 permissive mode. It builds on compact JWS, DPoP, JCS, and JWK thumbprints
@@ -33,12 +33,12 @@ revocation service, private-key signer, or evidence-retention service. Those are
 
 ## Versions
 
-"Package 1.x" is a Hex release line; "contract-major N" is a closed wire profile. One package
+"Package 2.x" is a Hex release line; "contract-major N" is a closed wire profile. One package
 release carries several profiles.
 
 | What | Version | Namespace | Suite | Specification |
 |---|---|---|---|---|
-| Hex package | 1.5.0 | `BoundedAuthorityProtocol` | | [Changelog](CHANGELOG.md) |
+| Hex package | 2.0.0 | `BoundedAuthorityProtocol` | | [Changelog](CHANGELOG.md) |
 | Contract-major 1 | frozen | `BoundedAuthorityProtocol.V1` | `BAP1-Ed25519-SHA256` | [spec](spec/bap-v1.md) |
 | Contract-major 2 | frozen | `BoundedAuthorityProtocol.V2` | `BAP2-Ed25519-SHA256` | [spec](spec/bap-v2.md) |
 | Contract-major 3 | frozen | `BoundedAuthorityProtocol.V3` | `BAP3-ES256-SHA256` | [spec](spec/bap-v3.md) |
@@ -56,7 +56,7 @@ See [Choosing a profile](docs/guides/choosing-a-profile.md) and
 
 ```elixir
 def deps do
-  [{:bounded_authority_protocol, "~> 1.5"}]
+  [{:bounded_authority_protocol, "~> 2.0"}]
 end
 ```
 
@@ -174,7 +174,7 @@ own request. It selects the action approval profile and EdDSA verifier from conf
 supplies its own clock and trusted-key snapshot from enrolled keys. The approval verifier checks
 those inputs against the signed bytes and returns verified facts for the one bound request.
 
-The [offline Elixir example](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v1.5.0/docs/examples/action-approval.exs)
+The [offline Elixir example](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/docs/examples/action-approval.exs)
 runs from a source checkout with `sqlite3` on `PATH`. It exercises the released approval profile.
 
 ```bash
@@ -214,11 +214,11 @@ Every certified corpus ships under `priv/conformance`, with a CLI that exits `0`
 complete agreement. Contract-major 1's corpus alone has 283 cases across 28 surfaces:
 
 ```bash
-mix escript.install hex bounded_authority_protocol 1.5.0
+mix escript.install hex bounded_authority_protocol 2.0.0
 bounded_authority_conformance --corpus deps/bounded_authority_protocol/priv/conformance/v1/corpus
 ```
 
-The Elixir CLI certifies all thirteen packaged corpora. Python, Rust, and Go run ten
+The Elixir CLI certifies all fourteen packaged corpora. Python, Rust, and Go run ten
 from standalone snapshots and exercise action approval and ES256 content assertions
 in source-checkout tests. TypeScript publishes and certifies its own snapshots
 ([Other languages](docs/guides/other-languages.md)).
@@ -242,7 +242,7 @@ verdict digests bind each runner to the same frozen cases. See the
 Each notebook introduces one step per code cell, matches success and refusal results, and
 persists only safe semantic outputs. Download a file and import it into Livebook, then choose
 **Run all**. The launch links open each journey under `docs/notebooks/` at the immutable
-1.5.0 release tag. The [notebook index](docs/guides/notebooks.md) lists each journey and its
+2.0.0 release tag. The [notebook index](docs/guides/notebooks.md) lists each journey and its
 checked output count.
 
 - [Core envelope verification](docs/notebooks/bap-walkthrough.livemd)

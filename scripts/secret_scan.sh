@@ -329,6 +329,7 @@ run_check() {
   # Old paths remain sensitivity probes for the immutable Git history.
   # New paths cover all three complete SDK snapshots.
   fixture_paths='docs/protocol-v1.md
+priv/conformance/authenticated-operations/signed-successor-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assembly-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assertion-structure-cases.json
 priv/conformance/content-profiles/action-approval/v1/approval-cases.json
@@ -437,6 +438,7 @@ PY
 
   generic_paths_file="$check_dir/generic-paths.txt"
   cat > "$generic_paths_file" <<'EOF'
+lib/bounded_authority_protocol/conformance/cli.ex
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assertion-structure-cases.json
 priv/conformance/attestation-profiles/holder-custody-attestation/v1/attestation-cases.json
 priv/conformance/attestation-profiles/holder-custody-attestation/v1/custody-separation-cases.json
@@ -495,6 +497,7 @@ EOF
   done < "$generic_canaries"
   jwt_paths_file="$check_dir/jwt-paths.txt"
   cat > "$jwt_paths_file" <<'EOF'
+priv/conformance/authenticated-operations/signed-successor-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assembly-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assertion-structure-cases.json
 priv/conformance/content-profiles/action-approval/v1/approval-cases.json

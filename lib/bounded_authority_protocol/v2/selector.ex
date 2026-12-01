@@ -6,7 +6,7 @@ defmodule BoundedAuthorityProtocol.V2.Selector do
   (`spec/bap-v2.md` § 4) alongside the v1
   kinds. Both operands of a range comparison must carry the same numeric tag;
   comparison is by numeric value on the decoder-bounded finite binary64 domain.
-  Selector enforcement is performed through the verification façade.
+  The verifier and signer preflight share `match_all/3`.
   """
 
   alias BoundedAuthorityProtocol.V1.Bounds
@@ -37,7 +37,20 @@ defmodule BoundedAuthorityProtocol.V2.Selector do
           | {:lte, [binary()], BoundedAuthorityProtocol.V1.Json.value()}
           | {:gte, [binary()], BoundedAuthorityProtocol.V1.Json.value()}
 
-  @doc false
+  @doc """
+  Checks a selected operation's complete selector list against tagged arguments under the
+  supplied contract bounds. Returns `:ok` only when every selector matches. Use the operation
+  and selectors from the grant being used. This check evaluates arguments only.
+
+  ## Examples
+
+      iex> alias BoundedAuthorityProtocol.V2.Selector
+      iex> selectors = [{:equals, ["count"], {:integer, 2}}]
+      iex> Selector.match_all(selectors, {:object, [{"count", {:integer, 2}}]}, %{})
+      :ok
+      iex> Selector.match_all(selectors, {:object, []}, %{})
+      {:error, :invalid}
+  """
   @spec match_all([t()], BoundedAuthorityProtocol.V1.Json.value(), Bounds.t() | map()) ::
           :ok | {:error, :invalid}
   def match_all(selectors, arguments, limits) when is_list(selectors) do

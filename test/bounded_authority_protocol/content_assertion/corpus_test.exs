@@ -1,6 +1,7 @@
 defmodule BoundedAuthorityProtocol.ContentAssertion.CorpusTest do
   use ExUnit.Case, async: true
 
+  alias BoundedAuthorityProtocol.ContentAssertion.ES256.V1, as: ES256
   alias BoundedAuthorityProtocol.ContentAssertion.V1
   alias BoundedAuthorityProtocol.V1.HistoricalPublicKey
 
@@ -85,61 +86,121 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.CorpusTest do
     end
   end
 
-  test "separately verified predecessor and successor facts obey every relation case" do
+  test "every legacy compact pair runs through authenticated succession" do
     profile = read("profile.json")
+    mapping = authenticated("legacy-map.json")[Path.relative_to(@root, "priv/conformance")]
 
-    for c <- read("successor-cases.json") do
-      previous =
-        V1.verify_assertion(c["predecessor"]["compact"], expected(profile, c["predecessor"]))
+    cases = read("successor-cases.json")
+    facts_only = Enum.filter(cases, &Map.has_key?(&1["successor"], "facts_overrides"))
+    assert mapping == Map.new(facts_only, &{&1["id"], "unrepresentable"})
 
-      successor =
-        V1.verify_assertion(c["successor"]["compact"], expected(profile, c["successor"]))
-
+    for c <- cases do
+      first = c["predecessor"]
+      second = c["successor"]
+      first_context = expected(profile, first)
+      second_context = expected(profile, second)
+      previous = V1.verify_assertion(first["compact"], first_context)
+      next = V1.verify_assertion(second["compact"], second_context)
       assert verdict(previous) == c["expected"]["predecessor"], c["id"]
-      assert verdict(successor) == c["expected"]["successor"], c["id"]
+      assert verdict(next) == c["expected"]["successor"], c["id"]
 
-      relation =
-        case {previous, successor} do
-          {{:ok, previous_facts}, {:ok, successor_facts}} ->
-            V1.verify_successor(
-              override_facts(previous_facts, c["predecessor"]),
-              override_facts(successor_facts, c["successor"]),
-              bounds(c)
-            )
+      result =
+        V1.verify_successor(first["compact"], first_context, second["compact"], second_context)
 
-          _ ->
-            :not_run
-        end
-
-      assert verdict(relation) == c["expected"]["relation"], c["id"]
+      case {Map.get(mapping, c["id"]), c["expected"]["relation"]} do
+        {"unrepresentable", "invalid"} -> assert_succession(result, previous, next)
+        {nil, "valid"} -> assert_succession(result, previous, next)
+        {nil, _invalid} -> assert result == {:error, :invalid}, c["id"]
+      end
     end
   end
 
-  defp override_facts(facts, input) do
-    Enum.reduce(Map.get(input, "facts_overrides", %{}), facts, fn {field, value}, acc ->
-      key = String.to_existing_atom(field)
+  test "signed ES256 pairs verify under their own context and return both verified assertions" do
+    for c <- authenticated("signed-successor-cases.json") do
+      first = c["predecessor"]
+      second = c["successor"]
+      first_context = es_expected(first["context"])
+      second_context = es_expected(second["context"])
+      first_compact = first["compact"]
+      second_compact = second["compact"]
+      previous = ES256.verify_assertion(first_compact, first_context)
+      next = ES256.verify_assertion(second_compact, second_context)
+      assert verdict(previous) == c["expected"]["predecessor"], c["id"]
+      assert verdict(next) == c["expected"]["successor"], c["id"]
 
-      parsed =
-        cond do
-          key in [:verification, :trust] ->
-            Map.fetch!(
-              %{
-                "not_evaluated" => :not_evaluated,
-                "evaluated" => :evaluated,
-                "signature_and_window" => :signature_and_window
-              },
-              value
-            )
+      result =
+        ES256.verify_successor(first_compact, first_context, second_compact, second_context)
 
-          key in [:digest, :profile_digest, :content_digest, :prev, :attestor_key_fingerprint] ->
-            raw(value)
+      case c["expected"]["relation"] do
+        "ok" ->
+          assert {:ok, previous_facts} = previous
+          assert {:ok, next_facts} = next
 
-          true ->
-            value
-        end
+          assert {:ok, %ES256.Succession{predecessor: ^previous_facts, successor: ^next_facts}} =
+                   result
 
-      Map.put(acc, key, parsed)
-    end)
+          assert {:error, :invalid} =
+                   ES256.verify_successor(
+                     previous_facts,
+                     first_context,
+                     second_compact,
+                     second_context
+                   )
+
+          assert {:error, :invalid} =
+                   ES256.verify_successor(
+                     first_compact,
+                     first_context,
+                     next_facts,
+                     second_context
+                   )
+
+          ed_context = struct!(V1.ExpectedContentAssertion, Map.from_struct(first_context))
+
+          assert {:error, :invalid} =
+                   ES256.verify_successor(
+                     first_compact,
+                     ed_context,
+                     second_compact,
+                     second_context
+                   )
+
+        "invalid" ->
+          assert result == {:error, :invalid}, c["id"]
+      end
+    end
+  end
+
+  defp assert_succession(result, {:ok, previous}, {:ok, next}) do
+    assert {:ok, %V1.Succession{predecessor: ^previous, successor: ^next}} = result
+  end
+
+  defp es_expected(values) do
+    key = values["attestor"]
+
+    %ES256.ExpectedContentAssertion{
+      issuer: values["issuer"],
+      audience: values["audience"],
+      subject: values["subject"],
+      profile: values["profile"],
+      profile_digest: raw(values["profile_digest"]),
+      content_digest: raw(values["content_digest"]),
+      now: values["now"],
+      bounds: %{},
+      attestor: %HistoricalPublicKey{
+        key_id: key["key_id"],
+        public_key: raw(key["public_key"]),
+        valid_from: key["valid_from"],
+        valid_before: key["valid_before"]
+      }
+    }
+  end
+
+  defp authenticated(name) do
+    "priv/conformance/authenticated-operations"
+    |> Path.join(name)
+    |> File.read!()
+    |> :json.decode()
   end
 
   defp expected(profile, c) do
@@ -178,7 +239,5 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.CorpusTest do
   defp raw(value), do: Base.url_decode64!(value, padding: false)
   defp hash(value), do: Base.encode16(:crypto.hash(:sha256, value), case: :lower)
   defp verdict({:ok, _}), do: "valid"
-  defp verdict(:ok), do: "valid"
-  defp verdict(:not_run), do: "not_run"
   defp verdict({:error, :invalid}), do: "invalid"
 end

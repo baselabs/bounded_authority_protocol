@@ -27,8 +27,8 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.ES256.V1 do
   * `content_digest/2` returns `{:ok, raw_32_byte_digest}` for nonempty exact content bytes.
     `assertion_digest/2` returns the same result shape for exact profile-parseable compact bytes;
     it does not check their signature or canonicalize them.
-  * `verify_successor/3` returns `:ok`, not new facts, for a consistent pair of supplied facts.
-    It checks their lineage relationship without verifying either fact's provenance.
+  * `verify_successor/4` independently verifies both compacts and returns a `Succession` for
+    a consistent pair.
 
   Each operation returns exactly `{:error, :invalid}` for invalid inputs or a failed check. A
   digest proves neither content meaning nor approval. The caller must verify each assertion,
@@ -39,7 +39,8 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.ES256.V1 do
     ContentAssertion,
     ContentAssertionFacts,
     DecodedContentAssertion,
-    ExpectedContentAssertion
+    ExpectedContentAssertion,
+    Succession
   }
 
   alias BoundedAuthorityProtocol.ContentAssertion.V1.Codec
@@ -136,19 +137,23 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.ES256.V1 do
   def assertion_digest(compact, limits), do: Codec.assertion_digest(compact, limits, :es256)
 
   @doc """
-  Checks pairwise lineage consistency and returns `:ok` or `{:error, :invalid}`.
+  Verifies both compacts against independent expected contexts and checks their lineage.
 
-  This compares caller-supplied facts; it neither verifies their provenance nor returns new
-  verified facts. Verify both assertions first and retain authoritative high-water state to
-  detect forks or rollback. Current trust and authorization remain the caller's responsibility.
+  Supply the predecessor's historical acceptance time and trusted key. A consistent pair
+  yields verified facts for both sides. Hosts own durable high-water state and authorization.
 
   ## Examples
 
-      iex> BoundedAuthorityProtocol.ContentAssertion.ES256.V1.verify_successor(%{}, %{}, %{})
+      iex> BoundedAuthorityProtocol.ContentAssertion.ES256.V1.verify_successor(nil, nil, nil, nil)
       {:error, :invalid}
   """
-  @spec verify_successor(ContentAssertionFacts.t(), ContentAssertionFacts.t(), Bounds.t() | map()) ::
-          :ok | {:error, :invalid}
-  def verify_successor(previous, next, limits),
-    do: Codec.verify_successor(previous, next, limits, :es256)
+  @spec verify_successor(
+          binary(),
+          ExpectedContentAssertion.t(),
+          binary(),
+          ExpectedContentAssertion.t()
+        ) ::
+          {:ok, Succession.t()} | {:error, :invalid}
+  def verify_successor(previous, previous_expected, next, next_expected),
+    do: Codec.verify_successor(previous, previous_expected, next, next_expected, :es256)
 end

@@ -2,7 +2,7 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1Test do
   use ExUnit.Case, async: true
 
   alias BoundedAuthorityProtocol.ContentAssertion.V1
-  alias BoundedAuthorityProtocol.V1.{Bounds, CompactJws, HistoricalPublicKey}
+  alias BoundedAuthorityProtocol.V1.{CompactJws, HistoricalPublicKey}
 
   test "content digest binds exact bytes under its own tightenable ceiling" do
     expected = :crypto.hash(:sha256, <<"BAP1-CONTENT", 0, "document">>)
@@ -70,6 +70,20 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1Test do
         ] do
       assert {:error, :invalid} = V1.verify_assertion(c.compact, %{c.expected | attestor: key})
     end
+
+    bounds = %{integer_magnitude: 100}
+    historical = %{c.producer | iat: -100, nbf: -99, exp: -60}
+    assert {:ok, _} = V1.assertion_signing_input(historical, bounds)
+    assert {:error, :invalid} = V1.assertion_signing_input(%{historical | iat: -101}, bounds)
+
+    historical_expected = %{
+      c.expected
+      | now: -99,
+        attestor: %{c.expected.attestor | valid_from: -100, valid_before: -50},
+        bounds: bounds
+    }
+
+    assert {:ok, _} = V1.verify_assertion(sign(historical, c.private), historical_expected)
   end
 
   test "producer and parser enforce genesis and structural time symmetry" do
@@ -125,39 +139,20 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1Test do
     }
 
     assert {:ok, successor} = V1.verify_assertion(compact, expected)
-    assert :ok = V1.verify_successor(previous, successor, %{})
+
+    assert {:ok, %V1.Succession{predecessor: ^previous, successor: ^successor}} =
+             V1.verify_successor(c.compact, c.expected, compact, expected)
+
     assert {:error, :invalid} = V1.verify_assertion(c.compact, %{c.expected | now: 31})
 
-    for changes <- [
-          %{iss: "other"},
-          %{aud: "other"},
-          %{sub: "other"},
-          %{profile: "other"},
-          %{profile_digest: <<1::256>>},
-          %{gen: 3},
-          %{prev: <<1::256>>},
-          %{iat: 4},
-          %{jti: previous.jti},
-          %{verification: :not_evaluated},
-          %{trust: :evaluated}
-        ] do
-      assert {:error, :invalid} =
-               V1.verify_successor(previous, Map.merge(successor, changes), %{})
-    end
-
-    maximum = Bounds.maximum().integer_magnitude
+    assert {:error, :invalid} =
+             V1.verify_successor(c.compact, %{c.expected | now: 31}, compact, expected)
 
     assert {:error, :invalid} =
-             V1.verify_successor(%{previous | iat: -maximum - 1}, successor, %{})
+             V1.verify_successor(c.compact, c.expected, compact, %{expected | now: 50})
 
-    for field <- Map.keys(Map.from_struct(previous)) do
-      assert {:error, :invalid} = V1.verify_successor(Map.delete(previous, field), successor, %{})
-      assert {:error, :invalid} = V1.verify_successor(previous, Map.delete(successor, field), %{})
-    end
-
-    assert {:ok, decoded} = V1.decode_assertion(c.compact, %{})
-    assert {:error, :invalid} = V1.verify_successor(decoded, successor, %{})
-    assert {:error, :invalid} = V1.verify_successor(previous, successor, %{integer_magnitude: 1})
+    assert {:error, :invalid} = V1.verify_successor(previous, c.expected, compact, expected)
+    assert {:error, :invalid} = V1.verify_successor(c.compact, c.expected, successor, expected)
   end
 
   test "signature tampering and foreign profile assemblers fail closed" do

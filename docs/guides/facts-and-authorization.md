@@ -7,15 +7,16 @@ content-assertion, and action-approval facts expose `trust: :not_evaluated`. The
 facts as evidence when applying its own authorization policy.
 
 The host selects trust, authenticates the request's origin, derives the operation and cast
-arguments, verifies raw credentials, checks live revocation, reserves the execution identity,
-and applies current authorization policy before performing an effect. Coordinate reservations,
-policy, and effects through the host's authoritative transaction or execution protocol. A
+arguments once, verifies raw credentials, checks live revocation, registers the execution identity,
+and applies current authorization policy. Pass the same arguments to `ExpectedRequest` and to
+dispatch after admission. Coordinate replay checks, policy, and effects through the host's
+authoritative transaction or execution protocol. A
 verification result cannot replace that transaction, a caller identity, or a policy decision.
 
 Decoders establish no signature validity. Producers and compact assembly establish no trust.
-The suite-specific content assertion `verify_successor/3` checks consistency between two supplied facts values;
-verify both assertions first and retain durable lineage state to detect forks or rollback. Facts
-are ordinary values, so constructing a facts struct yourself never grants their provenance.
+The suite-specific content assertion `verify_successor/4` verifies both compacts against
+their own expected contexts and compares their lineage. Retain durable lineage state to detect
+forks or rollback. A constructed facts struct provides no evidence of signature verification.
 
 Redacted inspection is a logging boundary, not an access-control mechanism. Read only named
 properties needed by the application. Do not convert facts to maps for logging or use

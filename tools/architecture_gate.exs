@@ -284,14 +284,14 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
       {:build_loopback_request, 1} => %{variable_call: 13},
       {:content_expected, 3} => %{variable_call: 4},
       {:reduce_build, 2} => %{variable_call: 1},
-      {:sibling_agrees?, 4} => %{variable_call: 25},
-      {:side_verdict, 2} => %{variable_call: 3},
+      {:sibling_agrees?, 4} => %{variable_call: 21},
+      {:successor_side, 2} => %{variable_call: 3},
       {:strict_agrees?, 1} => %{variable_call: 6}
     },
     "Elixir.BoundedAuthorityProtocol.Conformance.ProfileRunner.beam" => %{
       {:execute, 4} => %{variable_call: 5},
       {:known_answer?, 2} => %{variable_call: 3},
-      {:entry_cases, 2} => %{variable_call: 2},
+      {:entry_cases, 3} => %{variable_call: 2},
       {:load, 2} => %{variable_call: 6}
     },
     "Elixir.BoundedAuthorityProtocol.Conformance.Cli.beam" => %{
@@ -321,6 +321,9 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
       {:verify_additive_counts, 3} => %{enum_reduce: 2},
       {:verify_additive_sidecars, 3} => %{variable_call: 8}
     },
+    "Elixir.BoundedAuthorityProtocol.ContentAssertion.V1.Succession.beam" => %{
+      {:__struct__, 1} => %{enum_reduce: 1}
+    },
     "Elixir.BoundedAuthorityProtocol.ContentAssertion.V1.ContentAssertion.beam" => %{
       {:__struct__, 1} => %{enum_reduce: 1}
     },
@@ -331,6 +334,9 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
       {:__struct__, 1} => %{enum_reduce: 1}
     },
     "Elixir.BoundedAuthorityProtocol.ContentAssertion.V1.ExpectedContentAssertion.beam" => %{
+      {:__struct__, 1} => %{enum_reduce: 1}
+    },
+    "Elixir.BoundedAuthorityProtocol.ContentAssertion.ES256.V1.Succession.beam" => %{
       {:__struct__, 1} => %{enum_reduce: 1}
     },
     "Elixir.BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertion.beam" => %{
@@ -402,6 +408,8 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
   }
 
   @bap04_struct_beams ~w(
+    Elixir.BoundedAuthorityProtocol.ContentAssertion.ES256.V1.Succession.beam
+    Elixir.BoundedAuthorityProtocol.ContentAssertion.V1.Succession.beam
     Elixir.BoundedAuthorityProtocol.V1.AnchorFacts.beam
     Elixir.BoundedAuthorityProtocol.V1.AnchoredExportFacts.beam
     Elixir.BoundedAuthorityProtocol.V1.AnchoredExportInput.beam
@@ -453,7 +461,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
                                     verify_assertion: 2,
                                     content_digest: 2,
                                     assertion_digest: 2,
-                                    verify_successor: 3,
+                                    verify_successor: 4,
                                     module_info: 0,
                                     module_info: 1
                                   ],
@@ -467,7 +475,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
                                       verify_assertion: 2,
                                       content_digest: 2,
                                       assertion_digest: 2,
-                                      verify_successor: 3,
+                                      verify_successor: 4,
                                       module_info: 0,
                                       module_info: 1
                                     ],
@@ -742,11 +750,13 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
     BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertionFacts
     BoundedAuthorityProtocol.ContentAssertion.ES256.V1.DecodedContentAssertion
     BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ExpectedContentAssertion
+    BoundedAuthorityProtocol.ContentAssertion.ES256.V1.Succession
     BoundedAuthorityProtocol.ContentAssertion.V1
     BoundedAuthorityProtocol.ContentAssertion.V1.ContentAssertion
     BoundedAuthorityProtocol.ContentAssertion.V1.ContentAssertionFacts
     BoundedAuthorityProtocol.ContentAssertion.V1.DecodedContentAssertion
     BoundedAuthorityProtocol.ContentAssertion.V1.ExpectedContentAssertion
+    BoundedAuthorityProtocol.ContentAssertion.V1.Succession
     BoundedAuthorityProtocol.Ed25519
     BoundedAuthorityProtocol.Es256
     BoundedAuthorityProtocol.HolderCustodyAttestation.V1
@@ -849,15 +859,12 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
     BoundedAuthorityProtocol.Ed25519.strict_gate?/2
     BoundedAuthorityProtocol.V1.Selector.float_zero_free?/1
     BoundedAuthorityProtocol.V1.Selector.integral_float_free?/1
-    BoundedAuthorityProtocol.V1.Selector.match_all/3
     BoundedAuthorityProtocol.V1.Selector.semantic_equal?/2
     BoundedAuthorityProtocol.V2.Selector.float_zero_free?/1
     BoundedAuthorityProtocol.V2.Selector.integral_float_free?/1
-    BoundedAuthorityProtocol.V2.Selector.match_all/3
     BoundedAuthorityProtocol.V2.Selector.semantic_equal?/2
     BoundedAuthorityProtocol.V3.Selector.float_zero_free?/1
     BoundedAuthorityProtocol.V3.Selector.integral_float_free?/1
-    BoundedAuthorityProtocol.V3.Selector.match_all/3
     BoundedAuthorityProtocol.V3.Selector.semantic_equal?/2
   )
 
@@ -879,6 +886,8 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
         sub verification version)a,
     "BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ExpectedContentAssertion" =>
       ~w(attestor audience bounds content_digest issuer now profile profile_digest subject)a,
+    "BoundedAuthorityProtocol.ContentAssertion.ES256.V1.Succession" => ~w(predecessor successor)a,
+    "BoundedAuthorityProtocol.ContentAssertion.V1.Succession" => ~w(predecessor successor)a,
     "BoundedAuthorityProtocol.ContentAssertion.V1.ContentAssertion" =>
       ~w(attestor_key_id aud content_digest exp gen iat iss jti nbf prev profile profile_digest
         sub)a,
@@ -1249,7 +1258,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
   @approved_local_aliases ~w(AnchorFacts AnchoredExportCodec AnchoredExportFacts SharedSelector SharedValidation V1Facade V2Facade V3Facade EcJwk Es256
     AnchoredExportInput ArchivedObject AttestationFacts Base64Url BoundaryAnchor BoundaryAnchorCodec Bounds
     ChainFacts ChainInput Codec CompactJws ConsumptionChain ConsumptionEntry Container ContextValidation Credentials
-    ContentAssertion ContentAssertionFacts DecodedContentAssertion ExpectedContentAssertion
+    ContentAssertion ContentAssertionFacts DecodedContentAssertion ExpectedContentAssertion Succession
     Corpus DecodedAttestation DecodedGrant DecodedProof Ed25519 EncodedAnchoredExport EncodedConsumptionEntry
     EnvelopeFacts
     ExpectedAnchor ExpectedAnchoredExport ExpectedAttestation ExpectedChain ExpectedExport ExpectedGrant
@@ -2771,7 +2780,9 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
            {"Enum", :split_with},
            {"Enum", :uniq},
            {"Integer", :to_string},
+           {"List", :keyfind},
            {"Map", :delete},
+           {"Map", :fetch!},
            {"Map", :drop},
            {"Map", :fetch},
            {"Map", :fetch!},
@@ -3059,12 +3070,14 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
          "Elixir.BoundedAuthorityProtocol.Conformance.Corpus.beam",
          "Elixir.BoundedAuthorityProtocol.Conformance.Runner.beam",
          "Elixir.BoundedAuthorityProtocol.Conformance.Report.beam",
+         "Elixir.BoundedAuthorityProtocol.ContentAssertion.ES256.V1.Succession.beam",
          "Elixir.BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertion.beam",
          "Elixir.BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertionFacts.beam",
          "Elixir.BoundedAuthorityProtocol.ContentAssertion.ES256.V1.DecodedContentAssertion.beam",
          "Elixir.BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ExpectedContentAssertion.beam",
          "Elixir.BoundedAuthorityProtocol.ActionApproval.V1.Record.beam",
          "Elixir.BoundedAuthorityProtocol.ActionApproval.V1.VerifiedApprovalFacts.beam",
+         "Elixir.BoundedAuthorityProtocol.ContentAssertion.V1.Succession.beam",
          "Elixir.BoundedAuthorityProtocol.ContentAssertion.V1.ContentAssertion.beam",
          "Elixir.BoundedAuthorityProtocol.ContentAssertion.V1.ContentAssertionFacts.beam",
          "Elixir.BoundedAuthorityProtocol.ContentAssertion.V1.DecodedContentAssertion.beam",
@@ -3485,6 +3498,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
           {Enum, :sort},
           {Enum, :split_with},
           {Enum, :uniq},
+          {List, :keyfind},
           {Map, :drop},
           {Map, :from_struct},
           {Map, :get},
@@ -3538,6 +3552,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
           {Enum, :reverse},
           {Enum, :sort_by},
           {Map, :delete},
+          {Map, :fetch!},
           {Map, :get},
           {Map, :new},
           {String, :ends_with?},

@@ -7,8 +7,9 @@ show them in code.
 1. Treat verifier success as a cryptographic result, not an authorization decision.
 2. Supply only already-trusted public keys selected outside this library.
 3. Derive method, URI, operation, and cast arguments on the server; never trust caller-selected
-   expected context.
-4. Enforce live revocation, replay reservation, execution claims, host policy, and effect
+   expected context. Bind the typed arguments once, pass that binding in `ExpectedRequest`,
+   and dispatch it after admission.
+4. Enforce live revocation, durable replay checks, execution identity, host policy, and effect
    authorization in a stateful authority runtime.
 5. Use the published bounds and reject unknown versions or extensions.
 6. Never pass private keys, secrets, raw user values, or production credentials into fixtures,
@@ -25,12 +26,12 @@ show them in code.
 11. Treat chain consistency as consistency only. It cannot by itself prove that a validly
     shortened or relinked history omitted nothing.
 12. Keep commitment preimages private. The public row carries only a fixed-width commitment.
-13. Depend on the published Hex release (`{:bounded_authority_protocol, "~> 1.5"}`), never on a
+13. Depend on the published Hex release (`{:bounded_authority_protocol, "~> 2.0"}`), never on a
     source tag or a mutable checkout. Select one profile per boundary through its named
     namespace: the contract-major surfaces stay byte- and verdict-identical, and each sibling
     profile is reached only through its own API.
 14. Run the verifier CLI with an explicit `--corpus DIR` pointing at a packaged corpus: install it
-    with `mix escript.install hex bounded_authority_protocol 1.5.0` and run
+    with `mix escript.install hex bounded_authority_protocol 2.0.0` and run
     `bounded_authority_conformance --corpus deps/bounded_authority_protocol/priv/conformance/v1/corpus`,
     or call `BoundedAuthorityProtocol.Conformance.Cli.run/1` from Elixir. Never rely on a default
     corpus path. Treat exit 0 as conformance evidence only; it does not authorize.
@@ -41,7 +42,8 @@ show them in code.
     pass that digest, the pinned profile digest, every expected identifier, one caller-selected
     attestor key and window, and `now` to `verify_assertion/2`. Verified facts prove signature,
     context, and window only. Keep durable per-subject generation and digest state to refuse
-    replay, regression, and forks; `verify_successor/3` compares two facts values and nothing more.
+    replay, regression, and forks. For `verify_successor/4`, supply both compacts with separate
+    expected contexts. Use the predecessor's historical acceptance time and trusted key.
 17. Call `BoundedAuthorityProtocol.Ed25519.torsion_free?/1` on every Ed25519 key at enrollment, at
     trust install, and before any deny-list or revocation comparison, and reject a key that fails
     it. Verification applies the strict rule itself and accepts mixed-order keys by design; the
