@@ -3,6 +3,7 @@ package verifier
 import (
 	"encoding/json"
 	"flag"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -110,39 +111,6 @@ func (a candidateClaims) producer(kid string) ContentAssertion {
 	}
 }
 
-type candidateVerifiedAssertion struct {
-	candidateClaims
-	Version      int    `json:"version"`
-	Kid          string `json:"attestor_key_id"`
-	Fingerprint  string `json:"attestor_key_fingerprint"`
-	Digest       string `json:"digest"`
-	Trust        string `json:"trust"`
-	Verification string `json:"verification"`
-}
-
-func (a candidateVerifiedAssertion) facts(suite string) ES256ContentAssertionFacts {
-	p := a.producer(a.Kid)
-	kind := KindContentAssertionES256
-	if suite == "eddsa" {
-		kind = KindContentAssertion
-	}
-	var trust Trust = -1
-	if a.Trust == "not_evaluated" {
-		trust = TrustNotEvaluated
-	}
-	var verification AttestationVerification = -1
-	if a.Verification == "signature_and_window" {
-		verification = AttestationVerificationSignatureAndWindow
-	}
-	return ES256ContentAssertionFacts{ContentAssertionFacts{kind: kind, data: privateValue(&contentAssertionFactsData{
-		Version: a.Version, AttestorKeyID: p.AttestorKeyID,
-		AttestorKeyFingerprint: candidateDigest(a.Fingerprint), Jti: p.Jti, Iss: p.Iss, Aud: p.Aud,
-		Sub: p.Sub, Profile: p.Profile, ProfileDigest: p.ProfileDigest, ContentDigest: p.ContentDigest,
-		Gen: p.Gen, Prev: p.Prev, Iat: p.Iat, Nbf: p.Nbf, Exp: p.Exp,
-		Digest: candidateDigest(a.Digest), Verification: verification, Trust: trust,
-	})}}
-}
-
 type assertionProjection interface {
 	Version() int
 	AttestorKeyID() string
@@ -184,9 +152,90 @@ func candidateVerifiedValues(a ContentAssertionFacts) map[string]any {
 	return out
 }
 
+const authenticatedCorpus = "authenticated-operations"
+const authenticatedCorpusIndex = "7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df"
+
 func TestCandidateES256ContentAssertionCorpus(t *testing.T) {
 	root := candidateSource(t, es256Corpus)
-	corpuscheck.Candidate(t, root, "2bb41b8fbc9fbdc0267f72976d56280be0541420e4c14241ca622f1dd071d0cb", es256CandidateOutcome)
+	signedRoot := candidateSource(t, authenticatedCorpus)
+	relations := make(map[string]any)
+	corpuscheck.Candidate(t, signedRoot, authenticatedCorpusIndex, func(t *testing.T, entry corpuscheck.Case, _, _ map[string]any) any {
+		if entry.File != "signed-successor-cases.json" {
+			t.Fatal("unexpected signed successor file")
+		}
+		outcome := signedSuccessorOutcome(t, entry.Value)
+		relations[entry.Value["id"].(string)] = outcome["relation"]
+		return outcome
+	})
+	wire, err := os.ReadFile(filepath.Join(signedRoot, "legacy-map.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mapping map[string]map[string]string
+	if err := json.Unmarshal(wire, &mapping); err != nil {
+		t.Fatal(err)
+	}
+	mapped := mapping[es256Corpus]
+	seen := make(map[string]bool)
+	corpuscheck.Candidate(t, root, "2bb41b8fbc9fbdc0267f72976d56280be0541420e4c14241ca622f1dd071d0cb", func(t *testing.T, entry corpuscheck.Case, profile, byID map[string]any) any {
+		if entry.File != "successor-cases.json" {
+			return es256CandidateOutcome(t, entry, profile, byID)
+		}
+		id := entry.Value["id"].(string)
+		replacement := mapped[id]
+		relation, ok := relations[replacement]
+		if !ok || seen[replacement] {
+			t.Fatalf("missing or duplicate signed replacement for %s", id)
+		}
+		seen[replacement] = true
+		return relation
+	})
+	if len(seen) != len(mapped) || len(mapped) != 12 || len(relations) != 15 {
+		t.Fatal("signed successor mapping or corpus count mismatch")
+	}
+}
+
+func candidateAssertionContext(t *testing.T, value any, bounds *Bounds) ExpectedContentAssertion {
+	t.Helper()
+	input := candidateRequire[struct {
+		Attestor      candidateKey `json:"attestor"`
+		Issuer        string       `json:"issuer"`
+		Audience      string       `json:"audience"`
+		Subject       string       `json:"subject"`
+		Profile       string       `json:"profile"`
+		ProfileDigest string       `json:"profile_digest"`
+		ContentDigest string       `json:"content_digest"`
+		Now           int64        `json:"now"`
+	}](t, value)
+	return ExpectedContentAssertion{Attestor: input.Attestor.historicalKey(), Issuer: input.Issuer,
+		Audience: input.Audience, Subject: input.Subject, Profile: input.Profile,
+		ProfileDigest: candidateDigest(input.ProfileDigest), ContentDigest: candidateDigest(input.ContentDigest),
+		Now: input.Now, Bounds: bounds}
+}
+
+func signedSuccessorOutcome(t *testing.T, c map[string]any) map[string]any {
+	t.Helper()
+	es := ContentAssertionES256{}
+	bounds := BoundsMaximum()
+	side := func(name string) (string, ExpectedContentAssertion) {
+		artifact := c[name].(map[string]any)
+		return artifact["compact"].(string), candidateAssertionContext(t, artifact["context"], &bounds)
+	}
+	previous, previousContext := side("predecessor")
+	next, nextContext := side("successor")
+	first, predErr := es.VerifyAssertion(previous, previousContext)
+	second, succErr := es.VerifyAssertion(next, nextContext)
+	pair, err := es.VerifySuccessor(previous, previousContext, next, nextContext)
+	relation := "invalid"
+	if err == nil {
+		if predErr != nil || succErr != nil || pair.Predecessor.Digest() != first.Digest() || pair.Successor.Digest() != second.Digest() {
+			t.Fatal("returned the wrong verified pair")
+		}
+		relation = "ok"
+	} else if err != ErrInvalid {
+		t.Fatal("expected closed succession rejection")
+	}
+	return map[string]any{"predecessor": corpuscheck.Verdict(predErr), "successor": corpuscheck.Verdict(succErr), "relation": relation}
 }
 
 func es256CandidateOutcome(t *testing.T, entry corpuscheck.Case, profile, _ map[string]any) any {
@@ -236,32 +285,12 @@ func es256CandidateOutcome(t *testing.T, entry corpuscheck.Case, profile, _ map[
 		out["digest"] = candidateEncoded(digest)
 		return out
 	case "assertion-verification-cases.json":
-		input := candidateRequire[struct {
-			Attestor      candidateKey `json:"attestor"`
-			Issuer        string       `json:"issuer"`
-			Audience      string       `json:"audience"`
-			Subject       string       `json:"subject"`
-			Profile       string       `json:"profile"`
-			ProfileDigest string       `json:"profile_digest"`
-			ContentDigest string       `json:"content_digest"`
-			Now           int64        `json:"now"`
-		}](t, c["context"])
-		expected := ExpectedContentAssertion{Attestor: input.Attestor.historicalKey(), Issuer: input.Issuer,
-			Audience: input.Audience, Subject: input.Subject, Profile: input.Profile,
-			ProfileDigest: candidateDigest(input.ProfileDigest), ContentDigest: candidateDigest(input.ContentDigest),
-			Now: input.Now, Bounds: &b}
+		expected := candidateAssertionContext(t, c["context"], &b)
 		facts, err := es.VerifyAssertion(c["compact"].(string), expected)
 		if err != nil {
 			return "invalid"
 		}
 		return candidateVerifiedValues(facts.assertionFacts)
-	case "successor-cases.json":
-		prev := candidateRequire[candidateVerifiedAssertion](t, c["predecessor"]).facts(c["previous_suite"].(string))
-		next := candidateRequire[candidateVerifiedAssertion](t, c["successor"]).facts(c["next_suite"].(string))
-		if es.VerifySuccessor(prev, next, &b) != nil {
-			return "invalid"
-		}
-		return "ok"
 	case "separation-cases.json":
 		candidate, foreign := c["candidate"].(string), c["foreign"].(string)
 		id := c["id"].(string)

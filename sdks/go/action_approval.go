@@ -155,7 +155,7 @@ func (f VerifiedApprovalFacts) Record() ApprovalRecord { return f.fields().recor
 // Use AssertionEdDSA or AssertionES256 to obtain suite-specific successor inputs.
 func (f VerifiedApprovalFacts) Assertion() ContentAssertionFacts { return f.fields().assertion }
 
-// AssertionEdDSA returns the EdDSA facts for VerifyContentAssertionSuccessor.
+// AssertionEdDSA returns the verified EdDSA assertion facts.
 // It returns zero facts and false for any other suite or a zero approval.
 func (f VerifiedApprovalFacts) AssertionEdDSA() (ContentAssertionFacts, bool) {
 	assertion := f.Assertion()
@@ -165,7 +165,7 @@ func (f VerifiedApprovalFacts) AssertionEdDSA() (ContentAssertionFacts, bool) {
 	return assertion, true
 }
 
-// AssertionES256 returns the ES256 facts for ContentAssertionES256.VerifySuccessor.
+// AssertionES256 returns the verified ES256 assertion facts.
 // It returns zero facts and false for any other suite or a zero approval.
 func (f VerifiedApprovalFacts) AssertionES256() (ES256ContentAssertionFacts, bool) {
 	assertion := f.Assertion()

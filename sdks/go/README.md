@@ -214,7 +214,10 @@ a distinct protected type, signing-input kind, and successor facts.
 
 **Errors.** Error-returning functions use `nil` or exactly `ErrInvalid`.
 The action approval facades return a closed host-local `ApprovalDiagnostic`.
-`VerifyContentAssertionSuccessor` returns only an `error` (`nil` when the successor step holds).
+`VerifyContentAssertionSuccessor` (EdDSA) and `ContentAssertionES256{}.VerifySuccessor` (ES256)
+take the predecessor compact and expected context followed by the successor compact and expected
+context. Supply the predecessor's historical acceptance time and trusted key. These functions
+return the verified pair or `ErrInvalid`.
 `VerifyStrict`,
 `AcceptablePublicKey`, and `TorsionFree` return `bool`; `Base64urlEncode` and `BoundsMaximum`
 cannot fail. A `nil` `*Bounds` means the profile maxima; build tighter limits with `BoundsNew`.
@@ -260,12 +263,11 @@ diagnostic. Keep diagnostic codes in host-local logs. For a presenter-facing fai
 then the replay predicate after pure verification succeeds. Use its `PresenterResult` or
 `RenderPresenterResult` for the presenter.
 
-To check consecutive approvals, call `AssertionEdDSA()` on both verified EdDSA approvals and
-pass the returned `ContentAssertionFacts` to `VerifyContentAssertionSuccessor`. For ES256,
-call `AssertionES256()` on both approvals and pass the returned `ES256ContentAssertionFacts`
-to `ContentAssertionES256{}.VerifySuccessor`. Both accessors return zero facts and `false`
+Use `AssertionEdDSA` or `AssertionES256` to read the corresponding verified assertion facts from
+an approval result. Both accessors return zero facts and `false`
 for a different suite or a zero approval value. `Assertion()` provides the common assertion
-fields for inspection.
+fields for inspection. To verify a lineage step, supply the original signed assertion compacts
+and their separate expected contexts to the selected content-assertion verifier.
 
 At execution, atomically claim both the artifact identity and the request's current revision.
 When the effect is external to that transaction, use a durable intent, destination idempotency,

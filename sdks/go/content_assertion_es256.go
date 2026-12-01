@@ -77,8 +77,22 @@ func (ContentAssertionES256) VerifyAssertion(compact string, expected ExpectedCo
 	return ES256ContentAssertionFacts{value}, err
 }
 
-// VerifySuccessor checks consecutive verified ES256 generations and their exact digest link.
-func (ContentAssertionES256) VerifySuccessor(predecessor, successor ES256ContentAssertionFacts, bounds *Bounds) (err error) {
+// ES256ContentAssertionSuccession holds the independently verified ES256 assertions in a consistent succession.
+type ES256ContentAssertionSuccession struct {
+	Predecessor ES256ContentAssertionFacts
+	Successor   ES256ContentAssertionFacts
+}
+
+// VerifySuccessor authenticates both ES256 compacts and checks their exact lineage link.
+// Supply the predecessor's historical acceptance time and trusted key in its expected context.
+func (ContentAssertionES256) VerifySuccessor(predecessor string, predecessorExpected ExpectedContentAssertion, successor string, successorExpected ExpectedContentAssertion) (pair ES256ContentAssertionSuccession, err error) {
 	defer closedResult(&err)
-	return contentAssertionES256.verifySuccessor(predecessor.assertionFacts, successor.assertionFacts, bounds)
+	verified, err := contentAssertionES256.verifySuccession(predecessor, predecessorExpected, successor, successorExpected)
+	if err != nil {
+		return ES256ContentAssertionSuccession{}, err
+	}
+	return ES256ContentAssertionSuccession{
+		Predecessor: ES256ContentAssertionFacts{verified.Predecessor},
+		Successor:   ES256ContentAssertionFacts{verified.Successor},
+	}, nil
 }

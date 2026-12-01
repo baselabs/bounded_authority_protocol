@@ -80,8 +80,9 @@ comments cite the tracked normative specifications and independent conformance c
 - **[Role attestations](../spec/bap-role-attestation-v1.md)**: the four
   attestation surfaces and the 40-case corpus.
 - **[Content assertions](../spec/bap-content-assertion-v1.md)**:
-  verification, both digest functions, pairwise successor checks, the producer, and assembly,
-  with the 131 assertion, 9 digest, and 14 successor cases.
+  verification, both digest functions, authenticated succession, the producer, and assembly.
+  The standalone runner authenticates all 14 compact pairs and preserves the three archived
+  facts-mutation verdicts.
 - **Strict Ed25519** ([erratum 2](../docs/errata.md)): rule S1
   at each SDK's single Ed25519 verification point, the `verify_strict`, `acceptable_public_key`,
   and `torsion_free` helpers in the language's naming, and the strict-Ed25519 corpus
@@ -130,7 +131,9 @@ module zip includes all standalone conformance inputs. CI compares the shared by
 verdict entries against an actual Hex build and verifies every corpus generator's inputs.
 
 Separate source-checkout suites exercise the 223 ES256 content-assertion cases and all 331
-action-approval cases, including the 129 SDK-owned helper cases. Those two corpora ship
+action-approval cases, including the 129 SDK-owned helper cases. They authenticate all 15
+signed ES256 successor pairs and use the migration map to project the original twelve
+ES256 facts-only verdicts. Those two corpora ship
 in Hex, alongside the 76-case holder custody corpus that Elixir executes. The published
 TypeScript verifier qualifies the profiles in its own repository.
 

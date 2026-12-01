@@ -165,30 +165,19 @@ func TestContentAssertionSuccessorAllowsRotationAndExpiredPredecessor(t *testing
 	succInput.Iss, succInput.Aud, succInput.Sub, succInput.Profile, succInput.ProfileDigest = predFacts.Iss(), predFacts.Aud(), predFacts.Sub(), predFacts.Profile(), predFacts.ProfileDigest()
 	succExpected.Issuer, succExpected.Audience, succExpected.Subject, succExpected.Profile, succExpected.ProfileDigest = succInput.Iss, succInput.Aud, succInput.Sub, succInput.Profile, succInput.ProfileDigest
 	succCompact := signContentAssertion(t, succInput, succPrivate, nil)
-	succFacts, err := VerifyContentAssertion(succCompact, succExpected)
+	pair, err := VerifyContentAssertionSuccessor(predCompact, predExpected, succCompact, succExpected)
 	if err != nil {
-		t.Fatal(err)
-	}
-	bounds := BoundsMaximum()
-	if err := VerifyContentAssertionSuccessor(predFacts, succFacts, &bounds); err != nil {
 		t.Fatalf("rotated successor rejected: %v", err)
 	}
-	if err := VerifyContentAssertionSuccessor(predFacts, succFacts, nil); err != ErrInvalid {
-		t.Fatalf("missing successor bounds error = %v", err)
+	if pair.Predecessor.Digest() != predFacts.Digest() || pair.Successor.Gen() != 2 {
+		t.Fatal("returned the wrong verified pair")
 	}
-	badStorage := *succFacts.data()
-	bad := ContentAssertionFacts{data: privateValue(&badStorage)}
-	bad.data().Jti = predFacts.Jti()
-	if err := VerifyContentAssertionSuccessor(predFacts, bad, &bounds); err != ErrInvalid {
-		t.Fatalf("same jti error = %v", err)
-	}
-	badStorage = *succFacts.data()
-	bad = ContentAssertionFacts{data: privateValue(&badStorage)}
-	bad.data().Verification = AttestationVerification(99)
-	if err := VerifyContentAssertionSuccessor(predFacts, bad, &bounds); err != ErrInvalid {
-		t.Fatalf("malformed marker error = %v", err)
-	}
-	if predFacts.AttestorKeyFingerprint() == succFacts.AttestorKeyFingerprint() {
+	if pair.Predecessor.AttestorKeyFingerprint() == pair.Successor.AttestorKeyFingerprint() {
 		t.Fatal("fixture did not rotate signing keys")
 	}
+	predExpected.Now = succExpected.Now
+	if _, err := VerifyContentAssertionSuccessor(predCompact, predExpected, succCompact, succExpected); err != ErrInvalid {
+		t.Fatalf("expired predecessor error = %v", err)
+	}
+
 }

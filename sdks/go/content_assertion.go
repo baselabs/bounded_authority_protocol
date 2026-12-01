@@ -298,27 +298,37 @@ func (s contentAssertionSuite) verifiedFacts(compact, kid string, c contentAsser
 	})}
 }
 
-// VerifyContentAssertionSuccessor checks consecutive verified generations and their exact digest link.
-func VerifyContentAssertionSuccessor(predecessor, successor ContentAssertionFacts, bounds *Bounds) (err error) {
-	defer closedResult(&err)
-	return contentAssertionEdDSA.verifySuccessor(predecessor, successor, bounds)
+// ContentAssertionSuccession holds the independently verified EdDSA assertions in a consistent succession.
+type ContentAssertionSuccession struct {
+	Predecessor ContentAssertionFacts
+	Successor   ContentAssertionFacts
 }
 
-func (s contentAssertionSuite) verifySuccessor(predecessor, successor ContentAssertionFacts, bounds *Bounds) error {
-	if bounds == nil {
-		return ErrInvalid
+// VerifyContentAssertionSuccessor authenticates both compacts and checks their exact lineage link.
+// Supply the predecessor's historical acceptance time and trusted key in its expected context.
+func VerifyContentAssertionSuccessor(predecessor string, predecessorExpected ExpectedContentAssertion, successor string, successorExpected ExpectedContentAssertion) (pair ContentAssertionSuccession, err error) {
+	defer closedResult(&err)
+	return contentAssertionEdDSA.verifySuccession(predecessor, predecessorExpected, successor, successorExpected)
+}
+
+func (s contentAssertionSuite) verifySuccession(predecessor string, predecessorExpected ExpectedContentAssertion, successor string, successorExpected ExpectedContentAssertion) (ContentAssertionSuccession, error) {
+	previous, err := s.verify(predecessor, predecessorExpected)
+	if err != nil {
+		return ContentAssertionSuccession{}, ErrInvalid
 	}
-	b, err := resolveBounds(bounds)
-	if err != nil || s.validateFacts(predecessor, b) != nil || s.validateFacts(successor, b) != nil {
-		return ErrInvalid
+	next, err := s.verify(successor, successorExpected)
+	if err != nil || !successorRelation(previous, next) {
+		return ContentAssertionSuccession{}, ErrInvalid
 	}
-	if predecessor.Iss() != successor.Iss() || predecessor.Aud() != successor.Aud() || predecessor.Sub() != successor.Sub() || predecessor.Profile() != successor.Profile() || predecessor.ProfileDigest() != successor.ProfileDigest() {
-		return ErrInvalid
-	}
-	if predecessor.Gen() >= int64(b.IntegerMagnitude) || successor.Gen() != predecessor.Gen()+1 || successor.Prev() != predecessor.Digest() || successor.Iat() < predecessor.Iat() || successor.Jti() == predecessor.Jti() {
-		return ErrInvalid
-	}
-	return nil
+	return ContentAssertionSuccession{Predecessor: previous, Successor: next}, nil
+}
+
+func successorRelation(predecessor, successor ContentAssertionFacts) bool {
+	return predecessor.Iss() == successor.Iss() && predecessor.Aud() == successor.Aud() &&
+		predecessor.Sub() == successor.Sub() && predecessor.Profile() == successor.Profile() &&
+		predecessor.ProfileDigest() == successor.ProfileDigest() && successor.Gen() == predecessor.Gen()+1 &&
+		successor.Prev() == predecessor.Digest() && successor.Iat() >= predecessor.Iat() &&
+		successor.Jti() != predecessor.Jti()
 }
 
 type decodedContentAssertion struct {
@@ -555,13 +565,6 @@ func (s contentAssertionSuite) validateExpected(e ExpectedContentAssertion, b Bo
 		return ErrInvalid
 	}
 	if !e.Attestor.ValidBeforeUnbounded && (e.Attestor.ValidBefore > int64(b.IntegerMagnitude) || e.Attestor.ValidBefore < -int64(b.IntegerMagnitude) || e.Attestor.ValidBefore <= e.Attestor.ValidFrom) {
-		return ErrInvalid
-	}
-	return nil
-}
-
-func (s contentAssertionSuite) validateFacts(f ContentAssertionFacts, b Bounds) error {
-	if f.data == nil || f.kind != s.kind || f.Version() != 1 || f.Verification() != AttestationVerificationSignatureAndWindow || f.Trust() != TrustNotEvaluated || !validKid(f.AttestorKeyID(), b.KidBytes) || !validContentAssertionIdentifier(f.Jti(), b) || !validContentAssertionIdentifier(f.Iss(), b) || !validContentAssertionIdentifier(f.Aud(), b) || !validContentAssertionIdentifier(f.Sub(), b) || !validContentAssertionIdentifier(f.Profile(), b) || !validContentAssertionNumbers(f.Gen(), f.Iat(), f.Nbf(), f.Exp(), f.Prev(), b) {
 		return ErrInvalid
 	}
 	return nil

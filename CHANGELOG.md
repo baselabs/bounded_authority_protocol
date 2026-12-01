@@ -23,6 +23,10 @@ Read the verified pair from `{:ok, %Succession{predecessor: facts, successor: fa
 Either verification or a failed lineage comparison returns `{:error, :invalid}`.
 If you retain lineage evidence, keep the original compacts and the host's expected contexts.
 
+The Python, Rust, and Go verifier SDKs adopt the same succession contract for both profiles.
+Each SDK verifies the independently signed successor cases and preserves the archived corpus
+verdicts using the legacy mapping.
+
 The [authenticated-operations corpus](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/priv/conformance/authenticated-operations/index.json)
 adds 15 independently signed ES256 cases under index SHA-256
 `7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df`. Legacy corpora retain their published bytes.

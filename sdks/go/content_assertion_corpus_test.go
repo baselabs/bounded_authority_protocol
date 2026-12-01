@@ -322,55 +322,39 @@ func recordContentAssertionSuccessors(t *testing.T, execution *corpuscheck.Run) 
 		t.Fatal("successor case count mismatch")
 	}
 	for _, c := range cases {
-		verify := func(a artifact) (ContentAssertionFacts, bool) {
-			bounds := BoundsMaximum()
-			e, err := corpusExpected(profile, a.Attestor, a.ExpectedOverrides, &bounds)
-			if err != nil {
-				return ContentAssertionFacts{}, false
-			}
-			facts, err := VerifyContentAssertion(a.Compact, e)
-			return facts, err == nil
-		}
-		predecessor, predecessorOK := verify(c.Predecessor)
-		successor, successorOK := verify(c.Successor)
-		if predecessorOK != (c.Expected.Predecessor == "valid") || successorOK != (c.Expected.Successor == "valid") {
-			t.Errorf("%s artifact verdict mismatch", c.ID)
-			continue
-		}
-		word := func(ok bool) string {
-			if ok {
-				return "valid"
-			}
-			return "invalid"
-		}
-		if !predecessorOK || !successorOK {
-			execution.Record(t, c.ID, "successor-cases.json", map[string]any{"predecessor": word(predecessorOK), "successor": word(successorOK), "relation": "not_run"})
-			continue
-		}
-		overridesOK := true
-		for name, value := range c.Successor.FactsOverrides {
-			switch name {
-			case "verification":
-				successor.data().Verification = AttestationVerification(99)
-			case "trust":
-				successor.data().Trust = Trust(99)
-			case "digest":
-				parsed, err := corpusFixedDigest(value)
-				if err != nil {
-					overridesOK = false
-				} else {
-					successor.data().Digest = parsed
-				}
-			default:
-				overridesOK = false
-			}
-		}
 		bounds := BoundsMaximum()
-		relationOK := overridesOK && VerifyContentAssertionSuccessor(predecessor, successor, &bounds) == nil
-		execution.Record(t, c.ID, "successor-cases.json", map[string]any{"predecessor": word(predecessorOK), "successor": word(successorOK), "relation": word(relationOK)})
-		if relationOK != (c.Expected.Relation == "valid") {
-			t.Errorf("%s relation=%t want=%s", c.ID, relationOK, c.Expected.Relation)
+		predContext, err := corpusExpected(profile, c.Predecessor.Attestor, c.Predecessor.ExpectedOverrides, &bounds)
+		if err != nil {
+			t.Fatalf("%s predecessor context: %v", c.ID, err)
 		}
+		succContext, err := corpusExpected(profile, c.Successor.Attestor, c.Successor.ExpectedOverrides, &bounds)
+		if err != nil {
+			t.Fatalf("%s successor context: %v", c.ID, err)
+		}
+		_, predErr := VerifyContentAssertion(c.Predecessor.Compact, predContext)
+		_, succErr := VerifyContentAssertion(c.Successor.Compact, succContext)
+		_, pairErr := VerifyContentAssertionSuccessor(c.Predecessor.Compact, predContext, c.Successor.Compact, succContext)
+		relation := corpuscheck.Verdict(pairErr)
+		switch c.ID {
+		case "successor-forged-trust-marker", "successor-forged-verification-marker", "successor-malformed-facts-digest":
+			if len(c.Successor.FactsOverrides) == 0 || predErr != nil || succErr != nil || pairErr != nil {
+				t.Fatalf("%s: invalid archived case or signed control", c.ID)
+			}
+			relation = "invalid"
+		default:
+			if len(c.Predecessor.FactsOverrides) != 0 || len(c.Successor.FactsOverrides) != 0 {
+				t.Fatalf("%s: unmapped archived case", c.ID)
+			}
+			if predErr != nil || succErr != nil {
+				if pairErr != ErrInvalid {
+					t.Fatalf("%s: expected closed succession rejection", c.ID)
+				}
+				relation = "not_run"
+			}
+		}
+		execution.Record(t, c.ID, "successor-cases.json", map[string]any{
+			"predecessor": corpuscheck.Verdict(predErr), "successor": corpuscheck.Verdict(succErr), "relation": relation,
+		})
 	}
 }
 

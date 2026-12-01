@@ -30,7 +30,7 @@ func TestApprovalAssertionSuccessors(t *testing.T) {
 		ProfileDigest: verifier.ApprovalProfileDigest(), ContentDigest: contentDigest,
 		Gen: 1, Iat: 10, Nbf: 10, Exp: 60,
 	}
-	verify := func(t *testing.T, suite verifier.ApprovalSuite, claims verifier.ContentAssertion) verifier.VerifiedApprovalFacts {
+	verify := func(t *testing.T, suite verifier.ApprovalSuite, claims verifier.ContentAssertion) (verifier.VerifiedApprovalFacts, string, verifier.ExpectedContentAssertion) {
 		t.Helper()
 		public, compact := signApprovalAssertion(t, suite, claims, &b)
 		ctx := verifier.ApprovalContext{
@@ -56,59 +56,63 @@ func TestApprovalAssertionSuccessors(t *testing.T) {
 		if diagnostic != verifier.ApprovalNoDiagnostic {
 			t.Fatalf("verify %s approval: %v", suite, diagnostic)
 		}
-		return facts
+		return facts, compact, verifier.ExpectedContentAssertion{
+			Attestor: ctx.Snapshot.Entries[0].Key, Issuer: claims.Iss, Audience: claims.Aud,
+			Subject: claims.Sub, Profile: claims.Profile, ProfileDigest: claims.ProfileDigest,
+			ContentDigest: claims.ContentDigest, Now: ctx.Now, Bounds: &b,
+		}
 	}
 	successor := genesis
 	successor.AttestorKeyID, successor.Jti, successor.Gen = "editor-2", "approval-2", 2
 
 	t.Run("ES256", func(t *testing.T) {
-		first := verify(t, verifier.ApprovalSuiteES256, genesis)
+		first, previous, previousExpected := verify(t, verifier.ApprovalSuiteES256, genesis)
 		predecessor, ok := first.AssertionES256()
 		if !ok {
 			t.Fatal("ES256 approval did not expose ES256 assertion facts")
 		}
 		claims := successor
 		claims.Prev = predecessor.Digest()
-		second := verify(t, verifier.ApprovalSuiteES256, claims)
+		second, following, followingExpected := verify(t, verifier.ApprovalSuiteES256, claims)
 		next, ok := second.AssertionES256()
 		if !ok {
 			t.Fatal("successor approval did not expose ES256 assertion facts")
 		}
-		if err := (verifier.ContentAssertionES256{}).VerifySuccessor(predecessor, next, &b); err != nil {
-			t.Fatal(err)
+		if pair, err := (verifier.ContentAssertionES256{}).VerifySuccessor(previous, previousExpected, following, followingExpected); err != nil || pair.Successor.Digest() != next.Digest() {
+			t.Fatalf("succession mismatch: %v", err)
 		}
 	})
 
 	t.Run("EdDSA", func(t *testing.T) {
-		first := verify(t, verifier.ApprovalSuiteEdDSA, genesis)
+		first, previous, previousExpected := verify(t, verifier.ApprovalSuiteEdDSA, genesis)
 		predecessor, ok := first.AssertionEdDSA()
 		if !ok {
 			t.Fatal("EdDSA approval did not expose EdDSA assertion facts")
 		}
 		claims := successor
 		claims.Prev = predecessor.Digest()
-		second := verify(t, verifier.ApprovalSuiteEdDSA, claims)
+		second, following, followingExpected := verify(t, verifier.ApprovalSuiteEdDSA, claims)
 		next, ok := second.AssertionEdDSA()
 		if !ok {
 			t.Fatal("successor approval did not expose EdDSA assertion facts")
 		}
-		if err := verifier.VerifyContentAssertionSuccessor(predecessor, next, &b); err != nil {
-			t.Fatal(err)
+		if pair, err := verifier.VerifyContentAssertionSuccessor(previous, previousExpected, following, followingExpected); err != nil || pair.Successor.Digest() != next.Digest() {
+			t.Fatalf("succession mismatch: %v", err)
 		}
 	})
 
 	t.Run("mixed suites", func(t *testing.T) {
-		first := verify(t, verifier.ApprovalSuiteES256, genesis)
+		first, previous, previousExpected := verify(t, verifier.ApprovalSuiteES256, genesis)
 		if facts, ok := first.AssertionEdDSA(); ok || facts.Version() != 0 {
 			t.Fatal("EdDSA accessor exposed ES256 assertion facts")
 		}
 		claims := successor
 		claims.Prev = first.Assertion().Digest()
-		second := verify(t, verifier.ApprovalSuiteEdDSA, claims)
+		second, following, followingExpected := verify(t, verifier.ApprovalSuiteEdDSA, claims)
 		if facts, ok := second.AssertionES256(); ok || facts.Version() != 0 {
 			t.Fatal("ES256 accessor exposed EdDSA assertion facts")
 		}
-		if err := verifier.VerifyContentAssertionSuccessor(first.Assertion(), second.Assertion(), &b); err != verifier.ErrInvalid {
+		if _, err := verifier.VerifyContentAssertionSuccessor(previous, previousExpected, following, followingExpected); err != verifier.ErrInvalid {
 			t.Fatalf("mixed-suite successor: got %v, want ErrInvalid", err)
 		}
 	})
