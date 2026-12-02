@@ -37,7 +37,7 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1 do
 
   ## Executed example
 
-  [The content-assertion recipe](../docs/guides/recipes.md#verify-content-and-its-successor)
+  [The content-assertion recipe](../documentation/how-to/recipes.md#verify-content-and-its-successor)
   hashes content, signs two generations, verifies both, and checks their successor relationship.
   It also checks rejection of a changed content digest. The documentation consumer executes
   the exact example against this package.

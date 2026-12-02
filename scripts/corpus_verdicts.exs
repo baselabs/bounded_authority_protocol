@@ -7,7 +7,7 @@ defmodule BoundedAuthorityProtocol.CorpusVerdicts do
   alias BoundedAuthorityProtocol.V1.{Bounds, Jcs}
 
   # The projection contract and normative citations live in
-  # docs/design/corpus-verdict-digests.md. Index order is intentional: Corpus.load/1 sorts
+  # documentation/topics/implementers/corpus-verdict-digests.md. Index order is intentional: Corpus.load/1 sorts
   # paths and accumulates case files in reverse, so its storage order is NOT digest order.
   # Envelope/profile metadata and certified proof fixtures without case IDs are not cases.
   def cases(root, index) do
@@ -27,7 +27,7 @@ defmodule BoundedAuthorityProtocol.CorpusVerdicts do
     end)
   end
 
-  # Projection table: docs/design/corpus-verdict-digests.md. The surface schemas are
+  # Projection table: documentation/topics/implementers/corpus-verdict-digests.md. The surface schemas are
   # normatively attached to bap-local-loopback-http-v1 §6 (URI rules §3),
   # bap-role-attestation-v1 §6, and bap-v1 §14.1's indexed strict profile case_envelope.
   def outcome(%{"expected" => expected}, _corpus, _file), do: expected

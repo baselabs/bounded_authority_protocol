@@ -34,7 +34,7 @@ defmodule BoundedAuthorityProtocol.HolderCustodyAttestation.V1 do
 
   ## Executed example
 
-  The [recipe](../docs/guides/recipes.md#verify-a-holder-custody-attestation) shows signing,
+  The [recipe](../documentation/how-to/recipes.md#verify-a-holder-custody-attestation) shows signing,
   assembly, decoding and verification against an independently supplied subject.
   """
 

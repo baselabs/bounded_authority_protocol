@@ -2,7 +2,7 @@
 
 Document status: normative for application proof profile
 `bap-application-proof/local-loopback-http/1`. Document revision: rev 2 (erratum 2; erratum 3 amends revision 2 in place; see the
-[errata registry](../docs/errata.md)). This document composes with
+[errata registry](../documentation/topics/project/errata.md)). This document composes with
 the contract-major 1 grant and common proof mechanics in [BAP v1](bap-v1.md); it does not change that
 profile's `dpop+jwt` proof contract or verdicts.
 
@@ -194,6 +194,6 @@ never a path or mutable Git dependency (`REQ-LLH1-RELEASE-immutable`).
 
 IANA is asked to register `application/ba-loopback-proof+jwt` using the RFC 6838 field template
 under LIMITED USE. The prepared registration source and rendered form live in
-`docs/design/iana/media-types.json` and `docs/design/iana/media-types.md`. Submission to IANA for registration remains gated on
+`documentation/topics/implementers/iana/media-types.json` and `documentation/topics/implementers/iana/media-types.md`. Submission to IANA for registration remains gated on
 the protocol's first external submission; this profile and its protected `ba+loopback-proof` wire
 `typ` do not claim an existing registration (`REQ-LLH1-IANA-template`).

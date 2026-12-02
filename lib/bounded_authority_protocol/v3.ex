@@ -1,7 +1,7 @@
 defmodule BoundedAuthorityProtocol.V3 do
   @moduledoc """
   Explicit entry point for the v3 wire profile (contract-major 3, the
-  [`BAP3-ES256-SHA256`](../docs/design/registries.md) suite).
+  [`BAP3-ES256-SHA256`](../documentation/topics/implementers/registries.md) suite).
 
   The v3 profile is byte-distinct from v1 and v2: grant and proof payloads carry
   `v: 3`, protected headers carry `alg: "ES256"`, the proof key is the EC P-256

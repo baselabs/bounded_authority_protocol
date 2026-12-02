@@ -9,8 +9,8 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
                        "lib/bounded_authority_protocol/diagnostic_rendering.ex",
                        "test/bounded_authority_protocol/diagnostic_rendering_test.exs",
                        # The host examples select the contract-major 1 API explicitly.
-                       "docs/examples/action-approval.exs",
-                       "docs/examples/request-admission.exs",
+                       "documentation/how-to/examples/action-approval.exs",
+                       "documentation/how-to/examples/request-admission.exs",
                        "lib/bounded_authority_protocol/conformance/profile_runner.ex",
                        "lib/bounded_authority_protocol/conformance/corpus.ex",
                        "lib/bounded_authority_protocol/conformance/report.ex",
@@ -576,7 +576,12 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
     path == "mix.exs" or
       path == "usage-rules.md" or
       path == "docs/protocol-v1.md" or
-      String.starts_with?(path, "docs/design/") or
+      String.starts_with?(path, [
+        "documentation/topics/implementers/",
+        "documentation/topics/project/",
+        "documentation/topics/concepts/",
+        "documentation/topics/proposals/"
+      ]) or
       String.starts_with?(path, "spec/") or
       String.starts_with?(path, "lib/") or
       String.starts_with?(path, "priv/conformance/") or

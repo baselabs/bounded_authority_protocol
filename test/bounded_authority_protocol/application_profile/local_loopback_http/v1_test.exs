@@ -359,7 +359,8 @@ defmodule BoundedAuthorityProtocol.ApplicationProfile.LocalLoopbackHttp.V1Test d
 
   test "every normative profile requirement is present in the requirement map" do
     spec = File.read!("spec/bap-local-loopback-http-v1.md")
-    requirement_map = File.read!("docs/design/local-loopback-http-requirement-map.md")
+    requirement_map =
+      File.read!("documentation/topics/implementers/local-loopback-http-requirement-map.md")
 
     certified_ids =
       "test/fixtures/durable_identifier_local_loopback_requirements.txt"

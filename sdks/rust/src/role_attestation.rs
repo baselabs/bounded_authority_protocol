@@ -37,7 +37,7 @@
 //! the falsifier; the payload member order below is derived by
 //! base64url-decoding the corpus `payload_segment` first-hand).
 //! Derived from the spec and certified corpus, not from any sibling-SDK or
-//! reference source (docs/design/conformance-contract.md, Independent implementation rule). The
+//! reference source (documentation/topics/implementers/conformance-contract.md, Independent implementation rule). The
 //! shared BAP1 validation
 //! helpers mirror the v1 facade's own private set (each facade carries its
 //! copy: the v2/v3 precedent).

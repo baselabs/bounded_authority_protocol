@@ -8,7 +8,7 @@ defmodule BoundedAuthorityProtocol.ApiStabilityPageTest do
 
   # The "API stability and versioning" page promises a module list to adopters. The architecture
   # gate pins the same surface in code. A module added to one and not the other reds here.
-  @page "docs/guides/api-stability.md"
+  @page "documentation/topics/reference/api-stability.md"
 
   test "the page's stable modules are exactly the gate's stable surface" do
     page = section_modules(File.read!(@page), "## Stable surface")

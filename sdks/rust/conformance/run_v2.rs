@@ -36,7 +36,7 @@ use bounded_authority_protocol::{Bounds, Invalid, JsonValue};
 use sha2::{Digest, Sha256};
 
 // ============================================================================
-// certified index SHA-256 binding (docs/design/conformance-contract.md): the certified corpus
+// certified index SHA-256 binding (documentation/topics/implementers/conformance-contract.md): the certified corpus
 // index SHA-256 (verified by hashing the
 // source corpus index.json, then byte-copied into the SDK's vendored snapshot).
 // ============================================================================
@@ -66,7 +66,7 @@ fn hex_sha256(bytes: &[u8]) -> String {
         })
 }
 
-/// certified index SHA-256 binding (docs/design/conformance-contract.md): panic on any
+/// certified index SHA-256 binding (documentation/topics/implementers/conformance-contract.md): panic on any
 /// drift from the certified index SHA.
 fn assert_certified_index_sha(bytes: &[u8]) {
     let actual = hex_sha256(bytes);
@@ -77,7 +77,7 @@ fn assert_certified_index_sha(bytes: &[u8]) {
 }
 
 // ============================================================================
-// import-boundary public-key census (docs/design/conformance-contract.md): the two-boundary key census.
+// import-boundary public-key census (documentation/topics/implementers/conformance-contract.md): the two-boundary key census.
 // ============================================================================
 
 /// Collects the base64url RFC 7638 thumbprints of every `[u8;32]` public key
@@ -1048,7 +1048,7 @@ fn conformance_full_corpus() {
     let root = corpus_root();
     let mut execution = support::Run::new(&root, CERTIFIED_INDEX_SHA);
 
-    // (1) certified index SHA-256 binding (docs/design/conformance-contract.md): SHA-bind
+    // (1) certified index SHA-256 binding (documentation/topics/implementers/conformance-contract.md): SHA-bind
     // the vendored index.json.
     let index_bytes = fs::read(root.join("index.json")).expect("read vendored index.json");
     assert_certified_index_sha(&index_bytes);
@@ -1172,7 +1172,7 @@ fn conformance_full_corpus() {
 
     execution.finish();
 
-    // (4) import-boundary public-key census (docs/design/conformance-contract.md):
+    // (4) import-boundary public-key census (documentation/topics/implementers/conformance-contract.md):
     // two-boundary key census (both directions).
     assert_census(&census.observed, &declared_fps);
 

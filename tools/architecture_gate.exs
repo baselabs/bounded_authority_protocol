@@ -738,7 +738,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
 
   # The package 1.x stable surface: every documented module. A module joins it only by a minor
   # release; removing one, or changing a pinned struct's field set, is a package 2.0.0. The
-  # stability page (docs/guides/api-stability.md) is tested against these lists.
+  # stability page (documentation/topics/reference/api-stability.md) is tested against these lists.
   @stable_modules ~w(
     BoundedAuthorityProtocol.ApplicationProfile.LocalLoopbackHttp.V1
     BoundedAuthorityProtocol.Conformance.Cli

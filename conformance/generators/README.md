@@ -58,6 +58,6 @@ the exact commit); the original ephemeral mint script never lived in the reposit
 
 The complete Hex corpus tree is vendored into each SDK, including schemas, focused vectors,
 and the sibling verdict manifest. Regeneration and gates cover all nine corpora. The
-[verdict digest contract](../../docs/design/corpus-verdict-digests.md) specifies expected
+[verdict digest contract](../../documentation/topics/implementers/corpus-verdict-digests.md) specifies expected
 outcome projections and index order. CI runs every generator's `--verify` mode; signed
 content-assertion fixtures are verified without minting replacement keys or signatures.

@@ -266,7 +266,7 @@ jobs:
           # exact toolchain, matching .tool-versions. Pinned exactly (the
           # TypeScript repositories pin the same release): node:crypto's Ed25519 verdict on
           # small-order inputs differs across Node releases, so a floating major would make the
-          # runners' ungated behavior depend on the runner image (docs/errata.md erratum 2).
+          # runners' ungated behavior depend on the runner image (documentation/topics/project/errata.md erratum 2).
           node-version: ${{ steps.toolchain.outputs.nodejs }}
           package-manager-cache: false
 
@@ -346,7 +346,7 @@ jobs:
           # exact toolchain, matching .tool-versions. Pinned exactly (the
           # TypeScript repositories pin the same release): node:crypto's Ed25519 verdict on
           # small-order inputs differs across Node releases, so a floating major would make the
-          # runners' ungated behavior depend on the runner image (docs/errata.md erratum 2).
+          # runners' ungated behavior depend on the runner image (documentation/topics/project/errata.md erratum 2).
           node-version: ${{ steps.toolchain.outputs.nodejs }}
           package-manager-cache: false
 
@@ -417,7 +417,7 @@ jobs:
           # exact toolchain, matching .tool-versions. Pinned exactly (the
           # TypeScript repositories pin the same release): node:crypto's Ed25519 verdict on
           # small-order inputs differs across Node releases, so a floating major would make the
-          # runners' ungated behavior depend on the runner image (docs/errata.md erratum 2).
+          # runners' ungated behavior depend on the runner image (documentation/topics/project/errata.md erratum 2).
           node-version: ${{ steps.toolchain.outputs.nodejs }}
           package-manager-cache: false
 
@@ -475,7 +475,7 @@ jobs:
           # exact toolchain, matching .tool-versions. Pinned exactly (the
           # TypeScript repositories pin the same release): node:crypto's Ed25519 verdict on
           # small-order inputs differs across Node releases, so a floating major would make the
-          # runners' ungated behavior depend on the runner image (docs/errata.md erratum 2).
+          # runners' ungated behavior depend on the runner image (documentation/topics/project/errata.md erratum 2).
           node-version: ${{ steps.toolchain.outputs.nodejs }}
           package-manager-cache: false
 

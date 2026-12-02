@@ -2,9 +2,9 @@
 
 Document status: normative for attestation profile `bap-role-attestation/1`. Document revision:
 rev 2 (erratum 2; errata 3 and 7 amend revision 2 in place; see the
-[errata registry](../docs/errata.md)). This document defines a standalone sibling attestation
+[errata registry](../documentation/topics/project/errata.md)). This document defines a standalone sibling attestation
 profile under [governance § Byte-distinct sibling attestation
-profiles](../docs/governance.md#byte-distinct-sibling-attestation-profiles); it changes no contract-major
+profiles](../documentation/topics/project/governance.md#byte-distinct-sibling-attestation-profiles); it changes no contract-major
 profile's bytes or verdicts.
 
 The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **SHOULD**,
@@ -172,7 +172,7 @@ identities, never a path or mutable Git dependency (`REQ-RA1-RELEASE-immutable`)
 
 IANA is asked to register `application/ba-role-attestation+jwt` using the RFC 6838 field
 template under LIMITED USE. The prepared registration source and rendered form live in
-`docs/design/iana/media-types.json` and `docs/design/iana/media-types.md`. Submission to IANA for registration remains
+`documentation/topics/implementers/iana/media-types.json` and `documentation/topics/implementers/iana/media-types.md`. Submission to IANA for registration remains
 gated on the protocol's first external submission; this profile and its protected
 `ba+role-attestation` wire `typ` do not claim an existing registration
 (`REQ-RA1-IANA-template`).

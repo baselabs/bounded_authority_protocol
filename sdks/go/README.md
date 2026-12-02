@@ -218,24 +218,17 @@ The action approval facades return a closed host-local `ApprovalDiagnostic`.
 take the predecessor compact and expected context followed by the successor compact and expected
 context. Supply the predecessor's historical acceptance time and trusted key. These functions
 return the verified pair or `ErrInvalid`.
+
 `VerifyStrict`,
 `AcceptablePublicKey`, and `TorsionFree` return `bool`; `Base64urlEncode` and `BoundsMaximum`
 cannot fail. A `nil` `*Bounds` means the profile maxima; build tighter limits with `BoundsNew`.
 
-**Facts.** `GrantFacts`, `EnvelopeFacts`, `ChainFacts`, `AnchorFacts`, `KeyTransitionFacts`,
-`AnchoredExportFacts`, `AttestationFacts`, and `ContentAssertionFacts` hold identifiers,
-digests, times, and counts, never raw signatures, keys, nonces, or arguments. `GrantFacts`,
-`EnvelopeFacts`, and `AnchoredExportFacts` carry `Authorization() == AuthorizationNotEvaluated`; the
-chain, anchor, transition, export, attestation, and content-assertion facts carry
-`Trust() == TrustNotEvaluated`. There is no `Authorized` or decision field. The facts types implement `String`, `GoString`, and
-`Format`: values and pointers match the specified diagnostic rendering (for example,
-`#BoundedAuthorityProtocol.V1.GrantFacts<redacted>`), including `%v`, `%+v`, and `%#v`.
-Contract-majors retain their `V1`, `V2`, or `V3` namespace; sibling facts use
-`RoleAttestation.V1` and `ContentAssertion.V1`. `MarshalJSON`, `MarshalText`, and `GobEncode`
-return `ErrInvalid` without encoded field values. Read individual values through named accessor
-methods, for example `facts.GrantID()` and `facts.Operation()`. Anchor facts expose the
-authenticated `ChainHash()` and `KeyFingerprint()` digests as 32-byte values. Facts store their values behind
-an unexported closure; slice accessors return copies. A zero value has zero-valued accessors.
+**Facts.** `GrantFacts`, `EnvelopeFacts`, `ChainFacts`, `AnchorFacts`, `KeyTransitionFacts`, `AnchoredExportFacts`, `AttestationFacts`, and `ContentAssertionFacts` hold identifiers, digests, times, and counts, never raw
+signatures, keys, nonces, or arguments. `GrantFacts`, `EnvelopeFacts`, and `AnchoredExportFacts` carry `Authorization() == AuthorizationNotEvaluated`; the chain, anchor, transition, export, attestation, and content-assertion
+facts carry `Trust() == TrustNotEvaluated`. There is no `Authorized` or decision field. The facts types implement `String`, `GoString`, and `Format`: values and pointers match the specified diagnostic rendering (for example,
+`#BoundedAuthorityProtocol.V1.GrantFacts<redacted>` ), including `%v`, `%+v`, and `%#v`. Contract-majors retain their `V1`, `V2`, or `V3` namespace; sibling facts use `RoleAttestation.V1` and `ContentAssertion.V1`.
+`MarshalJSON`, `MarshalText`, and `GobEncode` return `ErrInvalid` without encoded field values. Read individual values through named accessor methods, for example `facts.GrantID()` and `facts.Operation()`. Anchor facts expose
+the authenticated `ChainHash()` and `KeyFingerprint()` digests as 32-byte values. Facts store their values behind an unexported closure; slice accessors return copies. A zero value has zero-valued accessors.
 
 All formatting verbs, flags, pointer forms, and nested containers preserve redaction. Go's
 `fmt` can skip methods for an unexported containing field or a bad verb, but its fallback
@@ -276,14 +269,12 @@ and reconciliation. The approval contract specifies the full matching and disclo
 
 ## Strict Ed25519
 
-Every Ed25519 signature check goes through one function (`verifyEd25519` in `ed25519.go`) that
-applies rule S1 of [erratum 2](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/errata.md) before
-the standard-library backend: exact widths, canonical `A` and `R`, neither of small order,
-`S < L`, then the cofactorless equation. `AcceptablePublicKey` is the key-entry check (canonical,
-not small order, on the curve), and every JWK and thumbprint function returns `ErrInvalid` for a
-key that fails it. `TorsionFree` adds `[L]A = O` in pure `math/big` arithmetic; call it at key
-enrollment, at trust install, and before any deny-list or revocation comparison, never on the
-verification path.
+Every Ed25519 signature check goes through one function (`verifyEd25519` in `ed25519.go`) that applies rule S1 of
+[erratum 2](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/project/errata.md) before the
+standard-library backend: exact widths, canonical `A` and `R`, neither of small order, `S < L`, then the cofactorless
+equation. `AcceptablePublicKey` is the key-entry check (canonical, not small order, on the curve), and every JWK and thumbprint
+function returns `ErrInvalid` for a key that fails it. `TorsionFree` adds `[L]A = O` in pure `math/big` arithmetic; call it at
+key enrollment, at trust install, and before any deny-list or revocation comparison, never on the verification path.
 
 ## Conformance
 
@@ -309,7 +300,8 @@ extra or missing files, duplicate IDs, and skipped cases. It records computed ou
 orders them by the index's file and case order, and checks their JCS/SHA-256 verdict digest
 against the vendored manifest. Expected-value comparison cannot substitute for this check.
 Outcome projections and index ordering are specified in the
-[verdict digest contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/design/corpus-verdict-digests.md).
+[verdict digest contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/implementers/corpus-verdict-digests.md).
+
 The contract-major runners also retain their public-key import censuses.
 The source-checkout suite reads 223 ES256 content assertion cases and 331 action approval
 cases from the protocol source. It checks the complete verdict digests and the shared subset
@@ -347,7 +339,7 @@ go test -run '^TestApprovalP99$' -count=1 -v -args -approval-p99
 bash tools/purity_check.sh && bash tools/license_check.sh
 ```
 
-Deployment notes: [`docs/deployment/go-sdk.md`](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/deployment/go-sdk.md).
+Deployment notes: [`documentation/how-to/go-sdk.md`](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/go-sdk.md).
 
 ## Migration from earlier source snapshots
 

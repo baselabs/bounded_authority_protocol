@@ -2,7 +2,7 @@
 
 Document status: released in package 1.5.0, the normative contract for `bap-content-assertion-es256/1`.
 It is a sibling attestation profile under
-[governance § Byte-distinct sibling attestation profiles](../docs/governance.md#byte-distinct-sibling-attestation-profiles).
+[governance § Byte-distinct sibling attestation profiles](../documentation/topics/project/governance.md#byte-distinct-sibling-attestation-profiles).
 
 The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHOULD**, and **MAY** are
 interpreted as described in BCP 14 only when they appear in all capitals.
@@ -277,15 +277,15 @@ immutable candidate (`REQ-CAE1-CONFORMANCE-sdks`,
 
 The first publication uses a new package minor, with immutable source, package
 and corpus identities, completed package gates, and authorization for the exact
-release under the [governance policy](../docs/governance.md)
+release under the [governance policy](../documentation/topics/project/governance.md)
 (`REQ-CAE1-RELEASE-immutable`).
 
 ## 9. IANA considerations
 
 The RFC 6838 LIMITED USE registration template for
 `application/ba-content-assertion-es256+jwt` has a
-[JSON source](../docs/design/iana/media-types.json) and a
-[rendered form](../docs/design/iana/media-types.md). The wire `typ` remains
+[JSON source](../documentation/topics/implementers/iana/media-types.json) and a
+[rendered form](../documentation/topics/implementers/iana/media-types.md). The wire `typ` remains
 `ba+content-assertion-es256`. Submission is gated on the protocol's first
 external submission (`REQ-CAE1-IANA-template`).
 

@@ -17,7 +17,7 @@
 //! structural split, enforcing exactly three non-empty canonical segments.
 //!
 //! Derived from the spec and certified corpus, not from any sibling-SDK or
-//! reference source (docs/design/conformance-contract.md, Independent implementation rule). See
+//! reference source (documentation/topics/implementers/conformance-contract.md, Independent implementation rule). See
 //! spec/bap-v1.md §14 and RFC 7515 §7.1.
 
 // `assemble_compact` is `pub` (re-exported at the crate root by the Facade A

@@ -127,18 +127,11 @@ defmodule BoundedAuthorityProtocol.DocsCurrencyTest do
 
     expectations = [
       {"README install", "README.md", "{:bounded_authority_protocol, \"#{requirement}\"}"},
-      {"getting-started install", "docs/guides/getting-started.md",
+      {"getting-started install", "documentation/tutorials/getting-started.md",
        "{:bounded_authority_protocol, \"#{requirement}\"}"},
-      {"security support", "SECURITY.md", "`#{series}.x` source release line is supported"},
-      {"security current", "SECURITY.md",
-       "`baselabs_bounded_authority_protocol-v#{released_version}` is the current tagged source release"},
-      {"usage rules install", "usage-rules.md",
-       "{:bounded_authority_protocol, \"#{requirement}\"}"},
-      {"README CLI install", "README.md",
-       "mix escript.install hex bounded_authority_protocol #{released_version}"},
-      {"getting-started CLI install", "docs/guides/getting-started.md",
-       "mix escript.install hex bounded_authority_protocol #{released_version}"},
-      {"usage rules CLI install", "usage-rules.md",
+      {"supported release line", "documentation/topics/reference/compatibility.md",
+       "`#{series}.x` source release line"},
+      {"conformance CLI install", "documentation/how-to/recipes.md",
        "mix escript.install hex bounded_authority_protocol #{released_version}"}
     ]
 
@@ -151,49 +144,16 @@ defmodule BoundedAuthorityProtocol.DocsCurrencyTest do
     assert mismatches == [], Enum.join(mismatches, "\n")
   end
 
-  # Unreleased additions are marked with one literal phrase, so the release edit is a single
-  # search-and-delete of that phrase across the docs and the API docs in lib/. While the source is
-  # ahead of the latest release, every surface that describes an unreleased addition must carry
-  # the marker for the source version; once the version is released, no marker may remain, and a
-  # marker never names any version other than the unreleased source version.
-  @marked_surfaces [
-    "README.md",
-    "usage-rules.md",
-    "docs/guides/getting-started.md",
-    "docs/guides/upgrading.md",
-    "docs/guides/implementers-guide.md",
-    "docs/design/interoperability-report.md",
-    "docs/notebooks/bap-walkthrough.livemd",
-    "lib/bounded_authority_protocol/v1.ex",
-    "lib/bounded_authority_protocol/v3.ex"
-  ]
+  # An upcoming release is recorded in CHANGELOG. Live guides describe the source without
+  # repeating release markers. The validator also checks that no old markers survive.
+  test "live guides do not carry release history markers" do
+    assert release_marker_errors(&File.read!/1) == []
 
-  test "unreleased additions carry the one release-time marker, and only while unreleased" do
-    changelog = File.read!("CHANGELOG.md")
-    {released_version, []} = release_state(changelog, @version)
-    ahead? = Version.compare(@version, released_version) == :gt
-
-    assert unreleased_marker_errors(@version, ahead?, &File.read!/1) == []
-
-    # Red-capable: the same check fails for a released source that still carries markers, for an
-    # unreleased source where one marked surface lost its marker, and for a stale version.
-    marker = "x (unreleased, planned for #{@version})"
-    assert unreleased_marker_errors(@version, false, fn _path -> marker end) != []
-
-    for dropped <- @marked_surfaces do
-      read = fn path -> if path == dropped, do: "no marker", else: marker end
-      assert [error] = unreleased_marker_errors(@version, true, read)
-      assert error =~ dropped
-    end
-
-    assert unreleased_marker_errors(@version, true, fn _path ->
-             marker <> " (unreleased, planned for 0.0.1)"
-           end) != []
+    marker = "(unreleased, planned for #{@version})"
+    assert release_marker_errors(fn _path -> marker end) != []
   end
 
-  defp unreleased_marker_errors(version, ahead?, read) do
-    marker = "(unreleased, planned for #{version})"
-
+  defp release_marker_errors(read) do
     {listing, 0} =
       System.cmd("git", [
         "ls-files",
@@ -201,35 +161,18 @@ defmodule BoundedAuthorityProtocol.DocsCurrencyTest do
         "--others",
         "--exclude-standard",
         "--",
-        "*.md",
-        "*.livemd",
+        "README.md",
+        "usage-rules.md",
+        "documentation/**/*.md",
+        "documentation/**/*.livemd",
         "lib/*.ex"
       ])
 
-    surfaces =
-      listing
-      |> String.split("\n", trim: true)
-      # A remote source snapshot may retain HEAD's index while removing a tracked document.
-      # Scan the files that exist; the required release surfaces below remain mandatory.
-      |> Enum.filter(&File.regular?/1)
-      |> Enum.concat(@marked_surfaces)
-      |> Enum.uniq()
-      |> Enum.reject(&(&1 in ["CHANGELOG.md", "docs/ROADMAP.md", "AGENTS.md"]))
-
-    stray =
-      for path <- surfaces,
-          [found] <- Regex.scan(~r/\(unreleased, planned for [^)]*\)/, read.(path)),
-          found != marker or not ahead?,
-          uniq: true,
-          do: "#{path} carries #{inspect(found)}; delete it at the release (source #{version})"
-
-    missing =
-      for path <- @marked_surfaces,
-          ahead?,
-          not String.contains?(read.(path), marker),
-          do: "#{path} must mark its unreleased additions with #{inspect(marker)}"
-
-    stray ++ missing
+    for path <- String.split(listing, "\n", trim: true),
+        File.regular?(path),
+        [found] <- Regex.scan(~r/\(unreleased, planned for [^)]*\)/, read.(path)),
+        uniq: true,
+        do: "#{path} carries #{inspect(found)}; record release history in CHANGELOG.md"
   end
 
   test "release docs do not present the source tag as an immutable package identity" do
@@ -239,8 +182,8 @@ defmodule BoundedAuthorityProtocol.DocsCurrencyTest do
     for version <- Enum.uniq([released_version, @version]),
         path <- [
           "README.md",
-          "docs/guides/getting-started.md",
-          "docs/notebooks/bap-walkthrough.livemd"
+          "documentation/tutorials/getting-started.md",
+          "documentation/tutorials/notebooks/bap-walkthrough.livemd"
         ] do
       refute File.read!(path) =~
                ~r/bounded_authority_protocol,[\s\S]{0,120}tag: "(?:baselabs_bounded_authority_protocol-)?v#{Regex.escape(version)}"/,
@@ -312,7 +255,7 @@ defmodule BoundedAuthorityProtocol.DocsCurrencyTest do
   end
 
   test "the interoperability report's cited figures match the live corpus identity" do
-    report = File.read!("docs/design/interoperability-report.md")
+    report = File.read!("documentation/topics/implementers/interoperability-report.md")
 
     # The certified digest (both encodings) and the revision integer come from the same
     # machine sources the corpus.digests gate uses.
@@ -333,7 +276,7 @@ defmodule BoundedAuthorityProtocol.DocsCurrencyTest do
   end
 
   test "the interoperability report cites the certified application-profile corpus" do
-    report = File.read!("docs/design/interoperability-report.md")
+    report = File.read!("documentation/topics/implementers/interoperability-report.md")
 
     index_bytes =
       File.read!("priv/conformance/application-profiles/local-loopback-http/v1/index.json")
@@ -361,7 +304,7 @@ defmodule BoundedAuthorityProtocol.DocsCurrencyTest do
   end
 
   test "the requirement-map summary counts its mapped identifiers and the normative specs" do
-    map = File.read!("docs/design/requirement-map.md")
+    map = File.read!("documentation/topics/implementers/requirement-map.md")
 
     mapped =
       for "| REQ" <> _rest = row <- String.split(map, "\n"),

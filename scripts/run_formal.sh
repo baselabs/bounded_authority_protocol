@@ -17,7 +17,7 @@ cd "$script_dir/.."
 MODEL=spec/formal/proverif/bap-core.pv
 SUMMARY=spec/formal/expected-summary.txt
 LEDGER=spec/formal/FINDINGS.md
-MAP=docs/design/requirement-map.md
+MAP=documentation/topics/implementers/requirement-map.md
 
 fail=0
 

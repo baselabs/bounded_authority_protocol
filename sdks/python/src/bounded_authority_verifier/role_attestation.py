@@ -11,7 +11,7 @@ Four public functions, each returning ``Result[T] = Ok | Err`` (the ``{:ok, valu
 :invalid}`` mirror). No ``authorized`` / ``decision`` surface; no signer, no private
 key, no signing callback (REQ-RA1-API-no-signer). Wire format derived from spec/bap-role-attestation-v1.md
 + the certified corpus alone. Derived from the spec and certified corpus, not from
-any sibling-SDK or reference source (docs/design/conformance-contract.md, Independent implementation rule). The corpus is the byte-level arbiter.
+any sibling-SDK or reference source (documentation/topics/implementers/conformance-contract.md, Independent implementation rule). The corpus is the byte-level arbiter.
 
 The dispatch structs here are frozen dataclasses mirroring the SDK's established shapes: ``bytes``
 for raw-32 key fields, ``int`` / ``str`` for scalars, ``int | None`` for the unbounded attestor

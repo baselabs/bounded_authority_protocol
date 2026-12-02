@@ -70,7 +70,7 @@ defmodule BoundedAuthorityProtocol.Architecture.DurableIdentifierPolicyTest do
             name: "BAP2-CHAIN"
           },
           %{
-            path: "docs/design/requirement-map.md",
+            path: "documentation/topics/implementers/requirement-map.md",
             kind: :requirement_id,
             name: "REQ1-HEADER-issuer-fingerprint"
           },
@@ -177,7 +177,7 @@ defmodule BoundedAuthorityProtocol.Architecture.DurableIdentifierPolicyTest do
       |> MapSet.new()
 
     map_ids =
-      "docs/design/requirement-map.md"
+      "documentation/topics/implementers/requirement-map.md"
       |> File.read!()
       |> then(&Regex.scan(~r/\bREQ[123]-[A-Z0-9]+-[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\b/, &1))
       |> Enum.map(fn [name] -> name end)

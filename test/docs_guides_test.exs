@@ -7,7 +7,7 @@ defmodule BoundedAuthorityProtocol.GuidesTest do
 
   alias BoundedAuthorityProtocol.V1.{Bounds, Json}
 
-  @guide Path.expand("../docs/guides/implementers-guide.md", __DIR__)
+  @guide Path.expand("../documentation/topics/implementers/implementers-guide.md", __DIR__)
   @index Path.expand("../priv/conformance/v1/corpus/index.json", __DIR__)
 
   test "the guide's dispatch table matches the corpus surface enumeration" do

@@ -53,7 +53,7 @@ from corpus_support import CorpusRun, canonical, computed, integrity, outcome  #
 
 CORPUS_DIR = _CORPUS_ROOT / "priv" / "conformance" / "strict-ed25519"
 # The certified index.json SHA-256 (certified index SHA-256 binding
-# (docs/design/conformance-contract.md)). A mismatched corpus fails closed.
+# (documentation/topics/implementers/conformance-contract.md)). A mismatched corpus fails closed.
 CERTIFIED_INDEX_SHA = "732117dfe1881b553998126a9524a95bfb1171257e388d5430a0a099f2287cb9"
 STRING_OR_URI_INDEX_SHA256 = "3b9a7dffd20b886894ad43fcc257a71f7b768cf9426a9a149ea60c79f218ce82"
 PROFILE = "bap-strict-ed25519/1"

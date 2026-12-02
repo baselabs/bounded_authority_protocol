@@ -11,10 +11,10 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
 
   test "every docs page is generated or excluded with a specific reason" do
     extras = Enum.map(Mix.Project.config()[:docs][:extras], &extra_path/1)
-    exclusions = File.read!("docs/exdoc-exclusions.json") |> :json.decode()
-    pages = Path.wildcard("docs/**/*.{md,cheatmd,livemd,mdx}")
+    exclusions = File.read!("documentation/exdoc-exclusions.json") |> :json.decode()
+    pages = Path.wildcard("{docs,documentation}/**/*.{md,cheatmd,livemd,mdx}")
 
-    included = Enum.filter(extras, &String.starts_with?(&1, "docs/"))
+    included = Enum.filter(extras, &String.starts_with?(&1, ["docs/", "documentation/"]))
     assert Enum.sort(pages) == Enum.sort(included ++ Map.keys(exclusions))
 
     for {path, reason} <- exclusions do
@@ -26,11 +26,9 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
     groups = Mix.Project.config()[:docs][:groups_for_extras]
 
     assert Enum.map(groups, fn {name, _} -> to_string(name) end) == [
-             "Start",
-             "Concepts",
-             "Integrate and operate",
-             "Profiles and evidence",
-             "Notebooks",
+             "Tutorials",
+             "Topics",
+             "How-to",
              "Reference",
              "Implementers",
              "Project"
@@ -40,7 +38,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
     assert "IPR.md" in extras
     assert "TRADEMARKS.md" in extras
     assert File.read!("README.md") =~ "](TRADEMARKS.md)"
-    assert byte_size(File.read!("README.md")) < 50_000
+    assert length(String.split(File.read!("README.md"), "\n", trim: false)) <= 151
   end
 
   test "the protocol and SDK ports identify their steward and link their IP statements" do
@@ -121,9 +119,14 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
         {"HEAD", "untagged release candidate #{release_ref} at HEAD"}
       end
 
-    paths = ["README.md" | Path.wildcard("docs/notebooks/**/*.livemd")]
+    {tree, 0} = System.cmd("git", ["ls-tree", "-r", "--name-only", source_ref])
 
-    for path <- paths do
+    notebooks =
+      tree
+      |> String.split("\n", trim: true)
+      |> Enum.filter(&String.ends_with?(&1, ".livemd"))
+
+    for path <- Path.wildcard("documentation/tutorials/notebooks/**/*.livemd") do
       launches = Regex.scan(~r{https://livebook.dev/run\?url=([^)\s]+)}, File.read!(path))
       assert launches != [], "#{path} needs a launch URL"
 
@@ -136,11 +139,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
 
         assert ref == release_ref, "#{path}: expected #{release_ref} URL for #{source_case}"
         target = Enum.join(file, "/")
-        assert Path.extname(target) == ".livemd", "#{path}: non-notebook URL for #{source_case}"
-
-        if Path.extname(path) == ".livemd" do
-          assert target == path, "#{path}: launch must name its own notebook for #{source_case}"
-        end
+        assert [^target] = Enum.filter(notebooks, &(Path.basename(&1) == Path.basename(path)))
 
         {output, status} =
           System.cmd("git", ["cat-file", "-e", "#{source_ref}:#{target}"], stderr_to_stdout: true)
@@ -153,17 +152,18 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
 
   test "every notebook installs the exact registry version and is directly linked" do
     version = Mix.Project.config()[:version]
-    index = File.read!("docs/guides/notebooks.md")
+    index = File.read!("documentation/tutorials/notebooks.md")
+    assert File.read!("README.md") =~ "(documentation/tutorials/notebooks.md)"
+
+    assert File.read!("documentation/tutorials/getting-started.md") =~ "(notebooks.md)"
 
     for {name, entry} <- LivebookCheck.registry!(File.cwd!()) do
-      path = "docs/notebooks/#{name}"
+      path = "documentation/tutorials/notebooks/#{name}"
       source = File.read!(path)
       assert entry["release_launch"] == name
       assert source =~ ~s|Mix.install([{:bounded_authority_protocol, "== #{version}"}])|
       assert source =~ ~s(<!-- livebook:{"persist_outputs":true} -->)
       assert LivebookCheck.parse!(source, entry["outputs"]) != []
-      assert File.read!("README.md") =~ "(#{path})"
-      assert File.read!("docs/guides/getting-started.md") =~ "(../notebooks/#{name})"
       assert path in Enum.map(Mix.Project.config()[:docs][:extras], &extra_path/1)
 
       native_cells = for {"elixir", code} <- Documentation.blocks(source), do: code
@@ -172,7 +172,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
       row =
         index
         |> String.split("\n")
-        |> Enum.find(&String.contains?(&1, "(../notebooks/#{name})"))
+        |> Enum.find(&String.contains?(&1, "(notebooks/#{name})"))
 
       assert row, "#{name}: missing notebook index row"
       assert String.ends_with?(row, "| #{entry["outputs"]} |"), "#{name}: stale output count"
@@ -181,7 +181,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
 
   test "each notebook step has a heading, explanation, and one executable cell" do
     for {name, _entry} <- LivebookCheck.registry!(File.cwd!()) do
-      source = File.read!("docs/notebooks/#{name}")
+      source = File.read!("documentation/tutorials/notebooks/#{name}")
       [introduction | steps] = String.split(source, ~r/^## /m)
       refute Enum.any?(Documentation.blocks(introduction), &(elem(&1, 0) == "elixir"))
       assert steps != []
@@ -209,7 +209,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
     for {path, language, _code} <- native do
       expected =
         if language == "toml",
-          do: "docs/deployment/rust-sdk.md",
+          do: "documentation/how-to/rust-sdk.md",
           else: "sdks/#{language}/README.md"
 
       assert path == expected, "#{path}: #{language} sample needs an executing consumer"
@@ -347,10 +347,9 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
     end
 
     for path <- [
-          "README.md",
           "lib/bounded_authority_protocol.ex",
-          "docs/guides/api-stability.md",
-          "docs/guides/faq.md"
+          "documentation/topics/reference/api-stability.md",
+          "documentation/topics/reference/faq.md"
         ] do
       text = File.read!(path)
       assert text =~ "verify_successor/4", path
@@ -363,7 +362,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
     source = File.read!("lib/bounded_authority_protocol/conformance/cli.ex")
     [_, messages] = Regex.run(~r/@messages %\{(.*?)\n  \}/s, source)
     actual = Regex.scan(~r/^\s+(\w+):/m, messages, capture: :all_but_first) |> List.flatten()
-    reference = File.read!("docs/guides/errors.md")
+    reference = File.read!("documentation/topics/reference/errors.md")
 
     documented =
       Regex.scan(~r/^\| `:(\w+)` \|/m, reference, capture: :all_but_first) |> List.flatten()
@@ -378,7 +377,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
   end
 
   test "deployment, SDK and site claims stay current with their source contracts" do
-    python = File.read!("docs/deployment/python-sdk.md")
+    python = File.read!("documentation/how-to/python-sdk.md")
     readme = File.read!("sdks/python/README.md")
 
     for text <- [python, readme] do
@@ -393,8 +392,8 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
     assert go_readme =~ "Go **#{go}** or later"
     assert go_readme =~ "exactly Go **#{go}.0**"
     refute File.read!("sdks/README.md") =~ "## Known gaps"
-    assert File.read!("docs/deployment/typescript-sdk.md") =~ "bap-selector-float-zero/1"
-    assert File.read!("docs/deployment/typescript-sdk.md") =~ "161"
+    assert File.read!("documentation/how-to/typescript-sdk.md") =~ "bap-selector-float-zero/1"
+    assert File.read!("documentation/how-to/typescript-sdk.md") =~ "161"
     refute File.read!("CHANGELOG.md") =~ "90-minute"
     site = File.read!("site/index.html")
     version = Mix.Project.config()[:version]
@@ -413,7 +412,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
   test "registration material stays with implementers and describes registrations precisely" do
     implementers = Keyword.fetch!(Mix.Project.config()[:docs][:groups_for_extras], :Implementers)
 
-    for path <- Path.wildcard("docs/design/iana/*.md") do
+    for path <- Path.wildcard("documentation/topics/implementers/iana/*.md") do
       assert path in implementers
     end
 
@@ -437,7 +436,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
     ]
 
     (root_pages ++
-       Path.wildcard("docs/**/*.{md,cheatmd,livemd}") ++
+       Path.wildcard("{docs,documentation}/**/*.{md,cheatmd,livemd,mdx}") ++
        Path.wildcard("sdks/*/{README,IPR}.md"))
     |> Enum.sort()
   end

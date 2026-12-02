@@ -4,7 +4,7 @@ package verifier
 // leg is red-capable: the mechanical break named in its header comment makes
 // exactly that leg fail. The red observations recorded below were produced by
 // applying each break to v3.go, running this file's tests, capturing the
-// failure, and reverting (the per-defect mutation proofs (docs/design/conformance-contract.md)
+// failure, and reverting (the per-defect mutation proofs (documentation/topics/implementers/conformance-contract.md)
 // mutation-gate discipline the
 // v1/v2 batteries follow). Where the Go stdlib backend already subsumes a
 // gate, the per-clause red-capable form is the direct unit leg on the pure

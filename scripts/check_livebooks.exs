@@ -42,7 +42,7 @@ defmodule BoundedAuthorityProtocol.LivebookCheck do
   end
 
   def main(["--notebook", root, name, mode, count]) when mode in ["--local", "--published"] do
-    path = Path.join([root, "docs/notebooks", name])
+    path = Path.join([root, "documentation/tutorials/notebooks", name])
     source = File.read!(path)
     cells = parse!(source, String.to_integer(count))
     version = version!(root)
@@ -71,13 +71,17 @@ defmodule BoundedAuthorityProtocol.LivebookCheck do
   def main(_), do: raise("usage: elixir scripts/check_livebooks.exs --local | --published")
 
   def registry!(root) do
-    registry = root |> Path.join("docs/notebooks/registry.json") |> File.read!() |> :json.decode()
+    registry =
+      root
+      |> Path.join("documentation/tutorials/notebooks/registry.json")
+      |> File.read!()
+      |> :json.decode()
 
     files =
       root
-      |> Path.join("docs/notebooks/**/*.livemd")
+      |> Path.join("documentation/tutorials/notebooks/**/*.livemd")
       |> Path.wildcard()
-      |> Enum.map(&Path.relative_to(&1, Path.join(root, "docs/notebooks")))
+      |> Enum.map(&Path.relative_to(&1, Path.join(root, "documentation/tutorials/notebooks")))
       |> Enum.sort()
 
     if files == [] or Enum.sort(Map.keys(registry)) != files,

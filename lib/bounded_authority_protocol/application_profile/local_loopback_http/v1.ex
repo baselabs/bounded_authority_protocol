@@ -37,7 +37,7 @@ defmodule BoundedAuthorityProtocol.ApplicationProfile.LocalLoopbackHttp.V1 do
 
   ## Executed example
 
-  [The loopback recipe](../docs/guides/recipes.md#verify-a-local-loopback-request) signs a proof,
+  [The loopback recipe](../documentation/how-to/recipes.md#verify-a-local-loopback-request) signs a proof,
   verifies it with a required nonce, and rejects the same envelope in nonce-optional mode. The
   documentation consumer executes the actual example.
   """

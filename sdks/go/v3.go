@@ -13,7 +13,7 @@ import (
 // activated by spec/bap-v3.md). Re-derived from the normative sources alone,
 // spec/bap-v3.md, the v1 sections it incorporates with the §2 substitutions,
 // and the v2 §4 selector algebra. Derived from the spec and certified corpus,
-// not from any sibling-SDK or reference source (docs/design/conformance-contract.md, Independent
+// not from any sibling-SDK or reference source (documentation/topics/implementers/conformance-contract.md, Independent
 // implementation rule). This file mirrors its v1/v2
 // counterparts member for member; the profile differences are exactly:
 //

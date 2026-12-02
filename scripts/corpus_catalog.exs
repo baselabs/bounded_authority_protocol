@@ -129,16 +129,16 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
     {"spec/bap-v1.md", [{:strict_ed25519, :hex, 1}]},
     {"spec/bap-v2.md", [{:selector_float_zero, :hex, 1}, {:strict_ed25519, :hex, 1}]},
     {"spec/bap-v3.md", [{:producer_canonicality, :hex, 1}, {:selector_float_zero, :hex, 1}]},
-    {"docs/design/conformance-contract.md",
+    {"documentation/topics/implementers/conformance-contract.md",
      [{:strict_ed25519, :hex, 1}, {:producer_canonicality, :hex, 1}]},
-    {"docs/design/content-assertion-requirement-map.md",
+    {"documentation/topics/implementers/content-assertion-requirement-map.md",
      [
        {:content_assertion, :hex, 1},
        {:authenticated_operations, :hex, 1},
        {:strict_ed25519, :hex, 1},
        {:producer_canonicality, :hex, 1}
      ]},
-    {"docs/design/interoperability-report.md",
+    {"documentation/topics/implementers/interoperability-report.md",
      [
        {1, :base64url, 1},
        {1, :hex, 1},
@@ -151,17 +151,17 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
        {:producer_canonicality, :hex, 1},
        {:selector_float_zero, :hex, 1}
      ]},
-    {"docs/design/local-loopback-http-requirement-map.md",
+    {"documentation/topics/implementers/local-loopback-http-requirement-map.md",
      [{:strict_ed25519, :hex, 1}, {:producer_canonicality, :hex, 1}]},
-    {"docs/design/requirement-map.md",
+    {"documentation/topics/implementers/requirement-map.md",
      [
        {:selector_float_zero, :hex, 7},
        {:producer_canonicality, :hex, 2},
        {:strict_ed25519, :hex, 1}
      ]},
-    {"docs/design/role-attestation-requirement-map.md",
+    {"documentation/topics/implementers/role-attestation-requirement-map.md",
      [{:role_attestation, :hex, 1}, {:strict_ed25519, :hex, 1}, {:producer_canonicality, :hex, 1}]},
-    {"docs/errata.md",
+    {"documentation/topics/project/errata.md",
      [
        {:authenticated_operations, :hex, 1},
        {:strict_ed25519, :hex, 1},
@@ -169,7 +169,7 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
        {:selector_float_zero, :hex, 1},
        {:string_or_uri, :hex, 1}
      ]},
-    {"docs/guides/implementers-guide.md",
+    {"documentation/topics/implementers/implementers-guide.md",
      [
        {:local_loopback_http, :hex, 1},
        {:role_attestation, :hex, 1},

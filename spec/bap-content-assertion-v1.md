@@ -1,11 +1,11 @@
 # BAP Content Assertion Profile 1
 
 Document status: normative contract for `bap-content-assertion/1`, revision 2 (erratum 2;
-errata 3 and 7 amend revision 2 in place; see the [errata registry](../docs/errata.md)); first
+errata 3 and 7 amend revision 2 in place; see the [errata registry](../documentation/topics/project/errata.md)); first
 released in package 0.7.0; the companion signer supports it from
 `bounded_authority_report_adapter` 0.9.0. It is a sibling attestation profile under
 [governance § Byte-distinct sibling attestation
-profiles](../docs/governance.md#byte-distinct-sibling-attestation-profiles).
+profiles](../documentation/topics/project/governance.md#byte-distinct-sibling-attestation-profiles).
 
 The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHOULD**, and **MAY** are
 interpreted as described in BCP 14 only when they appear in all capitals.
@@ -266,7 +266,7 @@ Companion dependency admission follows its own existing policy
 
 IANA is asked to register `application/ba-content-assertion+jwt` using the RFC 6838
 field template under LIMITED USE. The prepared registration source and rendered form live
-in `docs/design/iana/media-types.json` and `docs/design/iana/media-types.md`.
+in `documentation/topics/implementers/iana/media-types.json` and `documentation/topics/implementers/iana/media-types.md`.
 Submission to IANA for registration remains gated on the protocol's first external submission; this profile and
 its protected `ba+content-assertion` wire `typ` do not claim an existing registration
 (`REQ-CA1-IANA-template`).

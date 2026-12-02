@@ -198,14 +198,12 @@ It prints `publish_article grant-001 not_evaluated`, then `True`.
 
 ## API
 
-Contract-major 1 is the package root. Contract-major 2 is `bounded_authority_verifier.v2` (adds
-the `lte` and `gte` range selectors) and contract-major 3 is `bounded_authority_verifier.v3`
-(ES256 with 65-byte uncompressed SEC1 keys, 64-byte raw `r || s` signatures, and its own EC JWK
-and thumbprint functions). Both modules use the root's function names for the contract-major
-functions; the local-loopback, role-attestation, and content-assertion functions exist only at the
-root, because those profiles bind contract-major 1 or stand alone. Import `v3` explicitly
-(`from bounded_authority_verifier import v3`); unlike `v2`, it is not listed in the package's
-`__all__`. Each major rejects the others' bytes.
+Contract-major 1 is the package root. Contract-major 2 is `bounded_authority_verifier.v2` (adds the `lte` and `gte` range
+selectors) and contract-major 3 is `bounded_authority_verifier.v3` (ES256 with 65-byte uncompressed SEC1 keys, 64-byte raw
+`r || s` signatures, and its own EC JWK and thumbprint functions). Both modules use the root's function names for the
+contract-major functions; the local-loopback, role-attestation, and content-assertion functions exist only at the root, because
+those profiles bind contract-major 1 or stand alone. Import `v3` explicitly (`from bounded_authority_verifier import v3`);
+unlike `v2`, it is not listed in the package's `__all__`. Each major rejects the others' bytes.
 
 | Group | Functions |
 |---|---|
@@ -228,14 +226,12 @@ Use the returned `predecessor` and `successor` fields to read the verified pair.
 for every exported name, including the argument dataclasses and the tagged JSON types
 (`JObject`, `JString`, `JInt`, `JFloat`, and so on).
 
-**Results and errors.** Public protocol functions return `Result[T]`: `Ok(value)` or
-`Err(InvalidError())`. This includes JSON decoding, JCS, base64url encoding and decoding,
-bounds construction and resolution, JWK encoding, thumbprints, and SHA-256. The three
-Ed25519 predicates `verify_strict`, `acceptable_public_key`, and `torsion_free` return plain
-`bool`; malformed input returns `False`. Caller-input rejections return `Err` without a
-reason or partial value. Boundaries catch only `InvalidError`; SDK and runner programming
-errors propagate. `bool(Ok(...))` and `bool(Err(...))` raise `TypeError`: match `Ok` / `Err`
-or inspect `is_ok` explicitly.
+**Results and errors.** Public protocol functions return `Result[T]`: `Ok(value)` or `Err(InvalidError())`. This
+includes JSON decoding, JCS, base64url encoding and decoding, bounds construction and resolution, JWK encoding,
+thumbprints, and SHA-256. The three Ed25519 predicates `verify_strict`, `acceptable_public_key`, and `torsion_free`
+return plain `bool`; malformed input returns `False`. Caller-input rejections return `Err` without a reason or
+partial value. Boundaries catch only `InvalidError`; SDK and runner programming errors propagate. `bool(Ok(...))` and
+`bool(Err(...))` raise `TypeError`: match `Ok` / `Err` or inspect `is_ok` explicitly.
 
 **Input types.** Byte parameters accept `bytes`, `bytearray`, and `memoryview`; boundaries
 copy their contents to immutable `bytes`. Released memoryviews and other types return `Err`
@@ -243,6 +239,7 @@ copy their contents to immutable `bytes`. Released memoryviews and other types r
 using the underlying characters without invoking an overridden `__str__`. Invalid Unicode
 and wrong types return `Err`. A `Bounds` constructor validates and copies its limits once;
 resolving a limit does not revalidate the mapping. `MAXIMA` is a read-only `MappingProxyType`.
+
 Invalid `Bounds(...)` construction produces an unusable value; use `bounds_new` to obtain an
 explicit `Err`. Bounds and all façade struct arguments require their exact SDK class; subclasses
 return `Err`. Native scalar and container subclasses are copied through their builtin storage
@@ -252,32 +249,26 @@ Bounds, facts, and redacted decoded values refuse a second initialization.
 
 Invalid `Bounds(...)` builds an unusable value rather than silently accepting invalid ceilings. Public operations reject that value with the closed invalid result.
 
-**Facts.** `GrantFacts`, `EnvelopeFacts`, `ChainFacts`, `AnchorFacts`, `KeyTransitionFacts`,
-`AnchoredExportFacts`, `AttestationFacts`, and `ContentAssertionFacts` are slotted value
-objects with read-only properties holding identifiers, digests, times, and counts, never raw
-signatures, keys, nonces, or arguments. Their `authorization` or `trust` field is
-`"not_evaluated"`; there is no `allowed`, `authorized`, or decision field. Their `repr` and
-`str` match the specified diagnostic rendering, for example
-`#BoundedAuthorityProtocol.V1.GrantFacts<redacted>` and
-`#BoundedAuthorityProtocol.V2.GrantFacts<redacted>`, including nested Results and containers.
-Sibling profiles use `RoleAttestation.V1` and `ContentAssertion.V1`. Facts refuse
-`dataclasses.asdict`, `dataclasses.fields`, `vars`, generic JSON encoding, pickling, and
-copy reduction. Read named properties explicitly; construct a new facts object explicitly
-when a copy is needed.
+**Facts.** `GrantFacts`, `EnvelopeFacts`, `ChainFacts`, `AnchorFacts`, `KeyTransitionFacts`, `AnchoredExportFacts`, `AttestationFacts`, and
+`ContentAssertionFacts` are slotted value objects with read-only properties holding identifiers, digests, times, and counts, never raw signatures, keys, nonces, or
+arguments. Their `authorization` or `trust` field is `"not_evaluated"`; there is no `allowed`, `authorized`, or decision field. Their `repr` and `str` match the
+specified diagnostic rendering, for example `#BoundedAuthorityProtocol.V1.GrantFacts<redacted>` and `#BoundedAuthorityProtocol.V2.GrantFacts<redacted>`, including
+nested Results and containers. Sibling profiles use `RoleAttestation.V1` and `ContentAssertion.V1`. Facts refuse `dataclasses.asdict`, `dataclasses.fields`, `vars`
+, generic JSON encoding, pickling, and copy reduction. Read named properties explicitly; construct a new facts object explicitly when a copy is needed.
 
-**Decoded diagnostics.** All four decoded types render the specified inspection notation, including
-the contract-major. `GrantDecoded` includes `version` and ordered `operations`; `ProofDecoded`
-now carries all decoded claims and the holder public key, but hides the optional nonce in
-`repr` and `str`. `ProofDecoded` and `ContentAssertionDecoded` are slotted values with read-only
-properties and refuse the same bulk exports and reduction as facts. The candidate
-`ApprovalRecord` and `VerifiedApprovalFacts` use the same read-only representation. Grant and role-attestation
-diagnostics have no redacted fields and remain dataclasses.
+**Decoded diagnostics.** All four decoded types render the specified inspection notation, including the
+contract-major. `GrantDecoded` includes `version` and ordered `operations`; `ProofDecoded` now carries all
+decoded claims and the holder public key, but hides the optional nonce in `repr` and `str`. `ProofDecoded` and
+`ContentAssertionDecoded` are slotted values with read-only properties and refuse the same bulk exports and
+reduction as facts. The candidate `ApprovalRecord` and `VerifiedApprovalFacts` use the same read-only
+representation. Grant and role-attestation diagnostics have no redacted fields and remain dataclasses.
 
 ## Strict Ed25519
 
 Every Ed25519 signature check goes through one module (`bounded_authority_verifier.ed25519`)
-that applies rule S1 of [erratum 2](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/errata.md) before the `cryptography` backend: exact widths,
+that applies rule S1 of [erratum 2](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/project/errata.md) before the `cryptography` backend: exact widths,
 canonical `A` and `R`, neither of small order, `S < L`, then the cofactorless equation.
+
 `acceptable_public_key` is the key-entry check (canonical, not small order, on the curve), and
 the JWK and thumbprint functions refuse a key that fails it. `torsion_free` adds `[L]A = O`; call
 it at key enrollment, at trust install, and before any deny-list or revocation comparison, never
@@ -308,7 +299,8 @@ extra or missing files, duplicate IDs, and skipped cases. It records computed ou
 orders them by the index's file and case order, and checks their JCS/SHA-256 verdict digest
 against the vendored manifest. Expected-value comparison cannot substitute for this check.
 Outcome projections and index ordering are specified in the
-[verdict digest contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/design/corpus-verdict-digests.md).
+[verdict digest contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/implementers/corpus-verdict-digests.md).
+
 The contract-major runners also retain their public-key import censuses.
 
 Run from this SDK directory:
@@ -339,13 +331,12 @@ The Python source-checkout suite exercises `bap-action-approval/1` and its ES256
 `bap-content-assertion-es256/1` against the pinned Hex 1.5.0 corpora in the protocol checkout.
 The standalone SDK suite runs the ten vendored corpora.
 
-In the [offline SQLite example](examples/action_approval.py), the host verifies a content
-assertion over the canonical record for an image-indexing request. The host prepares the request
-ID, its current revision, subject, action, and complete resource set. Its own policy supplies the
-audience, approver roles, suite, time and validity caps, and an independently enrolled trusted-key
-snapshot for the configured trust domain. The assertion binds the exact record bytes to the
-`bap-action-approval/1` profile and those context checks. Use the pure
-`verify_approval_eddsa` or `verify_approval_es256` entry point selected by host configuration.
+In the [offline SQLite example](examples/action_approval.py), the host verifies a content assertion over the
+canonical record for an image-indexing request. The host prepares the request ID, its current revision,
+subject, action, and complete resource set. Its own policy supplies the audience, approver roles, suite, time
+and validity caps, and an independently enrolled trusted-key snapshot for the configured trust domain. The
+assertion binds the exact record bytes to the `bap-action-approval/1` profile and those context checks. Use the
+pure `verify_approval_eddsa` or `verify_approval_es256` entry point selected by host configuration.
 
 <!-- sdk-example:action-approval -->
 
@@ -369,13 +360,12 @@ the same identity. If the destination already has the effect, the worker confirm
 before marking delivery. CI exercises both restart points and both orders of concurrent claim
 and revision writes.
 
-The optional `action_approval.verify` helper evaluates the host's read-only revocation and replay
-predicates after pure verification. Keep its reason codes in host-local logs. Return only
-`invalid` to the presenter on a verification failure. The host authenticates the executor and
-applies its own approval policy. Where the invocation requires executor key possession, use a
-separate capability grant with a holder-bound proof. The host can set an `equals` selector on
-`record_digest` using the base64url of the exact record's content digest. The capability grant's
-operation and lifetime come from the issuer's policy.
+The optional `action_approval.verify` helper evaluates the host's read-only revocation and replay predicates
+after pure verification. Keep its reason codes in host-local logs. Return only `invalid` to the presenter on a
+verification failure. The host authenticates the executor and applies its own approval policy. Where the
+invocation requires executor key possession, use a separate capability grant with a holder-bound proof. The
+host can set an `equals` selector on `record_digest` using the base64url of the exact record's content digest.
+The capability grant's operation and lifetime come from the issuer's policy.
 
 ## What this SDK does not do
 
@@ -403,7 +393,7 @@ CI audits all dependencies in the committed `uv.lock` with pinned `pip-audit` an
 permissiveness suite again with each closure independently removed. The monorepo also runs its [closure mutation battery](https://github.com/baselabs/bounded_authority_protocol/blob/main/scripts/check_sdk_closures.py). Each named test must fail
 an assertion after its closure is removed; build or collection errors fail the gate.
 
-Deployment notes: [`docs/deployment/python-sdk.md`](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/deployment/python-sdk.md).
+Deployment notes: [`documentation/how-to/python-sdk.md`](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/python-sdk.md).
 
 ## Migration from earlier source snapshots
 

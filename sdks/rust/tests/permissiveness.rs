@@ -6,7 +6,7 @@
 //! the canonical-exclusion pins (grant/proof have NO canonical gate: pinned).
 //! Each names the exact mutation that makes its covering test fail. A guard
 //! that cannot fail when removed proves nothing. The conformance rules are in
-//! docs/design/conformance-contract.md. The closures
+//! documentation/topics/implementers/conformance-contract.md. The closures
 //! are exercised through the PUBLIC crate surface only (this file lives outside
 //! `src/` so it cannot reach internals), which is the boundary a consumer sees.
 //!
@@ -3138,7 +3138,7 @@ fn request_digests_are_domain_separated_across_majors() {
 
 // =============================================================================
 // v3 legs: the contract-major 3 (`BAP3-ES256-SHA256`) closure classes
-// (host-parser permissiveness closures (docs/design/conformance-contract.md) battery extension,
+// (host-parser permissiveness closures (documentation/topics/implementers/conformance-contract.md) battery extension,
 // spec/bap-v3.md §3). Each leg drives the
 // PUBLIC v3 surface with corpus-v3 fixtures and carries the exact mechanical
 // mutation that makes the SAME test go RED (the per-guard mutation proof

@@ -11,7 +11,7 @@
 //! unchanged.
 //!
 //! Derived from the spec and certified corpus, not from any sibling-SDK or
-//! reference source (docs/design/conformance-contract.md, Independent implementation rule). The
+//! reference source (documentation/topics/implementers/conformance-contract.md, Independent implementation rule). The
 //! normative authorities are spec/bap-v2.md
 //! and its incorporated v1 requirements. `REQ1-*` citations below name the
 //! v1 requirement of the same name, carried into v2

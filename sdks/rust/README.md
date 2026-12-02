@@ -31,7 +31,7 @@ a checkout of this repository.
   development and CI).
 - Runtime dependencies: `ed25519-dalek` 3.0 (default features off), `p256` 0.14 (ECDSA only, for
   contract-major 3 and ES256 content assertions), `sha2` 0.11 and `ryu-js` 1.0. `zeroize` is a transitive dependency. See the
-  [deployment notes](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/deployment/rust-sdk.md) for the full tree and its `unsafe` use.
+  [deployment notes](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/rust-sdk.md) for the full tree and its `unsafe` use.
 - `#![forbid(unsafe_code)]` covers this crate's own source.
 - **Erratum 3 (producer canonicality) is implemented.** Compact assembly and anchored-export encoding for every profile refuse a signature no
   conforming signer emits under spec/bap-v1.md §16 and spec/bap-v3.md §3.2. The certified
@@ -50,7 +50,7 @@ testing this checkout. A consuming application maintains and audits its own lock
 ## Install from a checkout
 
 Start from an empty directory and choose either the [complete path manifest or the
-complete Git manifest](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/deployment/rust-sdk.md#not-published-yet), both pinned to a
+complete Git manifest](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/rust-sdk.md#not-published-yet), both pinned to a
 selected full source commit. CI executes both installs as independent consumer projects.
 
 ## Quickstart
@@ -197,21 +197,12 @@ The argument structs are in `types`, the facts in `facts`, and the content-asser
 `verify_strict`, `acceptable_public_key`, and `torsion_free` return `bool`, `base64url_encode`
 returns `Vec<u8>`, `resolve_bounds` returns `Bounds`, and `Bounds::maximum` returns `Bounds`.
 
-**Facts.** `GrantFacts`, `EnvelopeFacts` (which embeds the re-verified `GrantFacts` as `grant`),
-`ChainFacts`, `AnchorFacts`, `KeyTransitionFacts`, `AnchoredExportFacts`, `AttestationFacts`,
-and `ContentAssertionFacts` hold identifiers, digests, times, and counts, never raw signatures,
-keys, nonces, or arguments. `GrantFacts` and `EnvelopeFacts` carry
-`authorization: NotEvaluated`; `ChainFacts`, `AnchorFacts`, and `KeyTransitionFacts` carry
-`trust: NotEvaluated`; `AnchoredExportFacts` carries both; `AttestationFacts` and
-`ContentAssertionFacts` carry `verification: SignatureAndWindow` and `trust: NotEvaluated`.
-Every facts type derives `Clone` and `PartialEq` (`ContentAssertionFacts` also `Eq`),
-and none implements `Serialize`. Content-assertion and approval facts also support redacted
-`Display`. `Debug` matches the specified diagnostic rendering (for example,
-`#BoundedAuthorityProtocol.V1.GrantFacts<redacted>`), including alternate formatting and
-nested Results. Each contract-major retains its `V1`, `V2`, or `V3` namespace; sibling facts
-include `RoleAttestation.V1`, `ContentAssertion.V1`,
-`ContentAssertion.ES256.V1`, and `ActionApproval.V1`.
-Read individual fields explicitly when needed.
+**Facts.** `GrantFacts`, `EnvelopeFacts` (which embeds the re-verified `GrantFacts` as `grant` ), `ChainFacts`, `AnchorFacts`, `KeyTransitionFacts`, `AnchoredExportFacts`, `AttestationFacts`, and
+`ContentAssertionFacts` hold identifiers, digests, times, and counts, never raw signatures, keys, nonces, or arguments. `GrantFacts` and `EnvelopeFacts` carry `authorization: NotEvaluated`; `ChainFacts`,
+`AnchorFacts`, and `KeyTransitionFacts` carry `trust: NotEvaluated`; `AnchoredExportFacts` carries both; `AttestationFacts` and `ContentAssertionFacts` carry `verification: SignatureAndWindow` and
+`trust: NotEvaluated`. Every facts type derives `Clone` and `PartialEq` (`ContentAssertionFacts` also `Eq` ), and none implements `Serialize`. Content-assertion and approval facts also support redacted `Display`.
+`Debug` matches the specified diagnostic rendering (for example, `#BoundedAuthorityProtocol.V1.GrantFacts<redacted>` ), including alternate formatting and nested Results. Each contract-major retains its `V1`, `V2`
+, or `V3` namespace; sibling facts include `RoleAttestation.V1`, `ContentAssertion.V1`, `ContentAssertion.ES256.V1`, and `ActionApproval.V1`. Read individual fields explicitly when needed.
 
 ## Action approval
 
@@ -234,9 +225,10 @@ compacts under the ES256 profile.
 ## Strict Ed25519
 
 Every Ed25519 signature check goes through one function (`ed25519::verify`, internal) that
-applies rule S1 of [erratum 2](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/errata.md) before
+applies rule S1 of [erratum 2](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/project/errata.md) before
 the `ed25519-dalek` backend: exact widths, canonical `A` and `R`, neither of small order,
 `S < L`, then the cofactorless equation (dalek's `verify`, not its `verify_strict`).
+
 `acceptable_public_key` is the key-entry check (canonical, not small order, on the curve), and
 the JWK and thumbprint functions return `Err(Invalid)` for a key that fails it. `torsion_free`
 adds `[L]A = O`; call it at key enrollment, at trust install, and before any deny-list or
@@ -266,11 +258,13 @@ extra or missing files, duplicate IDs, and skipped cases. It records computed ou
 orders them by the index's file and case order, and checks their JCS/SHA-256 verdict digest
 against the vendored manifest.
 Outcome projections and index ordering are specified in the
-[verdict digest contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/design/corpus-verdict-digests.md).
+[verdict digest contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/implementers/corpus-verdict-digests.md).
+
 The contract-major runners also retain their public-key import censuses.
 
 The ES256 content-assertion (223 cases) and action-approval (331 cases) corpora ship in Hex
 1.5.0. The Rust source-checkout suite reads them alongside the ten standalone corpora.
+
 `conformance_approval` reads them from the protocol checkout named by `BAP_CANDIDATE_SOURCE`,
 checks each frozen index and its verdict digest, and also checks the Elixir verdict digest for
 cases covered by Elixir. These cases cover erratum 7's IPv6 requirement for bracketed
@@ -312,7 +306,7 @@ bash tools/purity_check.sh && bash tools/license_check.sh
 ```
 
 Deployment notes, including AWS Lambda and PostgreSQL: see
-[`docs/deployment/rust-sdk.md`](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/deployment/rust-sdk.md).
+[`documentation/how-to/rust-sdk.md`](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/rust-sdk.md).
 
 ## Migration from earlier source snapshots
 

@@ -1,9 +1,9 @@
 # Bounded Authority Protocol v2 Wire Profile
 
 Document revision: rev 3 (2026-11-09: erratum 6; rev 2, 2026-10-12: erratum 2; errata 3 and 5
-amend revision 2 in place; see the [errata registry](../docs/errata.md)). Status: normative.
+amend revision 2 in place; see the [errata registry](../documentation/topics/project/errata.md)). Status: normative.
 Contract-major 2, suite `BAP2-Ed25519-SHA256`. This profile was activated under the
-[successor-major charter](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/design/successor-major-charter.md);
+[successor-major charter](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/project/successor-major-charter.md);
 the selector mechanism it adds, the inclusive range kinds `lte` and `gte`, is specified in full in
 §4.
 
@@ -153,7 +153,7 @@ refuses a float-tagged integral number in any selector value, the `lte`/`gte` bo
 The v2 profile carries its own `REQ2-*` range under the stable requirement-identifier
 scheme of [bap-v1.md](bap-v1.md); `REQ1-*` ids remain bound to
 the v1 profile and never apply to v2 behavior. The v2 MUST-to-cell traceability lives in the
-[requirement map](../docs/design/requirement-map.md) § v2.
+[requirement map](../documentation/topics/implementers/requirement-map.md) § v2.
 
 ## 6. Conformance corpus
 
@@ -178,7 +178,7 @@ corpus changes.
 ## 7. Strict Ed25519 verification
 
 Revision 2 incorporates erratum 2, the strict Ed25519 verification soundness repair
-([errata registry](../docs/errata.md), entry 2). Every Ed25519 signature a v2
+([errata registry](../documentation/topics/project/errata.md), entry 2). Every Ed25519 signature a v2
 verifier checks is verified under the strict rule of [bap-v1.md § 14.1](bap-v1.md#strict-ed25519),
 with these v2 requirement identifiers:
 

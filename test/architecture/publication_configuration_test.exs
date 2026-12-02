@@ -287,12 +287,16 @@ defmodule BoundedAuthorityProtocol.PublicationConfigurationTest do
       refute source =~ "release-evidence-"
     end
 
-    for path <- ["SECURITY.md", "docs/release-candidate-contract.md"] do
-      source = File.read!(path)
-      assert source =~ "GitHub release"
-      assert source =~ "gh release download"
-      assert source =~ "SHA256SUMS"
-      assert source =~ "release.cdx.json"
+    security = File.read!("SECURITY.md")
+    assert security =~ "GitHub release"
+    assert security =~ "gh release download"
+    assert security =~ "SHA256SUMS"
+    assert security =~ "release.cdx.json"
+
+    procedure = File.read!("documentation/how-to/release-candidate-contract.md")
+    assert procedure =~ "(../../SECURITY.md#supply-chain-verification)"
+
+    for source <- [security, procedure] do
       refute source =~ "gh run download"
       refute source =~ "workflow artifact"
     end

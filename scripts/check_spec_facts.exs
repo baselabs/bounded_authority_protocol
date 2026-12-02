@@ -33,7 +33,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
   alias BoundedAuthorityProtocol.V1.Json
 
   @root Path.expand("..", __DIR__)
-  @map_path "docs/design/requirement-map.md"
+  @map_path "documentation/topics/implementers/requirement-map.md"
   @revision_path "priv/conformance/v1/corpus/revision.json"
   @index_path "priv/conformance/v1/corpus/index.json"
   @baseline_dir "spec/facts"
@@ -376,7 +376,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
   end
 
   defp spec_req_ids do
-    spec_docs = ["spec/bap-v1.md", "docs/design/standards-track.md"]
+    spec_docs = ["spec/bap-v1.md", "documentation/topics/implementers/standards-track.md"]
 
     spec_docs
     |> Enum.flat_map(fn doc ->
@@ -457,7 +457,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
     path = Path.join(@root, "#{@baseline_dir}/requirement-statements-v1.json")
 
     # The baseline is a flat id-to-hash object with one member per map row. Since the
-    # strict-Ed25519 erratum (docs/errata.md erratum 2) it holds more rows than the protocol's 64-member object
+    # strict-Ed25519 erratum (documentation/topics/project/errata.md erratum 2) it holds more rows than the protocol's 64-member object
     # ceiling, so it is read with the OTP JSON decoder (gate tooling, not a protocol input). A
     # value that is not a lowercase-hex SHA-256 string still reds as a missing baseline.
     with {:ok, bytes} <- File.read(path),
@@ -561,7 +561,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
   # --- rule 7: IANA templates == registries.md ------------------------------------
   #
   # BAP-12's acceptance criterion mechanized: the machine-readable IANA template sources must
-  # agree with docs/design/registries.md EXACTLY (names, statuses, purposes) in both directions.
+  # agree with documentation/topics/implementers/registries.md EXACTLY (names, statuses, purposes) in both directions.
   # Two documented allowsets cover rows that exist in registries.md without a template by
   # design: the claim `ba_obo` (reserved, no IANA template; no wire presence) and the typ
   # `dpop+jwt` (registered by RFC 9449, not by this profile).
@@ -572,7 +572,9 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
   defp rule_7_iana_templates do
     with {:ok, claims} <- read_iana_source("jwt-claims.json"),
          {:ok, media} <- read_iana_source("media-types.json") do
-      registries = Path.join(@root, "docs/design/registries.md") |> File.read!()
+      registries =
+        @root |> Path.join("documentation/topics/implementers/registries.md") |> File.read!()
+
       claim_rows = registry_rows(registries, "| Claim | Status | Purpose |")
       typ_rows = registry_rows(registries, "| Value | Status | Media type | Purpose |")
 
@@ -608,7 +610,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
   end
 
   defp read_iana_source(name) do
-    path = Path.join(@root, "docs/design/iana/#{name}")
+    path = Path.join(@root, "documentation/topics/implementers/iana/#{name}")
 
     case File.read(path) do
       {:ok, bytes} ->
@@ -618,7 +620,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
         end
 
       _ ->
-        {:error, "#{name} is missing from docs/design/iana/"}
+        {:error, "#{name} is missing from documentation/topics/implementers/iana/"}
     end
   end
 
@@ -884,7 +886,8 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
   defp rule_10_anchor_completeness(_facts) do
     protocol = Path.join(@root, "docs/protocol-v1.md") |> File.read!()
 
-    registries = Path.join(@root, "docs/design/registries.md") |> File.read!()
+    registries =
+      @root |> Path.join("documentation/topics/implementers/registries.md") |> File.read!()
 
     # Every protocol-v1.md pipe-table row must sit inside an anchored region.
     uncovered =

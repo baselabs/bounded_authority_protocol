@@ -4,7 +4,7 @@
 //! The normative authorities are `spec/bap-v1.md` §10 (Protected headers),
 //! RFC 7638 §3.2 (canonical hash), and RFC 8037 (EdDSA/OKP in JOSE).
 //! Derived from the spec and certified corpus, not from any sibling-SDK or
-//! reference source (docs/design/conformance-contract.md, Independent implementation rule).
+//! reference source (documentation/topics/implementers/conformance-contract.md, Independent implementation rule).
 //!
 //! The proof JWK is exactly `{crv: "Ed25519", kty: "OKP",
 //! x: canonical_base64url_32_bytes}` in any member order

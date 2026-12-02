@@ -1,7 +1,7 @@
 defmodule BoundedAuthorityProtocol.V2 do
   @moduledoc """
   Explicit entry point for the v2 wire profile (contract-major 2, the
-  [`BAP2-Ed25519-SHA256`](../docs/design/registries.md) suite).
+  [`BAP2-Ed25519-SHA256`](../documentation/topics/implementers/registries.md) suite).
 
   The v2 profile is byte-distinct from v1: grant and proof payloads carry `v: 2`,
   domain separators are `BAP2-*`, and the selector algebra admits the two

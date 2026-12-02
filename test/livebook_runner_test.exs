@@ -8,15 +8,22 @@ defmodule BoundedAuthorityProtocol.LivebookRunnerTest do
 
   test "registry is exact and every cell has a persisted semantic output" do
     for {name, entry} <- LivebookCheck.registry!(File.cwd!()) do
-      cells = File.read!("docs/notebooks/#{name}") |> LivebookCheck.parse!(entry["outputs"])
+      cells =
+        "documentation/tutorials/notebooks/#{name}"
+        |> File.read!()
+        |> LivebookCheck.parse!(entry["outputs"])
+
       assert hd(cells).code =~ ~s(== #{LivebookCheck.version!(File.cwd!())})
     end
   end
 
   test "every cell is formatted plain code with its own persisted output" do
     for {name, entry} <- LivebookCheck.registry!(File.cwd!()),
-        cell <- File.read!("docs/notebooks/#{name}") |> LivebookCheck.parse!(entry["outputs"]) do
-      location = "docs/notebooks/#{name}:#{cell.line}"
+        cell <-
+          "documentation/tutorials/notebooks/#{name}"
+          |> File.read!()
+          |> LivebookCheck.parse!(entry["outputs"]) do
+      location = "documentation/tutorials/notebooks/#{name}:#{cell.line}"
       assert cell.code == IO.iodata_to_binary(Code.format_string!(cell.code)), location
 
       expressions =
@@ -39,7 +46,7 @@ defmodule BoundedAuthorityProtocol.LivebookRunnerTest do
 
   test "unlisted files and registry entries without files are refused" do
     root = Path.join(System.tmp_dir!(), "bap-registry-#{System.unique_integer([:positive])}")
-    directory = Path.join(root, "docs/notebooks")
+    directory = Path.join(root, "documentation/tutorials/notebooks")
     File.mkdir_p!(directory)
     on_exit(fn -> File.rm_rf!(root) end)
     registry = Path.join(directory, "registry.json")
@@ -95,7 +102,7 @@ defmodule BoundedAuthorityProtocol.LivebookRunnerTest do
     entry = LivebookCheck.registry!(File.cwd!())["bap-walkthrough.livemd"]
 
     cells =
-      "docs/notebooks/bap-walkthrough.livemd"
+      "documentation/tutorials/notebooks/bap-walkthrough.livemd"
       |> File.read!()
       |> LivebookCheck.parse!(entry["outputs"])
       |> tl()
@@ -108,7 +115,7 @@ defmodule BoundedAuthorityProtocol.LivebookRunnerTest do
   end
 
   test "proof-lifetime retention cannot satisfy the fresh-proof replay demonstration" do
-    path = "docs/notebooks/service-integration.livemd"
+    path = "documentation/tutorials/notebooks/service-integration.livemd"
     source = File.read!(path)
 
     mutated =
@@ -133,7 +140,7 @@ defmodule BoundedAuthorityProtocol.LivebookRunnerTest do
   end
 
   test "the advanced journey uses certified forgery bytes" do
-    path = "docs/notebooks/strict-crypto.livemd"
+    path = "documentation/tutorials/notebooks/strict-crypto.livemd"
     entry = LivebookCheck.registry!(File.cwd!())["strict-crypto.livemd"]
 
     {binding, _} =

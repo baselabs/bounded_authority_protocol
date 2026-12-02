@@ -1,7 +1,7 @@
 // Package verifier implements deterministic Bounded Authority Protocol verification.
 //
 // Derived from the spec and certified corpus, not from any sibling-SDK or
-// reference source (docs/design/conformance-contract.md, Independent implementation rule).
+// reference source (documentation/topics/implementers/conformance-contract.md, Independent implementation rule).
 //
 // Verification is not authority: a successful result proves only that
 // caller-supplied bytes satisfy caller-supplied trusted inputs and expected

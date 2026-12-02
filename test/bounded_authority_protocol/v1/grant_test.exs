@@ -84,7 +84,7 @@ defmodule BoundedAuthorityProtocol.V1.GrantTest do
           # floor-limit object) is rejected by the closed v1 payload set exactly like any other
           # unlisted member; a verifier that predates the claim denies a grant carrying it.
           # This is the reference-implementation tripwire against silently admitting the reserved
-          # name; activation is a successor contract-major (docs/design/successor-major-charter.md).
+          # name; activation is a successor contract-major (documentation/topics/project/successor-major-charter.md).
           replace_json(
             compact,
             1,

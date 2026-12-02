@@ -1,14 +1,18 @@
 # Usage rules
 
-The rules a host follows around verification. Each is short; the
-[troubleshooting checklist](docs/guides/troubleshooting.md) and the [recipes](docs/guides/recipes.md)
-show them in code.
+Follow these rules when integrating a host with the Elixir verifier. See
+[Compatibility](documentation/topics/reference/compatibility.md) for supported releases and
+[Recipes](documentation/how-to/recipes.md) for complete examples.
 
-1. Treat verifier success as a cryptographic result, not an authorization decision.
-2. Supply only already-trusted public keys selected outside this library.
+1. Send verified facts to host policy before deciding whether to act.
+   Correct: run policy after `{:ok, facts}`. Incorrect: execute as soon as the tuple matches.
+2. Supply only public keys from authenticated host configuration.
+   Correct: look up an enrolled issuer key by an untrusted key ID. Incorrect: use a key
+   embedded in the request as the trusted issuer key.
 3. Derive method, URI, operation, and cast arguments on the server; never trust caller-selected
    expected context. Bind the typed arguments once, pass that binding in `ExpectedRequest`,
-   and dispatch it after admission.
+   and dispatch it after admission. Correct: pass the route's cast arguments to verification
+   and dispatch. Incorrect: verify one map and rebuild another for dispatch.
 4. Enforce live revocation, durable replay checks, execution identity, host policy, and effect
    authorization in a stateful authority runtime.
 5. Use the published bounds and reject unknown versions or extensions.
@@ -26,15 +30,13 @@ show them in code.
 11. Treat chain consistency as consistency only. It cannot by itself prove that a validly
     shortened or relinked history omitted nothing.
 12. Keep commitment preimages private. The public row carries only a fixed-width commitment.
-13. Depend on the published Hex release (`{:bounded_authority_protocol, "~> 2.0"}`), never on a
-    source tag or a mutable checkout. Select one profile per boundary through its named
-    namespace: the contract-major surfaces stay byte- and verdict-identical, and each sibling
-    profile is reached only through its own API.
-14. Run the verifier CLI with an explicit `--corpus DIR` pointing at a packaged corpus: install it
-    with `mix escript.install hex bounded_authority_protocol 2.0.0` and run
-    `bounded_authority_conformance --corpus deps/bounded_authority_protocol/priv/conformance/v1/corpus`,
-    or call `BoundedAuthorityProtocol.Conformance.Cli.run/1` from Elixir. Never rely on a default
-    corpus path. Treat exit 0 as conformance evidence only; it does not authorize.
+13. Select one named profile per boundary. Install the published Hex release. Correct: use
+    `BoundedAuthorityProtocol.V1.check_envelope/2` on a configured contract-major 1 boundary.
+    Incorrect: retry with the contract-major 2 verifier after a refusal.
+14. Pass an explicit corpus directory to the verifier CLI. Use
+    `bounded_authority_conformance --corpus deps/bounded_authority_protocol/priv/conformance/v1/corpus`
+    or call `BoundedAuthorityProtocol.Conformance.Cli.run/1` from Elixir. Require the completed
+    report before claiming conformance. Host policy decides authorization separately.
 15. For local-loopback HTTP, admit only literal `127.0.0.1` or `[::1]`, require the server nonce,
     derive the exact target from the direct listener, and reject proxy/forwarding-header authority.
     Never retry the standard profile after a local-profile rejection or vice versa.
@@ -54,10 +56,10 @@ show them in code.
     64-byte `r || s` with low S: convert a DER signature from an HSM, KMS, or secret store with
     `BoundedAuthorityProtocol.Es256.der_to_raw/1`, then `normalize_low_s/1`, before assembly.
     Assembly never normalizes; it refuses a high-S or out-of-range signature.
-19. Tag each selector value by what it is: an integral number is `{:integer, n}`, never
-    `{:float, n.0}`. Producers refuse a float-tagged integral selector value on every
+19. Tag a whole-number selector value as an integer. Correct: `{:integer, 2}`. Incorrect:
+    `{:float, 2.0}`. Producers refuse a float-tagged integral selector value on every
     contract-major, and verification rejects a float zero in an `equals` value or a `one_of`
     member.
 20. When verification returns `{:error, :invalid}`, diagnose from your own inputs with the
-    [troubleshooting checklist](docs/guides/troubleshooting.md). Never retry with loosened
+    [troubleshooting checklist](documentation/how-to/troubleshooting.md). Never retry with loosened
     expectations or under another profile.

@@ -34,7 +34,7 @@ defmodule BoundedAuthorityProtocol.RoleAttestation.V1 do
 
   ## Executed example
 
-  [The role-attestation recipe](../docs/guides/recipes.md#verify-a-role-attestation) generates
+  [The role-attestation recipe](../documentation/how-to/recipes.md#verify-a-role-attestation) generates
   ephemeral keys, signs and assembles an attestation, decodes it, and verifies both a matching
   subject and a rejected mismatch. The documentation consumer executes that exact code.
   """

@@ -19,7 +19,7 @@ mirror). No ``authorized`` / ``decision`` surface. All claims revalidated at eve
 public entry (REQ1-VERIFY-revalidate, incorporated). Derived from spec/bap-v3.md + spec/bap-v1.md
 (incorporated with the §2 substitutions) + spec/bap-v2.md §4 + the certified corpus; the corpus is
 the byte-level arbiter. Derived from the spec and certified corpus, not from
-any sibling-SDK or reference source (docs/design/conformance-contract.md, Independent implementation rule).
+any sibling-SDK or reference source (documentation/topics/implementers/conformance-contract.md, Independent implementation rule).
 
 Frozen dataclasses carry the caller inputs defined by spec/bap-v1.md §16
 (incorporated by spec/bap-v2.md §2 and spec/bap-v3.md §2). They use ``bytes`` for raw-32/raw-65 fields and ``int`` / ``str`` for scalars.

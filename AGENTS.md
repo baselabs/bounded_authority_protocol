@@ -2,10 +2,12 @@
 
 ## Where to read, by area
 
-- Status: [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md).
+- Status: [`CHANGELOG.md`](CHANGELOG.md).
 - Wire formats and verification: the normative specs under [`spec/`](spec/), the protocol
-  charter, threat model and conformance contract under [`docs/design/`](docs/design/), and
-  the published [governance policy](docs/governance.md).
+  [charter](documentation/topics/project/protocol-charter.md),
+  [threat model](documentation/topics/concepts/threat-model.md),
+  [conformance contract](documentation/topics/implementers/conformance-contract.md), and
+  [governance policy](documentation/topics/project/governance.md).
 - Verifier SDKs and their publication boundary: [`sdks/README.md`](sdks/README.md).
 
 ## What this is
@@ -47,8 +49,8 @@ grant operational authority by itself.
    duplicate keys, invalid encodings, and over-limit structures return closed, value-free errors.
 4. **No private-runtime responsibilities.** Key custody, trusted-key discovery, issuance,
    revocation state, replay reservation, invocation claims, outcomes, consumption writes, archive
-   removal, witnesses, recovery, and operational health belong to the private
-   `bounded_authority` runtime.
+   removal, witnesses, recovery, and operational health belong to the host or its stateful
+   authority runtime.
 5. **No product vocabulary.** Runtime and wire surfaces contain no host-product, Ash, AshAI,
    ScopeAxis, tenant, merchant, asset, partition, or provider-specific semantics.
 6. **No secret material.** The verifier accepts public keys only. Private keys, signing callbacks,
@@ -84,7 +86,7 @@ A production consumer obtains an operational decision from a stateful authority 
 not treat a direct public-verifier result as execution authority or call this package directly.
 The runtime accepts raw credentials at its public boundary, not a caller-provided `EnvelopeFacts`.
 
-## Workflow
+## Build and test
 
 Make the change and commit it with named paths. A maintainer lands it through the
 qualification run: CI starts only on a push to a `kci/<sha>` branch, and `main` moves to that
@@ -93,7 +95,9 @@ their own; the landing run qualifies them.
 
 - CI runs `mix quality.source`, `mix quality.corpus`, `mix quality.tests`,
   `mix quality.conformance`, `mix quality.mutations` and `mix quality.package` as separate
-  jobs. `mix quality` runs them all locally. Run the parts that cover your change.
+  jobs. The source job runs `mix docs --warnings-as-errors`.
+- Run builds, tests, and documentation generation only in the GitHub qualification run. Use
+  source reads, Git, and static checks that compile nothing while preparing the change.
 - Contributors and agents never publish, tag a version, deploy or dispatch a workflow.
   The maintainers' release operator dispatches `publish.yml` for an exact qualified commit
   and `pages.yml` for the site, both from `main`.

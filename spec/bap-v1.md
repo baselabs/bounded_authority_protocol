@@ -8,7 +8,7 @@ submission claim about any external venue. Revision 2 incorporates erratum 2, th
 verification soundness repair ([§ 14.1](#strict-ed25519)); errata 3 (producer-surface signature
 canonicality, [§ 16](#verification)), 4, and 5 (editorial) amend revision 2 in place. Revision 3
 incorporates erratum 6, the selector float-zero soundness repair ([§ 12](#selectors)). The
-[errata registry](../docs/errata.md) records each entry.
+[errata registry](../documentation/topics/project/errata.md) records each entry.
 Erratum 7 clarifies the StringOrURI host rule in revision 3.
 
 A conforming implementation rejects every unlisted member, value, encoding, or extension with a

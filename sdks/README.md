@@ -1,29 +1,23 @@
 # Bounded Authority Protocol verifier SDKs
 
-Typed, provider-neutral verifier libraries for the Bounded Authority Protocol in Python, Rust,
-and Go. Each implements contract-majors 1, 2, and 3 and the local-loopback, role-attestation,
-and content-assertion sibling profiles, from the specifications ([v1](../spec/bap-v1.md),
-[v2](../spec/bap-v2.md), [v3](../spec/bap-v3.md), and the profile specifications under
-[`spec/`](../spec/)) and the certified conformance corpora under
-[`priv/conformance/`](../priv/conformance/). They are distribution surfaces for third-party
-verifiers, not additional normative text.
+Typed, provider-neutral verifier libraries for the Bounded Authority Protocol in Python, Rust, and Go. Each
+implements contract-majors 1, 2, and 3 and the local-loopback, role-attestation, and content-assertion sibling
+profiles, from the specifications ([v1](../spec/bap-v1.md), [v2](../spec/bap-v2.md), [v3](../spec/bap-v3.md),
+and the profile specifications under [`spec/`](../spec/)) and the certified conformance corpora under
+[`priv/conformance/`](../priv/conformance/). They are distribution surfaces for third-party verifiers, not
+additional normative text.
 
 Verification takes already-trusted public keys, expected context, and time as explicit inputs.
 The SDKs have no private-key access or custody and do not choose trust or authorize execution.
 
 ## Publication boundary
 
-**None of the three is published to a registry yet.** Install them from this repository by
-local path or Git commit; each README shows how. Each SDK moves to its own repository when it is
-first published, never publishing from this one
-([publication guard](../scripts/check_sdk_publish_infra.sh)); a pre-commit hook and a CI job
-reject SDK registry-publish setup here in every `kci/<sha>` qualification run. Pull requests,
-including forks, get no CI run of their own; a maintainer's landing run qualifies the exact
-commit before `main` moves. The sole publication exception is the Elixir package in
-`.github/workflows/publish.yml`. The release operator dispatches it from `main` for a
-qualified commit, and the shared Hex action uses workload identity to publish the archives.
-Each SDK root already contains its full test suite and corpus inputs; CI proves that closure
-from a copied directory and from the language's distributable format.
+**None of the three is published to a registry yet.** Install them from this repository by local path or Git commit; each README shows how. Each SDK moves to its own
+repository when it is first published, never publishing from this one ([publication guard](../scripts/check_sdk_publish_infra.sh)); a pre-commit hook and a CI job
+reject SDK registry-publish setup here in every `kci/<sha>` qualification run. Pull requests, including forks, get no CI run of their own; a maintainer's landing run
+qualifies the exact commit before `main` moves. The sole publication exception is the Elixir package in `.github/workflows/publish.yml`. The release operator
+dispatches it from `main` for a qualified commit, and the shared Hex action uses workload identity to publish the archives. Each SDK root already contains its full
+test suite and corpus inputs; CI proves that closure from a copied directory and from the language's distributable format.
 
 ## What is here
 
@@ -32,11 +26,11 @@ from a copied directory and from the language's distributable format.
   Ed25519 and ECDSA P-256.
 - **[`rust/`](rust/)**: `bounded-authority-protocol` (planned crates.io name). Rust 1.88 or
   later; `ed25519-dalek`, `p256`, `sha2`, and `ryu-js` (with transitive `zeroize`). See the
-  [deployment notes](../docs/deployment/rust-sdk.md) for AWS Lambda and PostgreSQL.
+  [deployment notes](../documentation/how-to/rust-sdk.md) for AWS Lambda and PostgreSQL.
 - **[`go/`](go/)**: module path `github.com/baselabs/bounded_authority_protocol_go`. Go 1.25 or
   later; standard library only (`crypto/ed25519`, `crypto/ecdsa`, `crypto/elliptic`,
   `crypto/sha256`, `crypto/subtle`, `math/big`). See the
-  [deployment notes](../docs/deployment/go-sdk.md).
+  [deployment notes](../documentation/how-to/go-sdk.md).
 
 The TypeScript verifier was the first to move (September 14, 2026). It is published to npm as
 [`@bounded-authority-protocol/verifier`](https://www.npmjs.com/package/@bounded-authority-protocol/verifier)
@@ -47,6 +41,7 @@ All four are pure verification libraries (no I/O, clock, randomness, or network 
 Their verification facades return facts or a single value-free rejection, never an authorization
 decision. Facts exclude raw credentials and secrets; field-redacted display is a separate
 requirement.
+
 The standalone snapshot suites cover `GrantFacts`, `EnvelopeFacts`, `ChainFacts`,
 `AnchorFacts`, `KeyTransitionFacts`, `AnchoredExportFacts`, `AttestationFacts`, and
 `ContentAssertionFacts`. The last two belong to the role-attestation and content-assertion
@@ -83,15 +78,12 @@ comments cite the tracked normative specifications and independent conformance c
   verification, both digest functions, authenticated succession, the producer, and assembly.
   The standalone runner authenticates all 14 compact pairs and preserves the three archived
   facts-mutation verdicts.
-- **Strict Ed25519** ([erratum 2](../docs/errata.md)): rule S1
-  at each SDK's single Ed25519 verification point, the `verify_strict`, `acceptable_public_key`,
-  and `torsion_free` helpers in the language's naming, and the strict-Ed25519 corpus
-  (`bap-strict-ed25519/1`, [`priv/conformance/strict-ed25519`](../priv/conformance/strict-ed25519/),
-  2,410 cases in 14 families, index SHA-256
-  `732117dfe1881b553998126a9524a95bfb1171257e388d5430a0a099f2287cb9`). All three SDKs carry it inside the whole snapshot at `conformance/priv/conformance/strict-ed25519/`. Its 12 "Taming
-  the many EdDSAs" vectors come from
-  [ed25519-speccheck](https://github.com/novifinancial/ed25519-speccheck) (Apache-2.0),
-  attributed in the root and per-SDK `NOTICE` files.
+- **Strict Ed25519** ([erratum 2](../documentation/topics/project/errata.md)): rule S1
+  at each SDK's single Ed25519 verification point, the `verify_strict`, `acceptable_public_key`, and `torsion_free` helpers in the language's
+  naming, and the strict-Ed25519 corpus (`bap-strict-ed25519/1`, [`priv/conformance/strict-ed25519`](../priv/conformance/strict-ed25519/), 2,410
+  cases in 14 families, index SHA-256 `732117dfe1881b553998126a9524a95bfb1171257e388d5430a0a099f2287cb9` ). All three SDKs carry it inside the
+  whole snapshot at `conformance/priv/conformance/strict-ed25519/`. Its 12 "Taming the many EdDSAs" vectors come from
+  [ed25519-speccheck](https://github.com/novifinancial/ed25519-speccheck) (Apache-2.0), attributed in the root and per-SDK `NOTICE` files.
 
 ## Conformance
 
@@ -123,7 +115,7 @@ Python, Rust, and Go each carry ten standalone corpora under their own
 `conformance/priv/conformance/` directory, including erratum 7's StringOrURI corpus. Every indexed input is hashed, exact file and ID
 sets are required, and a skipped case fails. Each runner hashes computed outcomes in index
 order and compares the result with the sibling `verdict-digests.json` manifest. See the
-[projection and ordering contract](../docs/design/corpus-verdict-digests.md).
+[projection and ordering contract](../documentation/topics/implementers/corpus-verdict-digests.md).
 
 CI copies each SDK root alone and runs its suite there. It also tests the Python sdist and
 Rust crate after unpacking, keeps the Python wheel runtime-only, and checks that the Go
@@ -141,7 +133,7 @@ Beyond the corpora, each SDK has a permissiveness battery: for every parser clos
 against a host-language trap (duplicate-rejecting decoding, raw numeric-lexeme limits, a single
 value with no trailing content, the integer and float distinction), a test builds the defect
 the closure exists to reject and proves the closure catches it. This applies the
-[independent-runner discipline](../docs/design/conformance-contract.md) per language,
+[independent-runner discipline](../documentation/topics/implementers/conformance-contract.md) per language,
 covering a class the corpus has no cases for.
 
 CI also runs `python scripts/check_sdk_closures.py python` (or `rust` or `go`) from the

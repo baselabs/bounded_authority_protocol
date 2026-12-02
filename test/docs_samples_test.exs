@@ -22,24 +22,27 @@ defmodule BoundedAuthorityProtocol.DocsSamplesTest do
     assert claim_errors("README.md", File.read!("README.md")) == []
   end
 
-  test "the README approval example runs against durable host and destination stores" do
-    readme = File.read!("README.md")
-    [_, section] = String.split(readme, "## Verifying a grant before issuing it\n")
-    [section | _] = String.split(section, "\n## ", parts: 2)
-    assert [{"bash", command}] = BoundedAuthorityProtocol.Documentation.blocks(section)
-    assert ["mix", "run", "docs/examples/action-approval.exs" = example] = String.split(command)
+  test "the approval guide runs against durable host and destination stores" do
+    guide = File.read!("documentation/how-to/verify-action-approval.md")
+    assert [{"bash", command}] = BoundedAuthorityProtocol.Documentation.blocks(guide)
+
+    assert ["mix", "run", "documentation/how-to/examples/action-approval.exs" = example] =
+             String.split(command)
+
     assert {:ok, _binding} = Code.eval_file(example)
   end
 
   test "the request admission example runs against durable host and destination stores" do
-    guide = File.read!("docs/guides/testing-your-integration.md")
+    guide = File.read!("documentation/how-to/testing-your-integration.md")
     assert [{"bash", command}] = BoundedAuthorityProtocol.Documentation.blocks(guide)
-    assert ["mix", "run", "docs/examples/request-admission.exs" = example] = String.split(command)
+    assert ["mix", "run", "documentation/how-to/examples/request-admission.exs" = example] =
+             String.split(command)
+
     assert {:ok, _binding} = Code.eval_file(example)
   end
 
   test "every getting-started block runs, in order, with the value the prose states" do
-    path = "docs/guides/getting-started.md"
+    path = "documentation/tutorials/getting-started.md"
 
     assert values(path) == [
              32,
@@ -57,30 +60,28 @@ defmodule BoundedAuthorityProtocol.DocsSamplesTest do
   end
 
   test "every recursively discovered authored guide sample runs with its stated value" do
-    paths = Path.wildcard("docs/**/*.{md,cheatmd}") ++ ["usage-rules.md"]
+    paths = Path.wildcard("documentation/**/*.{md,cheatmd}") ++ ["usage-rules.md"]
 
     for path <- paths,
         path not in [
-          "docs/protocol-v1.md",
-          "docs/guides/recipes.md",
-          "docs/guides/getting-started.md"
+          "documentation/how-to/recipes.md",
+          "documentation/tutorials/getting-started.md"
         ] do
-      # The generated specification mirror has no authored integration samples. Recipes run
-      # in the real Plug consumer; the first integration is pinned independently above.
+      # Recipes run in the real Plug consumer; the first integration is pinned above.
       {blocks, _deps} = elixir_blocks(File.read!(path))
       if blocks != [], do: assert(claim_errors(path, File.read!(path)) == [])
     end
   end
 
   test "the block extractor sees every elixir block and skips only the dependency block" do
-    {blocks, skipped} = elixir_blocks(File.read!("docs/guides/getting-started.md"))
+    {blocks, skipped} = elixir_blocks(File.read!("documentation/tutorials/getting-started.md"))
     assert length(blocks) == 9
     assert [deps] = skipped
     assert deps =~ "{:bounded_authority_protocol,"
   end
 
   test "the prose check is red-capable: a wrong or missing stated value is reported" do
-    path = "docs/guides/getting-started.md"
+    path = "documentation/tutorials/getting-started.md"
     markdown = File.read!(path)
 
     wrong_value =

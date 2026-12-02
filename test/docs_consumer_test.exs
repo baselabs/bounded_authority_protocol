@@ -18,7 +18,7 @@ defmodule BoundedAuthorityProtocol.DocsConsumerTest do
       command!("mix", ["hex.build", "--output", archive], root)
       package = Path.join(scratch, "package")
       Hex.Tar.unpack!(archive, package)
-      guide = File.read!(Path.join(package, "docs/guides/getting-started.md"))
+      guide = File.read!(Path.join(package, "documentation/tutorials/getting-started.md"))
       [_, create] = Regex.run(~r/<!-- reader-create -->\s*```sh\n(.*?)```/s, guide)
       [new, cd] = String.split(String.trim(create), "\n")
       ["mix" | args] = String.split(new)
@@ -76,7 +76,7 @@ defmodule BoundedAuthorityProtocol.DocsConsumerTest do
 
       examples =
         package
-        |> Path.join("docs/guides/recipes.md")
+        |> Path.join("documentation/how-to/recipes.md")
         |> File.read!()
         |> BoundedAuthorityProtocol.Documentation.examples()
 

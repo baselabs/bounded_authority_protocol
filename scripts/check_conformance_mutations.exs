@@ -619,7 +619,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
         {"test/conformance/corpus_independent_test.exs",
          "independent runner agrees on every shipped corpus case (repo mode)"}
     },
-    # --- independent runner strict Ed25519 gate (docs/errata.md erratum 2) ---------------------
+    # --- independent runner strict Ed25519 gate (documentation/topics/project/errata.md erratum 2) ---------------------
     %{
       # Deleting the A small-order clause of the runner's S1 gate lets strict-corpus vectors the rule rejects agree as valid in
       # the independent runner (strict mode, Node 22.23.1); the strict-mode test reds on disagreed > 0.

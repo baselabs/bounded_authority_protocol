@@ -56,7 +56,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsMutationGate do
       # A softened requirement statement (unlisted -> listed) diverges from the frozen statement
       # hashes (rule 4) and the gate names the id.
       name: "map-statement-softening",
-      path: "docs/design/requirement-map.md",
+      path: "documentation/topics/implementers/requirement-map.md",
       from: "rejects every unlisted member/value/encoding/extension",
       to: "rejects every listed member/value/encoding/extension",
       command: ["mix", "run", "--no-start", "scripts/check_spec_facts.exs"]
@@ -64,7 +64,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsMutationGate do
     %{
       # A stale cited count diverges from the live index applicability (rule 5).
       name: "map-cited-count",
-      path: "docs/design/requirement-map.md",
+      path: "documentation/topics/implementers/requirement-map.md",
       from: "index.json check_envelope.invalid_request=3",
       to: "index.json check_envelope.invalid_request=4",
       command: ["mix", "run", "--no-start", "scripts/check_spec_facts.exs"]
@@ -72,7 +72,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsMutationGate do
     %{
       # A stale corpus-revision citation diverges from the sidecar integer (rule 6).
       name: "map-revision-citation",
-      path: "docs/design/requirement-map.md",
+      path: "documentation/topics/implementers/requirement-map.md",
       from: "**Corpus revision for every row:** `1`",
       to: "**Corpus revision for every row:** `2`",
       command: ["mix", "run", "--no-start", "scripts/check_spec_facts.exs"]

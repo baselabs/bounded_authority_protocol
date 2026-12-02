@@ -1,5 +1,5 @@
 """T9 permissiveness mutation-gate: the per-language falsifier the frozen corpus cannot be
-(per-guard mutation proof; per-defect mutation proofs (docs/design/conformance-contract.md)). The corpus has no parser-layer permissiveness cases
+(per-guard mutation proof; per-defect mutation proofs (documentation/topics/implementers/conformance-contract.md)). The corpus has no parser-layer permissiveness cases
 (host parsers are not in its input algebra), so each closure below is proven red-capable IN THE
 LANGUAGE WHOSE HOST RUNTIME IT TARGETS: construct the host-specific permissive defect the closure
 defeats, assert the SDK REJECTs it.
@@ -20,11 +20,11 @@ broken, the named test/gate went RED, and the change was reverted. The record:
   5. int/float tag distinction: collapse the float decode to JInt in json_alg._parse_number
      (return JInt(int(n)) instead of JFloat(n)) → "integer 1 and float 1.0 distinct identity" +
      "equals selector distinguishes" go RED.
-  6. census two-boundary (import-boundary public-key census (docs/design/conformance-contract.md)): suppress the test runner’s successful-import observation → conformance/run.py census aborts ("declared by a valid verification case but
+  6. census two-boundary (import-boundary public-key census (documentation/topics/implementers/conformance-contract.md)): suppress the test runner’s successful-import observation → conformance/run.py census aborts ("declared by a valid verification case but
      never imported at the Ed25519 verify boundary").
-  7. purity lint (pure-library and permissive-dependency gates (docs/design/conformance-contract.md)): inject `datetime.now()` into a src/ module → tools/purity_check.py
+  7. purity lint (pure-library and permissive-dependency gates (documentation/topics/implementers/conformance-contract.md)): inject `datetime.now()` into a src/ module → tools/purity_check.py
      fails ("forbidden call: datetime.now").
-  8. license check (pure-library and permissive-dependency gates (docs/design/conformance-contract.md)): add a non-allowlisted runtime dep to pyproject.toml →
+  8. license check (pure-library and permissive-dependency gates (documentation/topics/implementers/conformance-contract.md)): add a non-allowlisted runtime dep to pyproject.toml →
      tools/license_check.py fails ("not in the allowlist").
 
 Closures (design § Invariant conformance: Python-specific):
@@ -268,7 +268,7 @@ def test_jcs_astral_codepoint_emits_4_byte_utf8():
 # Each closure below was verified divergent against the running reference verifier, then
 # corrected under spec/bap-v1.md §§7-8 and §16 (REQ1-JSON-raw-lexeme,
 # REQ1-JSON-jcs-exact, REQ1-VERIFY-revalidate). Removing the fix makes its test red
-# (independent derivation and per-defect mutation proofs (docs/design/conformance-contract.md)).
+# (independent derivation and per-defect mutation proofs (documentation/topics/implementers/conformance-contract.md)).
 # The differential run records discovery, not normative authority.
 
 
@@ -510,7 +510,7 @@ def test_check_envelope_rejects_fractional_and_zero_temporal_context():
 # Each closure was verified divergent against the running reference verifier, then corrected
 # under spec/bap-v1.md §§15-17 (REQ1-EXPORT-input-shape, REQ1-VERIFY-revalidate,
 # REQ1-BOUNDS-ordering). Removing each fix makes its test red (independent derivation and
-# per-defect mutation proofs (docs/design/conformance-contract.md)).
+# per-defect mutation proofs (documentation/topics/implementers/conformance-contract.md)).
 # The differential run records discovery, not normative authority.
 
 

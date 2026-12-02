@@ -26,7 +26,7 @@
 //! authorization (`REQ1-SELECTOR-not-authorization`).
 //!
 //! Derived from the spec and certified corpus, not from any sibling-SDK or
-//! reference source (docs/design/conformance-contract.md, Independent implementation rule). See
+//! reference source (documentation/topics/implementers/conformance-contract.md, Independent implementation rule). See
 //! spec/bap-v1.md §12.
 
 // `evaluate` / `semantic_identity` are `pub(crate)` and are wired by the v1
@@ -459,7 +459,7 @@ fn traverse<'a>(root: &'a JsonValue, path: &[String]) -> Result<&'a JsonValue> {
 fn unique_keys(members: &[(String, JsonValue)]) -> bool {
     // BTreeSet avoids entropy reads while checking duplicate names
     // (spec/bap-v1.md §7, REQ1-JSON-no-duplicate; pure-library and permissive-dependency
-    // gates (docs/design/conformance-contract.md)).
+    // gates (documentation/topics/implementers/conformance-contract.md)).
     let mut seen = std::collections::BTreeSet::new();
     members.iter().all(|(k, _)| seen.insert(k.as_str()))
 }

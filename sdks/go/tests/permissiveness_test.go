@@ -1,6 +1,6 @@
 // Package verifier_test is the BAP-16 per-language permissiveness
 // mutation-gate battery. It proves the spec/bap-v1.md §§15-17 guards fail
-// when their checks are removed (docs/design/conformance-contract.md). Every leg is
+// when their checks are removed (documentation/topics/implementers/conformance-contract.md). Every leg is
 // red-capable: mechanically removing the closure or gate it pins makes the
 // leg fail. The mutation probes run at authoring and are recorded in the SDK
 // README; the CI job runs the battery green-as-is.

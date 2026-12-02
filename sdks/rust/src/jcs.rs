@@ -7,7 +7,7 @@
 //! derived first-hand from RFC 8785 (§3.2.2.2 strings, §3.2.2.3 numbers) +
 //! ECMA-262 §6.1.6.1.20 `Number::toString` + `spec/bap-v1.md` § JCS, the normative sources.
 //! Derived from the spec and certified corpus, not from any sibling-SDK or
-//! reference source (docs/design/conformance-contract.md, Independent implementation rule).
+//! reference source (documentation/topics/implementers/conformance-contract.md, Independent implementation rule).
 //!
 //! Rules enforced:
 //! - **Strings** (`REQ1-JSON-jcs-exact`, RFC 8785 §3.2.2.2): the escape
@@ -41,7 +41,7 @@
 //!   (not decode-bounded) value passed directly to this public primitive cannot
 //!   force unbounded recursion, traversal, or intermediate allocation: the
 //!   `(d)`-class per-node encode-bounds closure (per-defect mutation proofs
-//!   (docs/design/conformance-contract.md); the corpus
+//!   (documentation/topics/implementers/conformance-contract.md); the corpus
 //!   cannot express it, so the permissiveness battery proves it red-capable).
 
 use crate::bounds::Bounds;
@@ -59,7 +59,7 @@ use crate::json::JsonValue;
 /// decoder is already within them, but `jcs_encode` is a public primitive
 /// reachable by a direct caller with a hand-built value, so the ceilings are
 /// re-enforced here (the `(d)`-class closure, per-defect mutation proofs
-/// (docs/design/conformance-contract.md)).
+/// (documentation/topics/implementers/conformance-contract.md)).
 pub fn jcs_encode(value: &JsonValue, bounds: &Bounds) -> Result<Vec<u8>> {
     let mut out: Vec<u8> = Vec::new();
     let mut nodes: u64 = 0;
@@ -80,7 +80,7 @@ pub fn jcs_encode(value: &JsonValue, bounds: &Bounds) -> Result<Vec<u8>> {
 /// `integer_magnitude`/`float_magnitude`, `string_bytes`, `array_items`,
 /// `object_members`, `key_bytes`, duplicate-key rejection, non-finite-float
 /// rejection, and the `jcs_bytes` output ceiling (the `(d)`-class closure,
-/// per-defect mutation proofs (docs/design/conformance-contract.md); mirrors the `spec/bap-v1.md §8`
+/// per-defect mutation proofs (documentation/topics/implementers/conformance-contract.md); mirrors the `spec/bap-v1.md §8`
 /// `encode_value` guard set).
 /// `depth` is the container nesting level (root container = 1), mirroring
 /// [`crate::json::json_decode`]'s accounting.
@@ -401,7 +401,7 @@ mod tests {
         // previously used to exercise ryu-js's e≥21 scientific threshold, but
         // that threshold is UNREACHABLE from within-magnitude floats (the
         // largest representable float has decimal exponent ≈ 15.95: see
-        // docs/design/conformance-contract.md), so the decoder cannot produce
+        // documentation/topics/implementers/conformance-contract.md), so the decoder cannot produce
         // them and the corpus pins no case for it. The lower (e<−6) threshold
         // stays pinned by `float_1e_neg7_serializes_scientific`.
         assert_eq!(jcs_encode(&f64_(1e20), &max()), Err(Invalid));

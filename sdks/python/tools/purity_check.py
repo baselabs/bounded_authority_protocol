@@ -60,7 +60,7 @@ SRC_DIR = SDK_DIR / "src" / "bounded_authority_verifier"
 
 # fmt: off
 # BEGIN DERIVATION RULES
-# independent spec-and-corpus derivation (docs/design/conformance-contract.md): identical rules
+# independent spec-and-corpus derivation (documentation/topics/implementers/conformance-contract.md): identical rules
 # travel with each independently publishable SDK.
 # Split and escaped literals keep this checker inside its own scan boundary.
 DERIVATION_PATTERNS = [

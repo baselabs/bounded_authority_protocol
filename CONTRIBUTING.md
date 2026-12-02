@@ -1,8 +1,11 @@
 # Contributing
 
+Use this guide to prepare a change, understand how CI qualifies it, and follow the
+maintainers' publication procedure.
+
 Contributions must preserve the pure deterministic verifier boundary, closed versioned formats,
 fixed value-free errors, and independent conformance requirements in the
-[protocol charter](docs/design/protocol-charter.md) and [governance policy](docs/governance.md).
+[protocol charter](documentation/topics/project/protocol-charter.md) and [governance policy](documentation/topics/project/governance.md).
 
 Report security vulnerabilities privately, never in an issue or pull request: see
 [SECURITY.md](SECURITY.md).
@@ -13,15 +16,18 @@ it with the `kci/<sha>` run when landing it: `ci.yml` runs only on pushes to `kc
 
 Before submitting a change:
 
-1. open a design discussion before protocol, cryptography, canonicalization, or conformance changes;
-2. add allow, deny, malformed-input, and mutation-red tests;
-3. update normative vectors and obtain independent exact-byte verification when wire bytes change;
-4. fetch with `mix deps.get --check-locked`; run the quality stages that cover your change;
+1. open a design discussion before protocol, cryptography, canonicalization, or conformance changes.
+2. add allow, deny, malformed-input, and mutation-red tests.
+3. update normative vectors and obtain independent exact-byte verification when wire bytes change.
+4. check source paths and links before submitting, then use qualification for builds and tests.
 5. update the changelog and every affected contract document.
+
+## Build and test
 
 CI runs `mix quality.source`, `mix quality.corpus`, `mix quality.tests`,
 `mix quality.conformance`, `mix quality.mutations` and `mix quality.package` as separate jobs.
-`mix quality` runs them all locally.
+The source job runs `mix docs --warnings-as-errors` and checks generated links. Run builds
+and tests in the GitHub qualification run.
 
 Application-profile changes also update their normative specification, certified corpus and digest,
 every implementation (Elixir, the three SDKs here, and the TypeScript verifier in its own
@@ -29,23 +35,21 @@ repository), README/guides/Livebook, and the cross-profile rejection proofs. Run
 `mix local_loopback_http.verify` to exercise real IPv4 and IPv6 listeners with ephemeral keys; a
 self-round-trip or canned HTTP response is not interoperability or transport evidence.
 
-The declared Elixir range is `~> 1.18` (1.18/1.19/1.20) and the supported Erlang/OTP majors are
-**27, 28, 29**, with a floor set by the stdlib `:json` module (OTP 27+) and enforced by
-`config/config.exs` at config load, before anything compiles; the assert is not shipped in the Hex
-package, so consumers enforce their own. The mix.exs range, the config set, `.tool-versions`, and
-the CI lanes move together in one commit. Primary CI toolchains are exact versions in
-`.tool-versions`; the first version on each line is the local asdf default and later versions
-are CI compatibility lanes. Every CI installation takes its exact version from the shared
-`scripts/toolchain.sh` reader. Every installed tool the reader supports passes its `--installed`
-refusal step, including BEAM, Node, Go, Python, uv, Rust, Ruby, and OCaml. The Linux qualification run
-covers each supported Erlang/OTP major plus all six quality stages. The Go SDK floor is a
-Go lane matching `sdks/go/go.mod`; the Rust default matches `sdks/rust/rust-toolchain.toml`.
-Windows developers use WSL2 (clone inside the WSL filesystem, not under `/mnt/c`), which is the Linux path; no native-Windows developer
-path is maintained. The full quality battery is
-POSIX-only tooling. Focused boundary commands are
-`mix architecture`, `mix audit`, `mix package.check`, and
-`mix sbom.generate`. The architecture and archive allowlists must be expanded only with a reviewed
-public protocol requirement and matching red-capable tests.
+See [Compatibility](documentation/topics/reference/compatibility.md) for the supported toolchains.
+The Mix requirement, source config, `.tool-versions`, and CI lanes move together.
+
+CI reads exact toolchains from `.tool-versions` through `scripts/toolchain.sh`. The first
+version on each line is the asdf default. Later versions are compatibility lanes.
+The reader checks installed tools with `--installed`. The Linux qualification runs every
+supported Erlang/OTP major and all six quality stages.
+
+The Go lane follows `sdks/go/go.mod` and the Rust default follows `sdks/rust/rust-toolchain.toml`.
+Windows contributors use WSL2 and clone inside its Linux filesystem. The full quality stages
+rely on POSIX tooling.
+
+The boundary checks are `mix architecture`, `mix audit`, `mix package.check`, and
+`mix sbom.generate`. Expand architecture and archive allowlists only with a reviewed public
+protocol requirement and a test that fails when the requirement is violated.
 
 The local quality gate requires Gitleaks 8.30.1. `gitleaks version` must print `8.30.1` exactly.
 On Linux x86_64, install the checksum-verified official binary with
@@ -55,40 +59,35 @@ merge-aware history, staged-index, and tracked-working-tree scans; `mix quality`
 
 ## SDK publish topology
 
-Cross-language verifier SDKs under `sdks/` are authored in this repository but **do not publish
-from it**. Each SDK graduates to its own per-SDK repository (`bounded_authority_protocol_<lang>`)
-on first publication, because a registry publication is irreversible and each SDK's release
-cadence and credentials belong to its own repository. A
-local pre-commit hook (`bash scripts/install-hooks.sh`) and a job in every CI run reject SDK publish
-infrastructure (registry-publish steps, `prepublishOnly`/`prepack` scripts, `publishConfig`)
-committed to this repository. Contributor hook installation works without any local policy;
-maintainer checks activate only where a maintainer has set one up. The deliberate-admin bypass is `git commit --no-verify`, documented
-here as the sanctioned escape hatch. Neither layer catches a literal ad-hoc publish command run
-against a working tree, since no commit gate sees that runtime act; the `kci/<sha>` qualification
-run is the hard gate for committed infrastructure. The shared Hex action may qualify the Elixir
-package in `ci.yml` and publish it in `publish.yml`.
-Existing checkouts must rerun `bash scripts/install-hooks.sh` after updating the hook.
-The generic pre-commit hook runs the repository's staged SDK check from
-`scripts/hooks/pre-commit.d/sdk-publish-infra` after the local identifier guard. Extension files
-run in byte-sorted order and must be readable and executable; any failure stops the commit.
+Author cross-language verifier SDKs under `sdks/`. On first publication, each SDK moves to
+its own repository (`bounded_authority_protocol_<lang>`) with its own release cadence and
+credentials.
+
+Install the contributor hooks with `bash scripts/install-hooks.sh`, and rerun the command after
+a hook update. The pre-commit hook and CI both reject registry publish steps, package
+`prepublishOnly` or `prepack` scripts, and `publishConfig` in this repository.
+
+The pre-commit hook runs `scripts/hooks/pre-commit.d/sdk-publish-infra` after the identifier
+guard. It runs readable, executable extension files in byte-sorted order and stops at the first
+failure. Maintainer policy activates when configured. Maintainers can bypass local hooks with
+`git commit --no-verify`. CI qualification still checks the resulting commit.
+
+This gate covers committed configuration. Maintainers use the shared Hex action for the Elixir
+package in `ci.yml` and `publish.yml`.
 
 ## Package publication and site deployment
 
-Contributors and agents never publish, tag a version, deploy or dispatch a workflow. The
-maintainers' release operator dispatches `publish.yml` for Hex and `pages.yml` for the static
-site, both from `main`; neither workflow starts on a push, and only the maintainers' accounts
-can run either. The default-branch ruleset admits only commits whose `qualified` job passed.
-Qualification builds and attests the exact package and builds the HTML docs. The operator
-dispatches Hex publication with the full qualified commit. The upload job runs the shared
-Hex action with workload identity in the `publish` environment. It refuses first publication,
-an existing version tag, a retired release, or differing registry bytes. After both archives
-match on read-back, the operator records the release tag on the commit named in the served docs.
+Contributors and agents leave publication, tagging, deployment, and workflow dispatch to
+maintainers. Only a commit whose `qualified` job passes can move to `main`.
+
+The release operator uses the [release-candidate procedure](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/release-candidate-contract.md)
+to publish the qualified archives to Hex and deploy the static site.
 
 ## Maintainer checks
 
 Maintainers also run local confidential-term checks through the same hooks; contributors do not
-need them, and the hooks print an inactive notice without the local policy. The repository's
-[maintainer notes](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/reference/maintainer-checks.md)
+need them, and the hooks print an inactive notice without the local policy. The
+[maintainer notes](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/maintainer-checks.md)
 describe them.
 
 Do not submit secrets, production credentials, private key fixtures, customer data, or proprietary

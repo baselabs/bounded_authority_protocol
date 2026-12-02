@@ -4,6 +4,12 @@ All notable changes to `bounded_authority_protocol` are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Reorganize the HexDocs guides into tutorials, topics, and how-to guides. See
+  [Compatibility](documentation/topics/reference/compatibility.md) for supported toolchains and
+  security floors.
+
 ## [2.0.0] (2026-12-01)
 
 Content assertion succession now authenticates both compacts under separate expected contexts.
@@ -31,7 +37,7 @@ The [authenticated-operations corpus](https://github.com/baselabs/bounded_author
 adds 15 independently signed ES256 cases under index SHA-256
 `7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df`. Legacy corpora retain their published bytes.
 Request-verification examples use one server-derived argument binding for verification and
-dispatch after host admission. The [request-admission example](docs/guides/testing-your-integration.md)
+dispatch after host admission. The [request-admission example](documentation/how-to/testing-your-integration.md)
 uses Mnesia to exercise replay, chain ordering, revocation, store failure, and delivery
 recovery across fresh BEAM processes.
 
@@ -1060,7 +1066,7 @@ found by the profile corpus's ES256 confusion case.
   corpus-v2 snapshots; the sync gate covers all four snapshots) and red-capable
   permissiveness entries for the range kinds and cross-major checks.
 - Add the `REQ2-*` requirement range with its MUST-to-cell map
-  ([requirement map](docs/design/requirement-map.md) § v2) and six executed red proofs in
+  ([requirement map](documentation/topics/implementers/requirement-map.md) § v2) and six executed red proofs in
   the conformance mutation battery (`v2-selector-lte-strict`,
   `v2-selector-same-tag-removed`, `v2-selector-kinds-swapped`,
   `v2-selector-non-numeric-bound-accepted`, `v2-cross-major-grant-v-accepted`,
@@ -1802,7 +1808,7 @@ several note findings, all in surfaces this program touched. All fixed:
   both classes up at authoring.
 
 - **BAP-17: offline-eligible grant claims (reserve + specify).** Reserve the `ba_offline`
-  grant-payload claim name in the [registries](docs/design/registries.md) (issuer-set offline
+  grant-payload claim name in the [registries](documentation/topics/implementers/registries.md) (issuer-set offline
   floor limits: maximum value with explicit currency, maximum offline use count, offline-window
   expiry in a closed nested object; absence means online-only, per
   R-BAP-1). The offline floor-limit design
@@ -1839,7 +1845,7 @@ several note findings, all in surfaces this program touched. All fixed:
   [`sdks/rust/README.md`](https://github.com/baselabs/bounded_authority_protocol/blob/main/sdks/rust/README.md) and the deployment guide
   (`docs/deployment/rust-sdk.md`) (AWS Lambda `provided.al2023`; PostgreSQL
   `plrust`, since ed25519-dalek-based verification is NOT plrust-trusted-mode-compatible as built). The three
-  signed anchored-export rows in [`docs/design/conformance-contract.md`](docs/design/conformance-contract.md)
+  signed anchored-export rows in [`docs/design/conformance-contract.md`](documentation/topics/implementers/conformance-contract.md)
   are updated to their landed case ids. Zero wire byte, bound, or verdict change to the Elixir package.
 - Close the BAP-15 prerequisite spec/corpus gaps (no-key half). `docs/protocol-v1.md` gains a
   normative **JCS string and number serialization** subsection transcribing RFC 8785 §3.2.2.2–3
@@ -1923,10 +1929,10 @@ several note findings, all in surfaces this program touched. All fixed:
   change.
 - Publish the governance policy (change classes, change-control triggers, errata no-verdict-flip
   prohibition, deprecation windows, security-release handling) as a standalone normative project
-  document ([docs/governance.md](docs/governance.md); the published governance policy)
+  document ([docs/governance.md](documentation/topics/project/governance.md); the published governance policy)
   as a companion republication of the charter § Governance, which remains the authoritative source.
   [SECURITY.md](SECURITY.md) cross-references the verdict-change rule; the
-  [errata registry](docs/errata.md) header retargets to governance.md as the published policy home;
+  [errata registry](documentation/topics/project/errata.md) header retargets to governance.md as the published policy home;
   `SECURITY.md`, `docs/governance.md`, and `docs/design/standards-track.md` join
   the local-harness critical-surfaces manifest (SECURITY.md a retroactive gap close since BAP-06). Zero wire byte,
   bound, or verdict change.
@@ -1935,7 +1941,7 @@ several note findings, all in surfaces this program touched. All fixed:
   contract-major (one remediating a verdict-changing vulnerability) is exempt, with its accelerated
   overlap window is published at announcement, proportional to severity, and a deployment-decided
   sunset, never a silent change (the soundness-repair release policy;
-  charter § The evolution contract + § Governance; [governance.md](docs/governance.md) re-synced).
+  charter § The evolution contract + § Governance; [governance.md](documentation/topics/project/governance.md) re-synced).
   This refines deployment policy without changing wire bytes, bounds, or verdicts.
 
 ### Fixed
@@ -2230,7 +2236,7 @@ several note findings, all in surfaces this program touched. All fixed:
   node/byte bounds are inline-expressible and now tested; only compact-carried whole-payload
   `total_nodes` and an inline 65-member `object_members` remain enforced-without-a-red-case.
 - Close BAP-06: lock the 0.1.0 release-candidate public API surface (enumerated in the
-  [release-candidate contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/release-candidate-contract.md) and enforced by the
+  [release-candidate contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/release-candidate-contract.md) and enforced by the
   `@compiled_export_allowances` architecture-gate pin;
   the release-candidate contract),
   add the `release.candidate` reproducibility gate (two cache-isolated builds, byte-equal SHA-256,

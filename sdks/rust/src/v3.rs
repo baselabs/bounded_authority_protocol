@@ -18,12 +18,12 @@
 //!: the FIVE kinds `{all, equals, one_of, lte, gte}`
 //! (`selector::evaluate_v2`, spec/bap-v3.md §4).
 //!
-//! Derivation hygiene mirrors the v1/v2 facades (docs/design/conformance-contract.md,
+//! Derivation hygiene mirrors the v1/v2 facades (documentation/topics/implementers/conformance-contract.md,
 //! Independent implementation rule): derived from
 //! `spec/bap-v3.md`, `spec/bap-v1.md` (incorporated with the §2
 //! substitutions), `spec/bap-v2.md` §4, and the certified v3 conformance
 //! corpus (`conformance/priv/conformance/v3/corpus/`). Derived from the spec and certified corpus,
-//! not from any sibling-SDK or reference source (docs/design/conformance-contract.md,
+//! not from any sibling-SDK or reference source (documentation/topics/implementers/conformance-contract.md,
 //! Independent implementation rule). `REQ1-*`/`REQ2-*` citations below name the
 //! incorporated requirement of the same name; v3 carries them as
 //! `REQ3-*` (spec/bap-v3.md §6).

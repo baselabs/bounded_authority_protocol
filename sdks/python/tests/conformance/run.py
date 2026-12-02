@@ -3,7 +3,7 @@
 
 Loads the published corpus from ``priv/conformance/v1/corpus/``, recomputes EVERY verdict from
 scratch by calling the SDK facade (``bounded_authority_verifier.v1``), and asserts agreement on all
-283 cases. Asserts the ``index.json`` SHA-256 at startup (certified index SHA-256 binding (docs/design/conformance-contract.md): the SDK binds to the exact
+283 cases. Asserts the ``index.json`` SHA-256 at startup (certified index SHA-256 binding (documentation/topics/implementers/conformance-contract.md): the SDK binds to the exact
 corpus it was certified against). Runs the two-boundary key census (imported == index;
 verify-import ⊇ expected valid verification keys).
 
@@ -66,7 +66,7 @@ from corpus_support import (  # noqa: E402
 
 CORPUS_DIR = _CORPUS_ROOT / "priv" / "conformance" / "v1" / "corpus"
 # The certified index.json SHA-256 (certified index SHA-256 binding
-# (docs/design/conformance-contract.md)). A mismatched vendored corpus fails closed.
+# (documentation/topics/implementers/conformance-contract.md)). A mismatched vendored corpus fails closed.
 CERTIFIED_INDEX_SHA = "4cb5072ab40ffd4b111659e6d4ab20209202380505f1f8424b96d22e533cb91b"
 
 _input_fingerprints: set[str] = set()
@@ -94,7 +94,7 @@ def load_corpus() -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, bytes
     integrity(CORPUS_DIR, CERTIFIED_INDEX_SHA)
     index_path = CORPUS_DIR / "index.json"
     index_raw = index_path.read_bytes()
-    # certified index SHA-256 binding (docs/design/conformance-contract.md): assert the
+    # certified index SHA-256 binding (documentation/topics/implementers/conformance-contract.md): assert the
     # index.json SHA-256 matches the certified snapshot.
     index_sha = hashlib.sha256(index_raw).hexdigest()
     if index_sha != CERTIFIED_INDEX_SHA:

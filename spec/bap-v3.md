@@ -1,10 +1,10 @@
 # Bounded Authority Protocol v3 Wire Profile
 
 Document revision: rev 2 (2026-11-09: erratum 6; rev 1, 2026-09-21; errata 3 and 5 amend revision
-1 in place; see the [errata registry](../docs/errata.md)). Status: normative. Contract-major 3,
+1 in place; see the [errata registry](../documentation/topics/project/errata.md)). Status: normative. Contract-major 3,
 suite `BAP3-ES256-SHA256`. This profile was activated under the
-[successor-major charter](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/design/successor-major-charter.md); the signature-suite bridge
-it realizes is specified by the [AP2 interop profile](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/design/ap2-interop-profile.md) §3.
+[successor-major charter](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/project/successor-major-charter.md); the signature-suite bridge
+it realizes is specified by the [AP2 interop profile](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/proposals/ap2-interop-profile.md) §3.
 
 The v3 profile is a complete closed wire profile parallel to the frozen v1
 ([bap-v1.md](bap-v1.md)) and v2 ([bap-v2.md](bap-v2.md)) profiles. Conformance language, the
@@ -24,7 +24,7 @@ v3-specific normative rules in full, including the ES256 signature suite.
 The v3 profile's suite is `BAP3-ES256-SHA256`: ECDSA over the NIST P-256 curve with SHA-256
 (`ES256`, RFC 7518 §3.4), SHA-256 digests, RFC 8785 JCS canonical bytes, and the `BAP3-*`
 domain separators under the major-bound naming scheme `BAP<contract-major>-<signature>-<digest>`
-(see the [registries](../docs/design/registries.md)) with the signature family changed from EdDSA/Ed25519 to ECDSA/P-256.
+(see the [registries](../documentation/topics/implementers/registries.md)) with the signature family changed from EdDSA/Ed25519 to ECDSA/P-256.
 
 Every v3 artifact declares its contract-major mechanically: the payload `v` claim is exactly
 integer `3`, the protected `typ` header carries the same closed values as v1, the protected
@@ -195,7 +195,7 @@ ceilings exactly as in v1; the fixed widths cannot be tightened or widened.
 The v3 profile carries its own `REQ3-*` range under the stable requirement-identifier
 scheme of [bap-v1.md](bap-v1.md); `REQ1-*` and `REQ2-*` ids
 remain bound to the v1 and v2 profiles and never apply to v3 behavior. The v3 MUST-to-cell
-traceability lives in the [requirement map](../docs/design/requirement-map.md) § v3.
+traceability lives in the [requirement map](../documentation/topics/implementers/requirement-map.md) § v3.
 
 ## 7. Conformance corpus
 
