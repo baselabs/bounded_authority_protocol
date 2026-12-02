@@ -565,7 +565,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
       ],
       "quality.source": [
         "compile --warnings-as-errors",
-        "cmd elixir scripts/check_architecture.exs --compiled-only",
+        "run --no-start scripts/check_architecture.exs --compiled-only",
         "spec.facts",
         "spec.examples",
         "dialyzer",

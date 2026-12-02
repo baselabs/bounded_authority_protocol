@@ -5,7 +5,7 @@ defmodule BoundedAuthorityProtocol.QualityAliasTest do
   @quality_stages ~w(quality.source quality.corpus quality.tests quality.conformance quality.mutations quality.package)
   @quality_commands [
     "compile --warnings-as-errors",
-    "cmd elixir scripts/check_architecture.exs --compiled-only",
+    "run --no-start scripts/check_architecture.exs --compiled-only",
     "corpus.sync",
     "corpus.verdicts",
     "corpus.distribution.mutations",
