@@ -876,8 +876,8 @@ jobs:
 
   attest:
     name: Supply chain
-    needs: package
-    # Attest only the archive and SBOM produced by package.
+    needs: [quality-source, quality-corpus, quality-tests, quality-conformance, quality-mutations, package]
+    # Attest the archive and SBOM produced by package, only after every quality job is green.
     permissions:
       contents: read
       id-token: write

@@ -422,7 +422,7 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
 
   test "attestation consumes the checked archive from its producer" do
     ci = read(@gate)
-    assert ci["jobs"]["attest"]["needs"] == "package"
+    assert MapSet.new(ci["jobs"]["attest"]["needs"]) == MapSet.new(@quality_jobs)
     assert ci["jobs"]["attest"]["with"]["version"] == "${{ needs.package.outputs.version }}"
 
     package = ci["jobs"]["package"]
