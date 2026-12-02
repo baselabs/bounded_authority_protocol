@@ -4,6 +4,10 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 export MIX_ENV=test
 export GOTOOLCHAIN=local
+# These Mix commands run in sequence, so they can work around the build-lock self-wait.
+# Remove once the Elixir pin reaches the first stable release with
+# elixir-lang/elixir d3f4cc8.
+export MIX_OS_CONCURRENCY_LOCK=0
 
 run() {
   printf '\n$' >&2

@@ -1,12 +1,32 @@
 gate = ["bash scripts/quality_gate.sh"]
 setup = [
-  "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-  "erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124",
-  "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
-  "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
-  "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f",
-  "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+  "actions/checkout",
+  "erlef/setup-beam",
+  "actions/setup-python",
+  "actions/setup-node",
+  "ruby/setup-ruby",
+  "actions/setup-go",
 ]
+
+[[ignore_env]]
+name = "BAP_REQUIRE_FULL_HISTORY"
+reason = "qualification tests use this flag and the gate already scans complete history"
+
+[[ignore_env]]
+name = "GOTOOLCHAIN"
+reason = "the gate script pins Go toolchain selection to local"
+
+[[ignore_env]]
+name = "BAP_TEST_PROGRESS"
+reason = "enables progress output for qualification test jobs"
+
+[[ignore_env]]
+name = "GATE_CLASS"
+reason = "labels the qualification job for covering parity"
+
+[[ignore_env]]
+name = "MIX_OS_CONCURRENCY_LOCK"
+reason = "the gate script sets the sequential Mix workaround itself"
 
 [[ci_only]]
 job = "compatibility"
