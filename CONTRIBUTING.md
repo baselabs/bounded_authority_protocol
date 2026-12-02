@@ -26,8 +26,11 @@ Before submitting a change:
 
 Run the covering command `mix quality [BASE_REF]` in the GitHub qualification environment.
 It runs the edit checks and selects proofs from the changed paths. The `gate` job runs the
-same edit checks before qualification starts the full proof jobs. See the Build and test
-section of `AGENTS.md` for the command's inputs and qualification-only checks.
+same edit checks before qualification starts the full proof jobs. The [covering declaration]
+lists the shared gate and CI-only steps.
+
+[covering declaration]:
+  https://github.com/baselabs/bounded_authority_protocol/blob/main/.github/covering.toml
 
 Application-profile changes also update their normative specification, certified corpus and digest,
 every implementation (Elixir, the three SDKs here, and the TypeScript verifier in its own

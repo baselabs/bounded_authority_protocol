@@ -1,0 +1,664 @@
+gate = ["bash scripts/quality_gate.sh"]
+setup = [
+  "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+  "erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124",
+  "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+  "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+  "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f",
+  "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+]
+
+[[ci_only]]
+job = "compatibility"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "compatibility"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "compatibility"
+step = "Install dependencies"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "compatibility"
+step = "Compile with warnings as errors"
+reason = "compiles the candidate on every supported BEAM pair"
+
+[[ci_only]]
+job = "compatibility"
+step = "Install SQLite for the approval example"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "compatibility"
+step = "Run tests and coverage"
+reason = "runs the full suite on every supported BEAM pair and exports coverage"
+
+[[ci_only]]
+job = "quality-source"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-source"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-source"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-source"
+step = "Install dependencies"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-source"
+step = "Run source quality stage"
+reason = "runs the full source analysis and rendered-docs proof for every candidate"
+
+[[ci_only]]
+job = "quality-corpus"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-corpus"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-corpus"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-corpus"
+step = "Refuse Node version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-corpus"
+step = "Refuse Python version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-corpus"
+step = "Install locked SDK environment manager"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-corpus"
+step = "Refuse uv version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-corpus"
+step = "Refuse Go version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-corpus"
+step = "Install dependencies"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-corpus"
+step = "Run corpus quality stage"
+reason = "runs all corpus, distribution and independent implementation proofs for every candidate"
+
+[[ci_only]]
+job = "quality-tests"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-tests"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-tests"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-tests"
+step = "Refuse Node version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-tests"
+step = "Refuse Python version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-tests"
+step = "Install dependencies"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-tests"
+step = "Install SQLite for the approval example"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-tests"
+step = "Run tests quality stage"
+reason = "runs the seeded suite and performance checks and exports same-run coverage"
+
+[[ci_only]]
+job = "coverage"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "coverage"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "coverage"
+step = "Install dependencies"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "coverage"
+step = "Enforce the configured coverage floor"
+reason = "checks the same-run coverage export for each BEAM lane and the seeded suite"
+
+[[ci_only]]
+job = "conformance-setup"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "conformance-setup"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "conformance-setup"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "conformance-setup"
+step = "Install dependencies"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "conformance-setup"
+step = "Compile conformance dependencies and test build once"
+reason = "builds once for the same-run conformance shards"
+
+[[ci_only]]
+job = "conformance-setup"
+step = "Archive the conformance build"
+reason = "prepares the compiled build for same-run artifact upload"
+
+[[ci_only]]
+job = "quality-conformance"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-conformance"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-conformance"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-conformance"
+step = "Refuse Node version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-conformance"
+step = "Unpack the shared conformance build"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-conformance"
+step = "Verify conformance corpora and profiles"
+reason = "runs all profile proofs against the same-run build in the first shard"
+
+[[ci_only]]
+job = "quality-conformance"
+step = "Run conformance mutation partition"
+reason = "runs a partition of the full mutation suite against the same-run build"
+
+[[ci_only]]
+job = "quality-mutations"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-mutations"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-mutations"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-mutations"
+step = "Refuse Node version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "quality-mutations"
+step = "Install dependencies"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "quality-mutations"
+step = "Run mutations quality stage"
+reason = "runs the full archive, assertion and specification mutation suite for every candidate"
+
+[[ci_only]]
+job = "hex-qualification"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "hex-qualification"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "hex-qualification"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "package"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "package"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "package"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "package"
+step = "Install dependencies"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "package"
+step = "Run package quality stage"
+reason = "runs the full package proof and generates SBOM evidence for attestation"
+
+[[ci_only]]
+job = "package"
+step = "Name the archive using the qualified version"
+reason = "reads the version from the same-run Hex qualification manifest"
+
+[[ci_only]]
+job = "package"
+step = "Check the archive used for attestation"
+reason = "checks the exact same-run Hex archive handed to attestation"
+
+[[ci_only]]
+job = "package"
+step = "Record archive checksum"
+reason = "compares the archive digest with the same-run Hex qualification manifest"
+
+[[ci_only]]
+job = "package"
+step = "Remove downloaded qualification archives"
+reason = "cleans up the archive downloaded from the same-run Hex qualification"
+
+[[ci_only]]
+job = "formal-analysis"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "formal-analysis"
+step = "Refuse OCaml version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "formal-analysis"
+step = "Refresh apt index for opam depext"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "formal-analysis"
+step = "Install pinned ProVerif 2.05"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "formal-analysis"
+step = "Run the formal harness"
+reason = "runs the full ProVerif proof for every candidate"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Refuse Python version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Install locked SDK environment manager"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Refuse uv version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Python: install"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Python: audit the locked dependency set"
+reason = "queries live advisories for every Python variant in the lock"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Python: audit every declared dependency floor"
+reason = "queries live advisories for the declared Python dependency floors"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Python: closure removal must fail"
+reason = "runs the complete Python dependency-closure mutation proof"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Python: documented empty-project consumer"
+reason = "installs the SDK in a clean consumer for every candidate"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Python: unit + permissiveness tests"
+reason = "runs the full Python unit and permissiveness suites for every candidate"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Python: conformance (283 + census)"
+reason = "runs the complete Python V1 corpus and key census for every candidate"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Python: v2 conformance (268 + census)"
+reason = "runs the complete Python V2 corpus and key census for every candidate"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Python: v3 conformance (292 + census)"
+reason = "runs the complete Python V3 corpus and key census for every candidate"
+
+[[ci_only]]
+job = "sdks-conformance"
+step = "Python: source candidate profiles and approval example"
+reason = "checks the candidate profiles and approval example in the locked Python SDK"
+
+[[ci_only]]
+job = "python-compatibility"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "python-compatibility"
+step = "Refuse Python version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "python-compatibility"
+step = "Install uv"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "python-compatibility"
+step = "Refuse uv version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "python-compatibility"
+step = "Install the locked SDK"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "python-compatibility"
+step = "Verify released and candidate profiles"
+reason = "runs the full Python proof on every compatibility lane"
+
+[[ci_only]]
+job = "python-compatibility"
+step = "Enforce approval verification p99"
+reason = "measures approval verification on every pinned Python lane"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "Refuse Python version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "Install the Rust MSRV with rustfmt and clippy"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "Refuse Rust version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "Rust: audit Cargo.lock"
+reason = "checks the Rust lock against current RustSec advisories"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "Rust: closure removal must fail"
+reason = "runs the complete Rust dependency-closure mutation proof"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "Rust: native documentation coverage"
+reason = "builds the full Rust reference with warnings as errors on the minimum toolchain"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "Rust: documented path and Git consumers"
+reason = "proves both documented SDK install paths for every candidate"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "clippy"
+reason = "analyzes every Rust target on the pinned minimum toolchain"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "unit + permissiveness + conformance (283 + 268 + 292 + census)"
+reason = "runs all Rust test targets on the pinned minimum toolchain"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "Verify source candidate corpora"
+reason = "checks candidate corpora with the compiled Rust SDK"
+
+[[ci_only]]
+job = "rust-conformance"
+step = "Enforce Rust approval verification p99"
+reason = "measures the full Rust release-mode approval benchmark"
+
+[[ci_only]]
+job = "go-conformance"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "go-conformance"
+step = "Refuse Python version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "go-conformance"
+step = "Read Go SDK floor"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "go-conformance"
+step = "Refuse Go floor drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "go-conformance"
+step = "Go: closure removal must fail"
+reason = "runs the complete Go dependency-closure mutation proof"
+
+[[ci_only]]
+job = "go-conformance"
+step = "Go: documented empty-project consumer"
+reason = "installs the SDK in a clean Go consumer for every candidate"
+
+[[ci_only]]
+job = "go-conformance"
+step = "vet"
+reason = "analyzes every Go package on the pinned minimum toolchain"
+
+[[ci_only]]
+job = "go-conformance"
+step = "unit + permissiveness + conformance (283 + 268 + 292 + census)"
+reason = "runs all Go test packages on the pinned minimum toolchain"
+
+[[ci_only]]
+job = "go-conformance"
+step = "Verify source candidate corpora"
+reason = "checks candidate corpora with the compiled Go SDK"
+
+[[ci_only]]
+job = "go-conformance"
+step = "Enforce approval verification p99"
+reason = "measures approval verification on the pinned minimum Go toolchain"
+
+[[ci_only]]
+job = "go-advisories"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "go-advisories"
+step = "Refuse Go version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "go-advisories"
+step = "Audit every module, including packages without reachable symbols"
+reason = "checks the complete module set and standard library against live Go advisories"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Refuse Python version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Install uv"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Refuse uv version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Install the pinned Rust toolchain"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Refuse Rust version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Read Go SDK floor"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Refuse Go floor drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Cache the module zip verifier"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Check the isolated SDK distribution"
+reason = "builds and installs the SDK from the isolated distribution for each language lane"
+
+[[ci_only]]
+job = "isolated-distribution"
+step = "Check corpus mutations in the isolated SDK"
+reason = "runs the full distribution corpus mutation proof in each language lane"
+
+[[ci_only]]
+job = "livebooks-local"
+step = "Read toolchain versions"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "livebooks-local"
+step = "Refuse BEAM version drift"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "livebooks-local"
+step = "Install the Hex client pinned by the release action"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "livebooks-local"
+step = "Execute every notebook against the local package"
+reason = "runs all Livebooks against the candidate for every qualification"
+
+[[ci_only]]
+job = "qualified"
+step = "Require every qualification result to succeed"
+reason = "requires the same-run result of every prerequisite job"

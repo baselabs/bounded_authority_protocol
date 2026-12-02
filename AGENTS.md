@@ -117,16 +117,4 @@ their own; the landing run qualifies them.
 - Do not claim interoperability from self-round-trips. Normative vectors require an independent
   implementation and exact-byte comparison.
 
-### CI-only qualification checks
-
-| Job or step | Reason |
-| --- | --- |
-| `gate` checkout and tool provisioning, compatibility matrix output | Actions supplies full Git history and pinned tools and publishes the BEAM lanes for downstream jobs. Both commands still run the same edit checks. |
-| `compatibility` and `coverage` | Every supported BEAM pair runs the full suite. The coverage jobs enforce the floor independently for each pair and the seeded suite using their Actions artifacts. |
-| `quality-source`, `quality-corpus`, `quality-tests`, `quality-mutations`, `livebooks-local`, and `formal-analysis` outside their covering slices | Qualification runs these proofs unconditionally on the complete candidate. The seeded suite also exports coverage. |
-| `conformance-setup` and `quality-conformance` matrix | The jobs exchange the candidate's compiled build through a same-run artifact. Cell 0 checks corpora and profiles. Cells 1 through 3 partition the complete mutation set. The covering uses the same proof commands without the handoff. |
-| `hex-qualification` and the qualification archive steps of `package` | The pinned Hex action builds the release archives. The package job checks the exact same-run archive, including the checksum, uploads its evidence, and removes the download on every result. |
-| `sdks` reusable workflow | Python dependency and floor audits, installed-consumer checks, closure mutations, unit and conformance runners, and performance checks use resolved SDK environments. Rust documentation, Clippy, audit, path and Git install, tests, and performance require the Rust toolchain. Go vet, consumer install, tests, performance, and advisory scanning require Go builds or the advisory service. Python version lanes and the Python, Rust, and Go isolated-distribution cells exercise their own environments and conditional build/install steps. |
-| `dependency-review` reusable workflow | GitHub compares the candidate with the default branch using its current dependency and advisory data. |
-| `attest` reusable workflow | Build provenance and SBOM attestations require the checked package artifact and GitHub workload identity. |
-| `qualified` | Actions supplies every prerequisite result, including skipped or cancelled jobs, to the final verdict. |
+The [covering declaration](.github/covering.toml) lists the shared gate and CI-only steps.
