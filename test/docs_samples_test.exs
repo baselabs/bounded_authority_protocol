@@ -35,6 +35,7 @@ defmodule BoundedAuthorityProtocol.DocsSamplesTest do
   test "the request admission example runs against durable host and destination stores" do
     guide = File.read!("documentation/how-to/testing-your-integration.md")
     assert [{"bash", command}] = BoundedAuthorityProtocol.Documentation.blocks(guide)
+
     assert ["mix", "run", "documentation/how-to/examples/request-admission.exs" = example] =
              String.split(command)
 

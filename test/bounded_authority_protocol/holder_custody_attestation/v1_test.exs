@@ -89,8 +89,11 @@ defmodule BoundedAuthorityProtocol.HolderCustodyAttestation.V1Test do
 
   test "the specification, requirement map and durable identifiers agree" do
     spec = File.read!("spec/bap-holder-custody-attestation-v1.md")
+
     coverage =
-      File.read!("documentation/topics/implementers/holder-custody-attestation-requirement-map.md")
+      File.read!(
+        "documentation/topics/implementers/holder-custody-attestation-requirement-map.md"
+      )
 
     durable =
       "test/fixtures/durable_identifier_holder_custody_attestation_requirements.txt"

@@ -182,6 +182,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsMutationGate do
     ".tool-versions",
     "conformance",
     "docs",
+    "documentation",
     "lib",
     "mix.exs",
     "mix.lock",

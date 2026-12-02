@@ -505,6 +505,7 @@ defmodule BoundedAuthorityProtocol.RoleAttestation.V1Test do
 
   test "every normative profile requirement is present in the requirement map" do
     spec = File.read!("spec/bap-role-attestation-v1.md")
+
     requirement_map =
       File.read!("documentation/topics/implementers/role-attestation-requirement-map.md")
 

@@ -47,7 +47,7 @@ def main(sdk: str) -> None:
     if not re.fullmatch(r"[0-9a-f]{40}", under_test):
         raise AssertionError("GITHUB_SHA is not a full commit")
     readme = (ROOT / "sdks" / sdk / "README.md").read_text()
-    deployment = (ROOT / "docs" / "deployment" / f"{sdk}-sdk.md").read_text()
+    deployment = (ROOT / "documentation" / "how-to" / f"{sdk}-sdk.md").read_text()
     commits = list(dict.fromkeys([COMMIT, under_test]))
     modes = [("path", None)] if sdk == "rust" else []
     modes += [("git" if sdk == "rust" else "source", commit) for commit in commits]
