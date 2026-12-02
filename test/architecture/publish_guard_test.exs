@@ -164,21 +164,12 @@ defmodule BoundedAuthorityProtocol.Architecture.PublishGuardTest do
     on_exit(fn -> File.rm_rf!(root) end)
     File.mkdir_p!(Path.join(root, "scripts"))
     File.cp!(@script, Path.join(root, "scripts/check_sdk_publish_infra.sh"))
+    caller = "scripts/check_sdk_publish_tree.py"
+    File.cp!(caller, Path.join(root, caller))
     {_, 0} = System.cmd("git", ["init", "--quiet"], cd: root)
-    source = File.read!(".github/workflows/sdk-publish-guard.yml")
-    [_, body] = String.split(source, "        run: |\n", parts: 2)
-
-    body =
-      body
-      |> String.split("\n")
-      |> Enum.map_join("\n", &String.replace_prefix(&1, "          ", ""))
 
     invoke = fn ->
-      System.cmd("bash", ["-c", body],
-        cd: root,
-        env: [{"CHECKER", "scripts/check_sdk_publish_infra.sh"}],
-        stderr_to_stdout: true
-      )
+      System.cmd("python3", [caller], cd: root, stderr_to_stdout: true)
     end
 
     for path <- [

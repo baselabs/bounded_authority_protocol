@@ -60,6 +60,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "quality.corpus": :test,
         "quality.tests": :test,
         "quality.conformance": :test,
+        "quality.conformance.profiles": :test,
         "quality.mutations": :test,
         "quality.package": :test,
         "privacy.hooks": :test,
@@ -473,7 +474,6 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "run --no-start scripts/check_architecture.exs"
       ],
       audit: [
-        "deps.unlock --check-unused",
         "hex.audit",
         "deps.audit",
         "sbom.generate",
@@ -564,25 +564,17 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "cmd elixir scripts/check_sbom.exs artifacts/release.cdx.json artifacts/tooling.cdx.json"
       ],
       "quality.source": [
-        "format --check-formatted",
         "compile --warnings-as-errors",
-        "architecture",
-        "secrets",
-        "privacy.hooks",
+        "cmd elixir scripts/check_architecture.exs --compiled-only",
         "spec.facts",
         "spec.examples",
-        "spec.render",
-        "formal",
-        "credo --strict",
         "dialyzer",
         "docs --warnings-as-errors",
         "docs.links"
       ],
       "quality.corpus": [
         "corpus.sync",
-        "corpus.digests",
         "corpus.verdicts",
-        "corpus.generators",
         "corpus.distribution.mutations"
       ],
       "quality.tests": [
@@ -591,12 +583,15 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "test --cover --seed 42"
       ],
       "quality.conformance": [
+        "quality.conformance.profiles",
+        "conformance.mutations"
+      ],
+      "quality.conformance.profiles": [
         "conformance.verify",
         "local_loopback_http.verify",
         "role_attestation.verify",
         "content_assertion.verify",
-        "cmd mix test test/bounded_authority_protocol/action_approval/corpus_test.exs --seed 42",
-        "conformance.mutations"
+        "cmd mix test test/bounded_authority_protocol/action_approval/corpus_test.exs --seed 42"
       ],
       "quality.mutations": [
         "chain_archive.mutations",
@@ -609,14 +604,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "package.check",
         "release.candidate"
       ],
-      quality: [
-        "quality.source",
-        "quality.corpus",
-        "quality.tests",
-        "quality.conformance",
-        "quality.mutations",
-        "quality.package"
-      ]
+      quality: ["cmd bash scripts/quality.sh"]
     ]
   end
 

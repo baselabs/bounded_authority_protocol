@@ -13,6 +13,7 @@ on:
 env:
   BAP_REQUIRE_FULL_HISTORY: "1"
   GOTOOLCHAIN: local
+  BAP_TEST_PROGRESS: "1"
 
 permissions:
   contents: read
@@ -25,11 +26,23 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Peak fan-out is 24 hosted runners. Matrix limits are explicit on dynamic jobs.
 jobs:
-  secret-scan:
-    name: Secret scan
+  gate:
+    name: "Gate: edit-computable checks"
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; slowest green 0.7 min, run 44095267479.
+    # 5-minute floor until the first green. Predecessors include workflow syntax (77s,
+    # run 44145068716) and secret scan (50s, run 46866851908).
+    timeout-minutes: 5
+    outputs:
+      beam_matrix: ${{ steps.compatibility.outputs.matrix }}
+      coverage_matrix: ${{ steps.compatibility.outputs.coverage_matrix }}
+      sqlite3: ${{ steps.toolchain.outputs.sqlite3 }}
+    env:
+      # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
+      # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
+      MIX_OS_CONCURRENCY_LOCK: "0"
+
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +54,40 @@ jobs:
         id: toolchain
         run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
 
+      - name: Build the compatibility matrix
+        id: compatibility
+        env:
+          ELIXIR: ${{ steps.toolchain.outputs.elixir }}
+          OTP: ${{ steps.toolchain.outputs.otp }}
+          BEAM_LANES: ${{ steps.toolchain.outputs.beam_lanes }}
+        run: |
+          matrix="$(jq -cn --arg elixir "$ELIXIR" --arg otp "$OTP" --argjson lanes "$BEAM_LANES" '
+            {include: (($lanes | to_entries | map(.value + {primary: false, lane: .key, timeout: (if .key == 0 then 19 else 18 end)}))
+              + [{elixir: $elixir, otp: $otp, primary: true, lane: ($lanes | length), timeout: 18}])}')"
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+          coverage_matrix="$(jq -c '
+            {include: (.include + [(.include[-1] + {lane: "seeded"})])}' <<< "$matrix")"
+          printf 'coverage_matrix=%s\n' "$coverage_matrix" >> "$GITHUB_OUTPUT"
+
+      - name: Set up BEAM
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ steps.toolchain.outputs.elixir }}
+          otp-version: ${{ steps.toolchain.outputs.otp }}
+          version-type: strict
+          install-hex: false
+
+      - name: Refuse BEAM version drift
+        run: scripts/toolchain.sh --installed elixir=${{ steps.toolchain.outputs.elixir }} erlang=${{ steps.toolchain.outputs.otp }}
+
+      - name: Install the Hex client pinned by the release action
+        working-directory: ${{ runner.temp }}
+        run: |
+          version="$(curl -fsSL 'https://raw.githubusercontent.com/baselabs/.github/654fcd0ef63daf8e3f79dfeb4ca900adffd0d4e2/.github/actions/hex-publish/hex-version')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test ! -e mix.exs
+          mix local.hex "$version" --force
+
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -49,30 +96,53 @@ jobs:
       - name: Refuse Python version drift
         run: scripts/toolchain.sh --installed python=${{ steps.toolchain.outputs.python }}
 
+      - name: Install locked SDK environment manager
+        run: python -m pip install uv==${{ steps.toolchain.outputs.uv }}
+
+      - name: Refuse uv version drift
+        run: scripts/toolchain.sh --installed uv=${{ steps.toolchain.outputs.uv }}
+
+      - name: Set up Node for corpus generator checks
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.toolchain.outputs.nodejs }}
+          package-manager-cache: false
+
+      - name: Refuse Node version drift
+        run: scripts/toolchain.sh --installed nodejs=${{ steps.toolchain.outputs.nodejs }}
+
       - name: Install verified Gitleaks 8.30.1
         run: |
           scripts/install_gitleaks.sh "$RUNNER_TEMP/gitleaks-bin"
           echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
 
-      - name: Verify secret-scan sensitivity
-        run: scripts/secret_scan.sh --check
-
-      - name: Scan merge-aware history
-        run: scripts/secret_scan.sh --history
-
-  workflow-syntax:
-    name: Workflow syntax
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; slowest green 1.3 min, run 44145068716.
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
         with:
-          persist-credentials: false
+          ruby-version: ${{ steps.toolchain.outputs.ruby }}
 
-      - name: Read toolchain versions
-        id: toolchain
-        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+      - name: Refuse Ruby version drift
+        run: scripts/toolchain.sh --installed ruby=${{ steps.toolchain.outputs.ruby }}
+
+      # Pin by version AND gem checksum (the A2 amendment: Ruby gem pinned by version+checksum).
+      # The primary .gem is checksum-verified before install; its version-constrained
+      # dependencies resolve from rubygems over TLS (--local cannot resolve them).
+
+      - name: Install pinned kramdown-rfc 1.7.40
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/kramdown-rfc.gem" https://rubygems.org/downloads/kramdown-rfc-1.7.40.gem
+          printf '%s  %s\n' '6eac9c860c823a1d47c13c47cff04f91f3c6e02f699f9a64800b4bbf15e6989f' "$RUNNER_TEMP/kramdown-rfc.gem" | sha256sum -c -
+          gem install "$RUNNER_TEMP/kramdown-rfc.gem"
+
+      # The specification carries no YAML front matter (HexDocs printed it as text); kramdown-rfc
+      # needs one, so the gate prepends a rendering header.
+
+      - name: Install pinned cddl validator 0.12.14 (version + checksum)
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/cddl.gem" https://rubygems.org/downloads/cddl-0.12.14.gem
+          checksum="$(cat scripts/cddl-gem.sha256)"
+          printf '%s  %s\n' "$checksum" "$RUNNER_TEMP/cddl.gem" | sha256sum -c -
+          gem install "$RUNNER_TEMP/cddl.gem"
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -83,49 +153,27 @@ jobs:
       - name: Refuse Go version drift
         run: scripts/toolchain.sh --installed golang=${{ steps.toolchain.outputs.golang }}
 
-      - name: Run actionlint
-        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-
-  toolchain:
-    name: Toolchain versions
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      beam_matrix: ${{ steps.compatibility.outputs.matrix }}
-      sqlite3: ${{ steps.toolchain.outputs.sqlite3 }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Read toolchain versions
-        id: toolchain
-        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
-
-      - name: Test the shared toolchain reader
-        run: scripts/toolchain.sh --self-test
-
-      - name: Build the compatibility matrix
-        id: compatibility
-        env:
-          ELIXIR: ${{ steps.toolchain.outputs.elixir }}
-          OTP: ${{ steps.toolchain.outputs.otp }}
-          BEAM_LANES: ${{ steps.toolchain.outputs.beam_lanes }}
+      - name: Install the Rust MSRV with rustfmt
         run: |
-          matrix="$(jq -cn --arg elixir "$ELIXIR" --arg otp "$OTP" --argjson lanes "$BEAM_LANES" '
-            {include: (($lanes | to_entries | map(.value + {primary: false, timeout: (if .key == 0 then 19 else 18 end)}))
-              + [{elixir: $elixir, otp: $otp, primary: true, timeout: 18}])}')"
-          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+          rustup toolchain install ${{ steps.toolchain.outputs.rust }} --profile minimal --component rustfmt --no-self-update
+          rustup default ${{ steps.toolchain.outputs.rust }}
+          echo "RUSTUP_TOOLCHAIN=${{ steps.toolchain.outputs.rust }}" >> "$GITHUB_ENV"
+
+      - name: Refuse Rust version drift
+        run: scripts/toolchain.sh --installed rust=${{ steps.toolchain.outputs.rust }}
+
+      - name: Run edit-computable checks
+        run: bash scripts/quality_gate.sh
 
   compatibility:
     name: ${{ matrix.primary && 'Elixir and OTP from .tool-versions' || format('Elixir {0} / OTP {1}', matrix.elixir, matrix.otp) }}
-    needs: toolchain
+    needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.timeout }} # 2x green 9.5/8.7/8.6 min; runs 44109672500/44095313459/44095313459.
+    timeout-minutes: ${{ matrix.timeout }} # OTP 27: 679s + 461s (46320432592), OTP 28: 693s + 387s (46687727410), primary: 654s + 426s (46160736417).
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.toolchain.outputs.beam_matrix) }}
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.gate.outputs.beam_matrix) }}
 
     steps:
       - name: Check out source
@@ -161,16 +209,25 @@ jobs:
 
       - name: Install SQLite for the approval example
         env:
-          SQLITE_VERSION: ${{ needs.toolchain.outputs.sqlite3 }}
+          SQLITE_VERSION: ${{ needs.gate.outputs.sqlite3 }}
         run: scripts/install_sqlite.sh "$SQLITE_VERSION" "$RUNNER_TEMP/bap-sqlite"
 
       - name: Run tests and coverage
-        run: mix test --cover
+        run: mix test --cover --export-coverage qualification
+
+      - name: Upload raw coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.lane }}
+          path: cover/qualification.coverdata
+          if-no-files-found: error
+          retention-days: 1
 
   quality-source:
     name: "Quality: source, static analysis and docs"
+    needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 7 # 2x slowest green 3.5 min, run 44200170042.
+    timeout-minutes: 7 # Slowest green 275s + 145s margin, run 45869267737 (before moving source checks).
     env:
       # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
       # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
@@ -206,19 +263,6 @@ jobs:
           test ! -e mix.exs
           mix local.hex "$version" --force
 
-      - name: Install verified Gitleaks 8.30.1
-        run: |
-          scripts/install_gitleaks.sh "$RUNNER_TEMP/gitleaks-bin"
-          echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ steps.toolchain.outputs.python }}
-
-      - name: Refuse Python version drift
-        run: scripts/toolchain.sh --installed python=${{ steps.toolchain.outputs.python }}
-
       - name: Install dependencies
         run: mix deps.get --check-locked
 
@@ -227,8 +271,9 @@ jobs:
 
   quality-corpus:
     name: "Quality: corpus and distribution"
+    needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 12 # 2x slowest green 5.6 min, run 44200170042.
+    timeout-minutes: 12 # Slowest green 531s + 189s margin, run 46194387105.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -299,7 +344,7 @@ jobs:
       - name: Install dependencies
         run: mix deps.get --check-locked
 
-      # Corpus sync, generator --verify, verdict digests and distribution mutations.
+      # Corpus sync, verdict digests and distribution mutations.
       # Focused tests use separate VMs, preserving the full test --cover --seed 42
       # run in quality-tests. SDK README examples also run against each distributable.
       - name: Run corpus quality stage
@@ -307,8 +352,11 @@ jobs:
 
   quality-tests:
     name: "Quality: seeded coverage suite and performance"
+    needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 20 # 2x slowest green 9.8 min, run 44200170042.
+    timeout-minutes: 20 # Slowest green 875s + 325s margin, run 46160736417.
+    outputs:
+      coverage_matrix: ${{ needs.gate.outputs.coverage_matrix }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -370,12 +418,139 @@ jobs:
         run: scripts/install_sqlite.sh "$SQLITE_VERSION" "$RUNNER_TEMP/bap-sqlite"
 
       - name: Run tests quality stage
-        run: mix quality.tests
+        run: mix quality.tests --export-coverage qualification
+
+      - name: Upload raw coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-seeded
+          path: cover/qualification.coverdata
+          if-no-files-found: error
+          retention-days: 1
+
+  coverage:
+    name: Coverage floor (lane ${{ matrix.lane }})
+    needs: [compatibility, quality-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5 # 5-minute floor for the new assertion-only job until its first green.
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.quality-tests.outputs.coverage_matrix) }}
+    env:
+      MIX_ENV: test
+      # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
+      # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
+      MIX_OS_CONCURRENCY_LOCK: "0"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up BEAM
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ matrix.elixir }}
+          otp-version: ${{ matrix.otp }}
+          version-type: strict
+          install-hex: false
+
+      - name: Refuse BEAM version drift
+        run: scripts/toolchain.sh --installed elixir=${{ matrix.elixir }} erlang=${{ matrix.otp }}
+
+      - name: Install the Hex client pinned by the release action
+        working-directory: ${{ runner.temp }}
+        run: |
+          version="$(curl -fsSL 'https://raw.githubusercontent.com/baselabs/.github/654fcd0ef63daf8e3f79dfeb4ca900adffd0d4e2/.github/actions/hex-publish/hex-version')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test ! -e mix.exs
+          mix local.hex "$version" --force
+
+      - name: Install dependencies
+        run: mix deps.get --check-locked
+
+      - name: Download raw coverage from this lane
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-${{ matrix.lane }}
+          path: cover
+          digest-mismatch: error
+
+      - name: Enforce the configured coverage floor
+        run: mix test.coverage
+
+  conformance-setup:
+    name: Prepare conformance build
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5 # New job; 5-minute floor for dependency setup, compilation and upload.
+    env:
+      MIX_ENV: test
+      # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
+      # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
+      MIX_OS_CONCURRENCY_LOCK: "0"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read toolchain versions
+        id: toolchain
+        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+
+      - name: Set up BEAM
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ steps.toolchain.outputs.elixir }}
+          otp-version: ${{ steps.toolchain.outputs.otp }}
+          version-type: strict
+          install-hex: false
+
+      - name: Refuse BEAM version drift
+        run: scripts/toolchain.sh --installed elixir=${{ steps.toolchain.outputs.elixir }} erlang=${{ steps.toolchain.outputs.otp }}
+
+      - name: Install the Hex client pinned by the release action
+        working-directory: ${{ runner.temp }}
+        run: |
+          version="$(curl -fsSL 'https://raw.githubusercontent.com/baselabs/.github/654fcd0ef63daf8e3f79dfeb4ca900adffd0d4e2/.github/actions/hex-publish/hex-version')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test ! -e mix.exs
+          mix local.hex "$version" --force
+
+      - name: Install dependencies
+        run: mix deps.get --check-locked
+
+      - name: Compile conformance dependencies and test build once
+        run: mix compile --warnings-as-errors
+
+      - name: Archive the conformance build
+        run: tar -cf "$RUNNER_TEMP/conformance-build.tar" deps _build/test
+
+      - name: Upload the conformance build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-build
+          path: ${{ runner.temp }}/conformance-build.tar
+          if-no-files-found: error
+          retention-days: 1
 
   quality-conformance:
-    name: "Quality: conformance verification and mutations"
+    name: "Quality: conformance (${{ matrix.shard }})"
+    needs: conformance-setup
     runs-on: ubuntu-24.04
-    timeout-minutes: 40 # 2x slowest green 20.0 min, run 44308562166.
+    # New shards; 18-minute provisional bound for one third of the old mutation work.
+    # Unsplit stage 1283s including setup, run 46866851908. Previous bound was 40 minutes.
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0, 1, 2, 3]
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -424,20 +599,32 @@ jobs:
       - name: Refuse Node version drift
         run: scripts/toolchain.sh --installed nodejs=${{ steps.toolchain.outputs.nodejs }}
 
-      - name: Install dependencies
-        env:
-          # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this step's mix processes run one at a time.
-          # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
-          MIX_OS_CONCURRENCY_LOCK: "0"
-        run: mix deps.get --check-locked
+      - name: Restore the shared conformance build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: conformance-build
+          path: ${{ runner.temp }}
+          digest-mismatch: error
 
-      - name: Run conformance quality stage
-        run: mix quality.conformance
+      - name: Unpack the shared conformance build
+        run: tar -xf "$RUNNER_TEMP/conformance-build.tar"
+
+      - name: Verify conformance corpora and profiles
+        if: matrix.shard == 0
+        run: mix quality.conformance.profiles
+
+      - name: Run conformance mutation partition
+        if: matrix.shard != 0
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: mix conformance.mutations --partition "$SHARD/$((SHARD_TOTAL - 1))"
 
   quality-mutations:
     name: "Quality: archive, assertion and spec mutations"
+    needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 18 # 2x slowest green 9.0 min, run 44200170042.
+    timeout-minutes: 18 # Slowest green 774s + 306s margin, run 46194387105.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -490,8 +677,9 @@ jobs:
 
   hex-qualification:
     name: Qualify Hex archives
+    needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 15 # No green run yet for this job.
+    timeout-minutes: 5 # 5-minute floor: green 87s + 213s margin, run 46687727410.
     env:
       # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
       # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
@@ -545,7 +733,7 @@ jobs:
     outputs:
       version: ${{ steps.archive.outputs.version }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15 # No green run yet for the archive handoff.
+    timeout-minutes: 10 # Slowest handoff green 273s + 327s margin, run 46736879175.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -639,87 +827,11 @@ jobs:
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/qualified-hex"
 
-  spec-render:
-    name: Spec renders under pinned kramdown-rfc
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; slowest green 0.3 min, run 44103442816.
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Read toolchain versions
-        id: toolchain
-        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
-        with:
-          ruby-version: ${{ steps.toolchain.outputs.ruby }}
-
-      - name: Refuse Ruby version drift
-        run: scripts/toolchain.sh --installed ruby=${{ steps.toolchain.outputs.ruby }}
-
-      # Pin by version AND gem checksum (the A2 amendment: Ruby gem pinned by version+checksum).
-      # The primary .gem is checksum-verified before install; its version-constrained
-      # dependencies resolve from rubygems over TLS (--local cannot resolve them).
-      - name: Install pinned kramdown-rfc 1.7.40
-        run: |
-          curl -fsSLo /tmp/kramdown-rfc.gem https://rubygems.org/downloads/kramdown-rfc-1.7.40.gem
-          echo "6eac9c860c823a1d47c13c47cff04f91f3c6e02f699f9a64800b4bbf15e6989f  /tmp/kramdown-rfc.gem" | sha256sum -c -
-          gem install /tmp/kramdown-rfc.gem
-
-      # The specification carries no YAML front matter (HexDocs printed it as text); kramdown-rfc
-      # needs one, so the render prepends this CI-only header.
-      - name: Render spec/bap-v1.md through kramdown-rfc
-        run: |
-          cat .github/spec-render/bap-v1-front-matter.md spec/bap-v1.md > /tmp/bap-v1.md
-          kramdown-rfc /tmp/bap-v1.md > /tmp/bap-v1.xml
-
-      - name: Rendered output is a nonempty xml2rfc v3 document
-        run: grep -q '<rfc ' /tmp/bap-v1.xml
-
-  cddl-coherence:
-    name: Informative CDDL stays coherent with the corpus
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; slowest green 0.3 min, run 44095693142.
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Read toolchain versions
-        id: toolchain
-        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
-        with:
-          ruby-version: ${{ steps.toolchain.outputs.ruby }}
-
-      - name: Refuse Ruby version drift
-        run: scripts/toolchain.sh --installed ruby=${{ steps.toolchain.outputs.ruby }}
-
-      - name: Install pinned cddl validator 0.12.14 (version + checksum)
-        run: |
-          curl -fsSLo /tmp/cddl.gem https://rubygems.org/downloads/cddl-0.12.14.gem
-          checksum="$(cat scripts/cddl-gem.sha256)"
-          printf '%s  /tmp/cddl.gem\n' "$checksum" | sha256sum -c -
-          gem install /tmp/cddl.gem
-
-      - name: Validate the CDDL source itself
-        run: |
-          ruby -r cddl -e 'CDDL::Parser.new(File.read("spec/cddl/bap-v1.cddl")); puts "cddl parses"'
-
-      - name: Corpus coherence (valid cases parse; invalid exemplars reject)
-        run: ruby scripts/check_cddl_coherence.rb
-
   formal-analysis:
     name: Pinned ProVerif re-run + ledger checks
+    needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 28 # 2x slowest green 13.9 min, run 44305879447; OCaml setup alone varies 4-12 min with or without a cache.
+    timeout-minutes: 28 # Slowest green 1018s + 662s margin, run 46736879175.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -749,25 +861,23 @@ jobs:
         run: opam install proverif.2.05 -y
 
       - name: Run the formal harness
-        run: opam exec -- scripts/run_formal.sh
+        run: opam exec -- scripts/run_formal.sh --proof-only
 
   sdks:
     name: SDK conformance
+    needs: gate
     uses: ./.github/workflows/sdks.yml
-
-  sdk-publish-guard:
-    name: SDK publish guard
-    uses: ./.github/workflows/sdk-publish-guard.yml
 
   dependency-review:
     name: Dependency review
+    needs: gate
     # Every candidate is compared with the default branch in its qualification run.
     uses: ./.github/workflows/dependency-review.yml
 
   attest:
     name: Supply chain
-    needs: [quality-source, quality-corpus, quality-tests, quality-conformance, quality-mutations, package]
-    # Attestation is part of qualification, after every quality stage job.
+    needs: package
+    # Attest only the archive and SBOM produced by package.
     permissions:
       contents: read
       id-token: write
@@ -779,8 +889,9 @@ jobs:
 
   livebooks-local:
     name: livebooks-local
+    needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; green 0.9 min, run 44308562166.
+    timeout-minutes: 5 # 5-minute floor: green 60s + 240s margin, run 46160736417.
     env:
       # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
       # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
@@ -822,27 +933,24 @@ jobs:
   qualified:
     if: always()
     needs:
-      - secret-scan
-      - workflow-syntax
-      - toolchain
+      - gate
       - compatibility
       - quality-source
-      - livebooks-local
       - quality-corpus
       - quality-tests
+      - coverage
+      - conformance-setup
       - quality-conformance
       - quality-mutations
       - hex-qualification
       - package
-      - spec-render
-      - cddl-coherence
       - formal-analysis
       - sdks
-      - sdk-publish-guard
       - dependency-review
       - attest
+      - livebooks-local
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; slowest green 2 sec, run 44200170042.
+    timeout-minutes: 5 # 5-minute floor: green 6s + 294s margin, run 45472527879.
     steps:
       - name: Require every qualification result to succeed
         env:

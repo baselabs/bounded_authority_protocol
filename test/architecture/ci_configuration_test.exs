@@ -78,7 +78,6 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
 
     called = for {_name, %{"uses" => "./" <> path}} <- ci["jobs"], into: MapSet.new(), do: path
     callees = MapSet.new(workflows() -- [@gate | @not_gates])
-    assert MapSet.size(callees) >= 4
     assert called == callees, "ci.yml must call exactly #{inspect(MapSet.to_list(callees))}"
 
     for path <- callees do
@@ -213,7 +212,11 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
                 "${{ needs.verify-provenance.outputs.#{output} }}"
 
               path == @gate and name == "compatibility" ->
-                assert job["needs"] == "toolchain"
+                assert job["needs"] == "gate"
+                "${{ matrix.#{output} }}"
+
+              path == @gate and name == "coverage" ->
+                assert job["needs"] == ["compatibility", "quality-tests"]
                 "${{ matrix.#{output} }}"
 
               tool == "golang" and name in ["go-conformance", "isolated-distribution"] ->
@@ -304,15 +307,10 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
     jobs = read(@gate)["jobs"]
 
     assert jobs["compatibility"]["strategy"]["matrix"] ==
-             "${{ fromJSON(needs.toolchain.outputs.beam_matrix) }}"
+             "${{ fromJSON(needs.gate.outputs.beam_matrix) }}"
 
-    assert jobs["toolchain"]["outputs"]["beam_matrix"] ==
+    assert jobs["gate"]["outputs"]["beam_matrix"] ==
              "${{ steps.compatibility.outputs.matrix }}"
-
-    assert Enum.any?(
-             jobs["toolchain"]["steps"],
-             &(&1["run"] == "scripts/toolchain.sh --self-test")
-           )
 
     outputs = toolchain_outputs()
     lanes = :json.decode(outputs["beam_lanes"])
@@ -371,7 +369,7 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
 
   defp compatibility_matrix do
     outputs = toolchain_outputs()
-    step = Enum.find(read(@gate)["jobs"]["toolchain"]["steps"], &(&1["id"] == "compatibility"))
+    step = Enum.find(read(@gate)["jobs"]["gate"]["steps"], &(&1["id"] == "compatibility"))
 
     assert step["env"] == %{
              "ELIXIR" => "${{ steps.toolchain.outputs.elixir }}",
@@ -389,7 +387,7 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
         ]
       )
 
-    "matrix=" <> matrix = String.trim(output)
+    ["matrix=" <> matrix, "coverage_matrix=" <> _] = String.split(output, "\n", trim: true)
     :json.decode(matrix)
   end
 
@@ -399,11 +397,12 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
     assert Enum.sort(Enum.filter(Map.keys(jobs), &String.starts_with?(&1, "quality-"))) ==
              Enum.sort(@quality_jobs -- ["package"])
 
-    for name <- @quality_jobs do
+    for name <- @quality_jobs -- ["quality-conformance"] do
       stage = String.replace_prefix(name, "quality-", "")
       steps = jobs[name]["steps"]
       assert [step] = Enum.filter(steps, &String.starts_with?(&1["run"] || "", "mix quality"))
-      assert step["run"] == "mix quality.#{stage}"
+      suffix = if name == "quality-tests", do: " --export-coverage qualification", else: ""
+      assert step["run"] == "mix quality.#{stage}#{suffix}"
       refute Map.has_key?(step, "if")
       assert Enum.count(steps, &(&1["run"] == "mix deps.get --check-locked")) == 1
     end
@@ -421,9 +420,9 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
     assert pages["jobs"]["deploy"]["environment"]["name"] == "github-pages"
   end
 
-  test "the attested package passed every quality stage and its archive was checked" do
+  test "attestation consumes the checked archive from its producer" do
     ci = read(@gate)
-    assert MapSet.new(ci["jobs"]["attest"]["needs"]) == MapSet.new(@quality_jobs)
+    assert ci["jobs"]["attest"]["needs"] == "package"
     assert ci["jobs"]["attest"]["with"]["version"] == "${{ needs.package.outputs.version }}"
 
     package = ci["jobs"]["package"]

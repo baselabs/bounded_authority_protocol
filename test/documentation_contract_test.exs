@@ -236,7 +236,7 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
     end
 
     python_steps = YamlElixir.read_from_string!(workflow)["jobs"]["sdks-conformance"]["steps"]
-    candidate_suite = "python -m pytest -c sdks/python/pyproject.toml sdks/python/candidate -q"
+    candidate_suite = "python -m pytest -c sdks/python/pyproject.toml sdks/python/candidate -v"
     assert Enum.any?(python_steps, &(&1["run"] == "python scripts/check_sdk_install.py python"))
     assert Enum.any?(python_steps, &(&1["run"] == candidate_suite))
 

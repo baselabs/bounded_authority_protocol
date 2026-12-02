@@ -23,7 +23,7 @@ grant operational authority by itself.
 ## Publication
 
 - Cross-language verifier SDKs under `sdks/` are unpublished. Each graduates to its own
-  repository on first publication; the `sdk-publish-guard` pre-commit hook and CI job
+  repository on first publication; the SDK publish pre-commit hook and qualification gate
   reject registry-publish infrastructure in this repository. The TypeScript verifier graduated to
   [`baselabs/bounded_authority_protocol_typescript`](https://github.com/baselabs/bounded_authority_protocol_typescript);
   a corpus rotation is a snapshot-bump commit there.
@@ -93,9 +93,16 @@ qualification run: CI starts only on a push to a `kci/<sha>` branch, and `main` 
 exact commit only when the run's last job, `qualified`, is green. Pull requests get no CI run of
 their own; the landing run qualifies them.
 
-- CI runs `mix quality.source`, `mix quality.corpus`, `mix quality.tests`,
-  `mix quality.conformance`, `mix quality.mutations` and `mix quality.package` as separate
-  jobs. The source job runs `mix docs --warnings-as-errors`.
+- The covering command is `mix quality [BASE_REF]`. Run it in the GitHub qualification
+  environment with the toolchains and check tools provisioned by `gate`. It first runs
+  `bash scripts/quality_gate.sh`, the same command as `gate`. Stage new package files so
+  the declaration check can compare the tracked package tree. The base defaults to
+  `origin/main`. The covering command uses the diff from the merge base and includes
+  staged, unstaged, and untracked changes when choosing proofs.
+- The covering command runs the selected `mix quality.*` stages, focused ExUnit files,
+  local Livebook execution, and the ProVerif proof when its inputs change. Changes to shared
+  inputs select every Mix proof stage and local Livebook execution. The source stage builds
+  ExDoc with warnings as errors and checks links in the generated site.
 - Run builds, tests, and documentation generation only in the GitHub qualification run. Use
   source reads, Git, and static checks that compile nothing while preparing the change.
 - Contributors and agents never publish, tag a version, deploy or dispatch a workflow.
@@ -109,3 +116,17 @@ their own; the landing run qualifies them.
   same commit.
 - Do not claim interoperability from self-round-trips. Normative vectors require an independent
   implementation and exact-byte comparison.
+
+### CI-only qualification checks
+
+| Job or step | Reason |
+| --- | --- |
+| `gate` checkout and tool provisioning, compatibility matrix output | Actions supplies full Git history and pinned tools and publishes the BEAM lanes for downstream jobs. Both commands still run the same edit checks. |
+| `compatibility` and `coverage` | Every supported BEAM pair runs the full suite. The coverage jobs enforce the floor independently for each pair and the seeded suite using their Actions artifacts. |
+| `quality-source`, `quality-corpus`, `quality-tests`, `quality-mutations`, `livebooks-local`, and `formal-analysis` outside their covering slices | Qualification runs these proofs unconditionally on the complete candidate. The seeded suite also exports coverage. |
+| `conformance-setup` and `quality-conformance` matrix | The jobs exchange the candidate's compiled build through a same-run artifact. Cell 0 checks corpora and profiles. Cells 1 through 3 partition the complete mutation set. The covering uses the same proof commands without the handoff. |
+| `hex-qualification` and the qualification archive steps of `package` | The pinned Hex action builds the release archives. The package job checks the exact same-run archive, including the checksum, uploads its evidence, and removes the download on every result. |
+| `sdks` reusable workflow | Python dependency and floor audits, installed-consumer checks, closure mutations, unit and conformance runners, and performance checks use resolved SDK environments. Rust documentation, Clippy, audit, path and Git install, tests, and performance require the Rust toolchain. Go vet, consumer install, tests, performance, and advisory scanning require Go builds or the advisory service. Python version lanes and the Python, Rust, and Go isolated-distribution cells exercise their own environments and conditional build/install steps. |
+| `dependency-review` reusable workflow | GitHub compares the candidate with the default branch using its current dependency and advisory data. |
+| `attest` reusable workflow | Build provenance and SBOM attestations require the checked package artifact and GitHub workload identity. |
+| `qualified` | Actions supplies every prerequisite result, including skipped or cancelled jobs, to the final verdict. |

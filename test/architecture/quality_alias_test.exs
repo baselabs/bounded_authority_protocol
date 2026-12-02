@@ -1,25 +1,16 @@
 defmodule BoundedAuthorityProtocol.QualityAliasTest do
   use ExUnit.Case, async: true
 
-  @full_suite {[:quality, :"quality.tests"], "test --cover --seed 42"}
   @fixture_suite {[:quality], "test --cover --seed 42"}
   @quality_stages ~w(quality.source quality.corpus quality.tests quality.conformance quality.mutations quality.package)
   @quality_commands [
-    "format --check-formatted",
     "compile --warnings-as-errors",
-    "architecture",
-    "secrets",
-    "privacy.hooks",
+    "cmd elixir scripts/check_architecture.exs --compiled-only",
     "corpus.sync",
-    "corpus.digests",
     "corpus.verdicts",
-    "corpus.generators",
     "corpus.distribution.mutations",
     "spec.facts",
     "spec.examples",
-    "spec.render",
-    "formal",
-    "credo --strict",
     "verification.performance",
     "chain_archive.performance",
     "test --cover --seed 42",
@@ -31,29 +22,32 @@ defmodule BoundedAuthorityProtocol.QualityAliasTest do
     "release.candidate",
     "chain_archive.mutations",
     "conformance.mutations",
-    "conformance.verify",
-    "local_loopback_http.verify",
-    "role_attestation.verify",
-    "content_assertion.verify",
-    "cmd mix test test/bounded_authority_protocol/action_approval/corpus_test.exs --seed 42",
+    "quality.conformance.profiles",
     "content_assertion.mutations",
     "run --no-start scripts/check_approval_mutations.exs",
     "spec_facts.mutations"
   ]
 
-  test "quality reserves the in-VM test task for the seeded coverage suite" do
-    assert in_vm_tests(Mix.Project.config()[:aliases], project_sources()) == [@full_suite]
+  test "quality runs the covering command in a separate VM from its proof tasks" do
+    assert Mix.Project.config()[:aliases][:quality] == ["cmd bash scripts/quality.sh"]
+    assert in_vm_tests(Mix.Project.config()[:aliases], project_sources()) == []
   end
 
-  test "quality composes each CI stage and preserves every original command exactly once" do
+  test "the proof aliases contain each stage command exactly once" do
     aliases = Mix.Project.config()[:aliases]
-    assert aliases[:quality] == @quality_stages
 
     commands =
       Enum.flat_map(@quality_stages, &Keyword.fetch!(aliases, String.to_existing_atom(&1)))
 
-    assert length(commands) == 34
     assert Enum.frequencies(commands) == Enum.frequencies(@quality_commands)
+
+    assert aliases[:"quality.conformance.profiles"] == [
+             "conformance.verify",
+             "local_loopback_http.verify",
+             "role_attestation.verify",
+             "content_assertion.verify",
+             "cmd mix test test/bounded_authority_protocol/action_approval/corpus_test.exs --seed 42"
+           ]
 
     for stage <- @quality_stages do
       assert BoundedAuthorityProtocol.MixProject.cli()[:preferred_envs][

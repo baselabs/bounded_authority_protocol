@@ -4,7 +4,7 @@ set -euo pipefail
 # check_sdk_publish_infra.sh: single source of truth for the SDK publish guard.
 #
 # Called by scripts/hooks/pre-commit.d/sdk-publish-infra (on staged blobs via stdin) and by the
-# .github/workflows/sdk-publish-guard.yml CI job (on checked-out files via stdin).
+# qualification gate's tree scanner (on checked-out files via stdin).
 # One set of patterns, two callers, so the hook and CI cannot drift apart.
 #
 # Usage:  <content-on-stdin> | check_sdk_publish_infra.sh <path>

@@ -23,8 +23,8 @@ the top-level hook files. This repository keeps its staged SDK publication check
 `scripts/hooks/pre-commit.d/sdk-publish-infra`, using the same checker as its CI backstop.
 
 The standalone `python3 scripts/test_private_identifier_guard.py` tests only the generic files
-with synthetic identifiers and real temporary Git repositories. CI runs it through
-`mix privacy.hooks`, included in `mix quality.source`.
+with synthetic identifiers and real temporary Git repositories. The qualification gate and
+`mix privacy.hooks` both run it.
 
 These hooks check staged bytes and raw pending messages. Before a push, they check each outgoing commit's message and the paths and
 blobs it introduces relative to its parents, along with pushed refs, tags, and terminal objects. Automatic merge, cherry-pick, rebase,

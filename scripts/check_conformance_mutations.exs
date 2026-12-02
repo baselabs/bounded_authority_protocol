@@ -95,60 +95,6 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       to: "  @prefix <<\"BAP1-REQUEST\", 0>>\n",
       target: {"test/conformance/cli_test.exs", "exit 0 on the shipped v2 corpus (in-VM)"}
     },
-    %{
-      # Same-tag domain removed: the cross-tag fall-through compares numerically, so the
-      # integer-bound/float-argument corpus case flips to valid.
-      name: "v2-selector-same-tag-removed",
-      path: "lib/bounded_authority_protocol/v2/selector.ex",
-      from:
-        "  defp lte?(_left, _right), do: false\n\n  defp gte?({:integer, left}, {:integer, right}), do: left >= right\n  defp gte?({:float, left}, {:float, right}), do: left >= right\n  defp gte?(_left, _right), do: false",
-      to:
-        "  defp lte?({_tag, left}, {_other, right}), do: is_number(left) and is_number(right) and left <= right\n\n  defp gte?({:integer, left}, {:integer, right}), do: left >= right\n  defp gte?({:float, left}, {:float, right}), do: left >= right\n  defp gte?({_tag, left}, {_other, right}), do: is_number(left) and is_number(right) and left >= right",
-      target: {"test/conformance/cli_test.exs", "exit 0 on the shipped v2 corpus (in-VM)"}
-    },
-    %{
-      # Kind swap: decoding lte as gte and gte as lte (both clauses swapped, so
-      # range-bearing grants still decode, evaluated under the flipped kind)
-      # flips the exceeded/unmet reject cases.
-      name: "v2-selector-kinds-swapped",
-      path: "lib/bounded_authority_protocol/v2/runtime.ex",
-      from:
-        "      {:ok,\n       %{\n         \"kind\" => {:string, \"lte\"},\n         \"path\" => {:array, path_values},\n         \"value\" => bound\n       }} ->\n        with {:ok, path} <- strings(path_values, bounds.path_segments, bounds.key_bytes),\n             true <- path != [],\n             true <- numeric_bound?(bound),\n             {:ok, _encoded} <- Jcs.encode(bound, bounds) do\n          {:ok, {:lte, path, bound}}\n        else\n          _failure -> {:error, :invalid}\n        end\n\n      {:ok,\n       %{\n         \"kind\" => {:string, \"gte\"},\n         \"path\" => {:array, path_values},\n         \"value\" => bound\n       }} ->\n        with {:ok, path} <- strings(path_values, bounds.path_segments, bounds.key_bytes),\n             true <- path != [],\n             true <- numeric_bound?(bound),\n             {:ok, _encoded} <- Jcs.encode(bound, bounds) do\n          {:ok, {:gte, path, bound}}\n        else\n          _failure -> {:error, :invalid}\n        end",
-      to:
-        "      {:ok,\n       %{\n         \"kind\" => {:string, \"lte\"},\n         \"path\" => {:array, path_values},\n         \"value\" => bound\n       }} ->\n        with {:ok, path} <- strings(path_values, bounds.path_segments, bounds.key_bytes),\n             true <- path != [],\n             true <- numeric_bound?(bound),\n             {:ok, _encoded} <- Jcs.encode(bound, bounds) do\n          {:ok, {:gte, path, bound}}\n        else\n          _failure -> {:error, :invalid}\n        end\n\n      {:ok,\n       %{\n         \"kind\" => {:string, \"gte\"},\n         \"path\" => {:array, path_values},\n         \"value\" => bound\n       }} ->\n        with {:ok, path} <- strings(path_values, bounds.path_segments, bounds.key_bytes),\n             true <- path != [],\n             true <- numeric_bound?(bound),\n             {:ok, _encoded} <- Jcs.encode(bound, bounds) do\n          {:ok, {:lte, path, bound}}\n        else\n          _failure -> {:error, :invalid}\n        end",
-      target: {"test/conformance/cli_test.exs", "exit 0 on the shipped v2 corpus (in-VM)"}
-    },
-    %{
-      # Numeric-bound check dropped at decode: a string lte bound now decodes, so the
-      # non-numeric-bound corpus cases flip to valid.
-      name: "v2-selector-non-numeric-bound-accepted",
-      path: "lib/bounded_authority_protocol/v2/runtime.ex",
-      from:
-        "             true <- path != [],\n             true <- numeric_bound?(bound),\n             {:ok, _encoded} <- Jcs.encode(bound, bounds) do\n          {:ok, {:lte, path, bound}}",
-      to:
-        "             true <- path != [],\n             {:ok, _encoded} <- Jcs.encode(bound, bounds) do\n          {:ok, {:lte, path, bound}}",
-      target: {"test/conformance/cli_test.exs", "exit 0 on the shipped v2 corpus (in-VM)"}
-    },
-    %{
-      # Cross-major downgrade: the v2 grant decode accepting v:1 reddens the cross-major
-      # corpus cases (a v1 grant must stay invalid under v2; no downgrade path).
-      name: "v2-cross-major-grant-v-accepted",
-      path: "lib/bounded_authority_protocol/v2/runtime.ex",
-      from:
-        "         true <- valid_key_id?(key_id, bounds),\n         {:integer, 2} <- payload[\"v\"],\n         {:string, issuer} <- payload[\"iss\"],",
-      to:
-        "         true <- valid_key_id?(key_id, bounds),\n         true <- payload[\"v\"] in [{:integer, 1}, {:integer, 2}],\n         {:string, issuer} <- payload[\"iss\"],",
-      target: {"test/conformance/cli_test.exs", "exit 0 on the shipped v2 corpus (in-VM)"}
-    },
-    %{
-      # Domain-separator downgrade: BAP2-REQUEST\\0 flipped to BAP1 reddens every
-      # request-digest corpus case (the digest is prefix-bound).
-      name: "v2-request-digest-prefix-downgraded",
-      path: "lib/bounded_authority_protocol/v2/request_digest.ex",
-      from: "  @prefix <<\"BAP2-REQUEST\", 0>>\n",
-      to: "  @prefix <<\"BAP1-REQUEST\", 0>>\n",
-      target: {"test/conformance/cli_test.exs", "exit 0 on the shipped v2 corpus (in-VM)"}
-    },
     # --- v3 ES256 suite activation proofs (BAP-22 / spec/bap-v3.md) ------------------
     %{
       # Canonicality: dropping the low-S half-order rule lets the high-S corpus case
@@ -1422,18 +1368,35 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
     "tools"
   ]
 
-  def run do
+  def run(args) do
     # Several targets run the independent Node runners; a different Node can change their verdicts.
     MutationGateSupport.require_tool_node!()
 
     # Every mutation and its own baseline run in their own scratch copies, so they run side by
     # side, one per scheduler. Any survival or failed baseline halts with status 3 and no ok line.
+    mutations = select_mutations!(args)
+
     MutationGateSupport.run_all(
-      @mutations,
+      mutations,
       &run_mutation/1,
-      "conformance mutation gate: ok mutations=#{length(@mutations)}"
+      "conformance mutation gate: ok mutations=#{length(mutations)}"
     )
   end
+
+  defp select_mutations!([]), do: @mutations
+
+  defp select_mutations!(["--partition", spec]) do
+    with [index, total] <- String.split(spec, "/"),
+         {index, ""} <- Integer.parse(index),
+         {total, ""} <- Integer.parse(total),
+         true <- index in 1..total and total in 1..length(@mutations) do
+      @mutations |> Enum.drop(index - 1) |> Enum.take_every(total)
+    else
+      _ -> raise "expected a nonempty conformance mutation partition INDEX/TOTAL, got #{spec}"
+    end
+  end
+
+  defp select_mutations!(_), do: raise("usage: mix conformance.mutations [--partition INDEX/TOTAL]")
 
   defp run_mutation(mutation) do
     baseline_green!(mutation)
@@ -1523,4 +1486,4 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
   end
 end
 
-BoundedAuthorityProtocol.ConformanceMutationGate.run()
+BoundedAuthorityProtocol.ConformanceMutationGate.run(System.argv())

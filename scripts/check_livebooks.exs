@@ -4,6 +4,21 @@ defmodule BoundedAuthorityProtocol.LivebookCheck do
   @package :bounded_authority_protocol
   @output "<!-- livebook:{\"output\":true} -->"
 
+  def main(["--source-only"]) do
+    root = File.cwd!()
+
+    for {name, entry} <- Enum.sort(registry!(root)) do
+      {path, cells} = notebook!(root, name, entry["outputs"])
+
+      for cell <- cells do
+        Code.string_to_quoted!(cell.code, file: path, line: cell.line)
+        Code.string_to_quoted!(cell.expected, file: path)
+      end
+
+      IO.puts("LIVEBOOK_SOURCE_PASS #{name}")
+    end
+  end
+
   def main([mode]) when mode in ["--local", "--published"] do
     root = File.cwd!()
     registry = registry!(root)
@@ -42,15 +57,8 @@ defmodule BoundedAuthorityProtocol.LivebookCheck do
   end
 
   def main(["--notebook", root, name, mode, count]) when mode in ["--local", "--published"] do
-    path = Path.join([root, "documentation/tutorials/notebooks", name])
-    source = File.read!(path)
-    cells = parse!(source, String.to_integer(count))
+    {path, cells} = notebook!(root, name, String.to_integer(count))
     version = version!(root)
-    expected_setup = "Mix.install([{:bounded_authority_protocol, \"== #{version}\"}])"
-
-    unless String.trim(hd(cells).code) == expected_setup do
-      raise "#{path}: setup must install exactly the registry-facing version #{version}"
-    end
 
     setup =
       if mode == "--local" do
@@ -68,7 +76,21 @@ defmodule BoundedAuthorityProtocol.LivebookCheck do
     IO.puts("LIVEBOOK_PASS #{name} outputs=#{count} mode=#{mode}")
   end
 
-  def main(_), do: raise("usage: elixir scripts/check_livebooks.exs --local | --published")
+  def main(_),
+    do: raise("usage: elixir scripts/check_livebooks.exs --source-only | --local | --published")
+
+  defp notebook!(root, name, count) do
+    path = Path.join([root, "documentation/tutorials/notebooks", name])
+    cells = path |> File.read!() |> parse!(count)
+    version = version!(root)
+    expected_setup = "Mix.install([{:bounded_authority_protocol, \"== #{version}\"}])"
+
+    unless String.trim(hd(cells).code) == expected_setup do
+      raise "#{path}: setup must install exactly the registry-facing version #{version}"
+    end
+
+    {path, cells}
+  end
 
   def registry!(root) do
     registry =

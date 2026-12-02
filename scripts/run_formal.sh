@@ -19,6 +19,7 @@ SUMMARY=spec/formal/expected-summary.txt
 LEDGER=spec/formal/FINDINGS.md
 MAP=documentation/topics/implementers/requirement-map.md
 
+check_proof() (
 fail=0
 
 if ! command -v proverif >/dev/null 2>&1; then
@@ -60,7 +61,10 @@ else
     [ "$?" -eq 1 ]
   fi
 fi
+exit "$fail"
+)
 
+check_source() (
 # --- 2. REQ-id coverage --------------------------------------------------------
 map_ids=$(grep -o 'REQ1-[A-Z0-9]*-[a-z0-9-]*' "$MAP" | sort -u)
 # The pinned annotation set: the verifier steps whose requirement mapping is load-bearing for
@@ -118,5 +122,12 @@ print(f"run_formal: ledger ok ({len(entries)} findings, all terminally dispositi
 if escalated:
     print(f"run_formal: *** {escalated} ESCALATED finding(s): BLOCKS the program done-claim until the owner rules (SECURITY.md routing) ***", file=sys.stderr)
 PYEOF
+exit "$missing"
+)
 
-exit $((fail + missing))
+case "${1:-}" in
+  --source-only) check_source ;;
+  --proof-only) check_proof ;;
+  "") check_source && check_proof ;;
+  *) echo "usage: scripts/run_formal.sh [--source-only|--proof-only]" >&2; exit 2 ;;
+esac

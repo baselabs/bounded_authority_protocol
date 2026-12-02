@@ -4,7 +4,7 @@ test_file =
   Path.expand("../test/bounded_authority_protocol/content_assertion/corpus_test.exs", __DIR__)
 
 code = """
-ExUnit.start(autorun: false, seed: 42)
+ExUnit.start(autorun: false, seed: 42, trace: System.get_env("BAP_TEST_PROGRESS") == "1")
 Code.require_file(#{inspect(test_file)})
 result = ExUnit.run()
 if result.failures != 0 or result.total != 5, do: System.halt(1)

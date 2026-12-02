@@ -24,4 +24,24 @@ exclude =
     []
   end
 
-ExUnit.start(exclude: exclude)
+defmodule BoundedAuthorityProtocol.TestProgress do
+  use GenServer
+
+  @impl true
+  def init(_options), do: {:ok, nil}
+
+  @impl true
+  def handle_cast({:test_started, test}, state) do
+    IO.puts("Running #{inspect(test.module)}.#{test.name}")
+    {:noreply, state}
+  end
+
+  def handle_cast(_event, state), do: {:noreply, state}
+end
+
+formatters =
+  if System.get_env("BAP_TEST_PROGRESS") == "1",
+    do: [BoundedAuthorityProtocol.TestProgress, ExUnit.CLIFormatter],
+    else: [ExUnit.CLIFormatter]
+
+ExUnit.start(exclude: exclude, formatters: formatters)

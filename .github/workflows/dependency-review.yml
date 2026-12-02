@@ -16,7 +16,7 @@ jobs:
   dependency-review:
     name: Vulnerability and license review
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; slowest green 0.2 min, run 44145068716.
+    timeout-minutes: 5 # 5-minute floor: green 14s + 286s margin, run 45453567168.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

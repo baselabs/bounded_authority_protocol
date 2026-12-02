@@ -24,10 +24,10 @@ Before submitting a change:
 
 ## Build and test
 
-CI runs `mix quality.source`, `mix quality.corpus`, `mix quality.tests`,
-`mix quality.conformance`, `mix quality.mutations` and `mix quality.package` as separate jobs.
-The source job runs `mix docs --warnings-as-errors` and checks generated links. Run builds
-and tests in the GitHub qualification run.
+Run the covering command `mix quality [BASE_REF]` in the GitHub qualification environment.
+It runs the edit checks and selects proofs from the changed paths. The `gate` job runs the
+same edit checks before qualification starts the full proof jobs. See the Build and test
+section of `AGENTS.md` for the command's inputs and qualification-only checks.
 
 Application-profile changes also update their normative specification, certified corpus and digest,
 every implementation (Elixir, the three SDKs here, and the TypeScript verifier in its own
@@ -41,7 +41,7 @@ The Mix requirement, source config, `.tool-versions`, and CI lanes move together
 CI reads exact toolchains from `.tool-versions` through `scripts/toolchain.sh`. The first
 version on each line is the asdf default. Later versions are compatibility lanes.
 The reader checks installed tools with `--installed`. The Linux qualification runs every
-supported Erlang/OTP major and all six quality stages.
+supported Erlang/OTP major and all quality stages.
 
 The Go lane follows `sdks/go/go.mod` and the Rust default follows `sdks/rust/rust-toolchain.toml`.
 Windows contributors use WSL2 and clone inside its Linux filesystem. The full quality stages

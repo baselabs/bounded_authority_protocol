@@ -23,7 +23,7 @@ jobs:
   attest:
     name: Attest trusted package
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; slowest green 0.3 min, run 44095050166.
+    timeout-minutes: 5 # 5-minute floor: green 19s + 281s margin, run 44095050166.
     permissions:
       contents: read
       id-token: write

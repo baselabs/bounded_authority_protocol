@@ -22,7 +22,7 @@ jobs:
   sdks-conformance:
     name: Cross-language SDK conformance (Python)
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; green 1.3 min, run 44308562166.
+    timeout-minutes: 5 # 5-minute floor: green 96s + 204s margin, run 46687727410.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,31 +74,11 @@ jobs:
       - name: "Python: closure removal must fail"
         run: python scripts/check_sdk_closures.py python
 
-      - name: "Python: typecheck (mypy --strict)"
-        run: mypy src/
-        working-directory: sdks/python
-
-      - name: "Python: typecheck verifier package (Pyright strict)"
-        run: uvx --from pyright==1.1.408 pyright --pythonpath .venv/bin/python
-        working-directory: sdks/python
-
-      - name: "Python: lint"
-        run: ruff check src/ tests/ tools/ examples/ candidate/
-        working-directory: sdks/python
-
-      - name: "Python: purity check"
-        run: python tools/purity_check.py
-        working-directory: sdks/python
-
-      - name: "Python: license check"
-        run: python tools/license_check.py
-        working-directory: sdks/python
-
       - name: "Python: documented empty-project consumer"
         run: python scripts/check_sdk_install.py python
 
       - name: "Python: unit + permissiveness tests"
-        run: python -m pytest tests/ -q
+        run: python -m pytest tests/ -v
         working-directory: sdks/python
 
       - name: "Python: conformance (283 + census)"
@@ -114,12 +94,12 @@ jobs:
         working-directory: sdks/python
 
       - name: "Python: source candidate profiles and approval example"
-        run: python -m pytest -c sdks/python/pyproject.toml sdks/python/candidate -q
+        run: python -m pytest -c sdks/python/pyproject.toml sdks/python/candidate -v
 
   python-compatibility:
     name: Python compatibility (lane ${{ matrix.lane }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 5 # 5-minute floor: lane 0 58s + 242s (46866851908), lane 1 64s + 236s (46687727410).
     strategy:
       matrix:
         lane: [0, 1]
@@ -143,7 +123,7 @@ jobs:
         run: uv sync --locked --python "$(command -v python)"
         working-directory: sdks/python
       - name: Verify released and candidate profiles
-        run: sdks/python/.venv/bin/python -m pytest -c sdks/python/pyproject.toml sdks/python/tests sdks/python/candidate -q
+        run: sdks/python/.venv/bin/python -m pytest -c sdks/python/pyproject.toml sdks/python/tests sdks/python/candidate -v
       - name: Enforce approval verification p99
         run: sdks/python/.venv/bin/python sdks/python/candidate/benchmark_approval.py
 
@@ -156,7 +136,7 @@ jobs:
   rust-conformance:
     name: Cross-language SDK conformance (Rust MSRV 1.88)
     runs-on: ubuntu-24.04
-    timeout-minutes: 8 # 2x green 3.8 min, run 44308562166.
+    timeout-minutes: 8 # Slowest green 325s + 155s margin, run 46866851908.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -201,10 +181,6 @@ jobs:
       - name: "Rust: documented path and Git consumers"
         run: python3 scripts/check_sdk_install.py rust
 
-      - name: fmt
-        run: cargo fmt --check
-        working-directory: sdks/rust
-
       - name: clippy
         run: cargo clippy --locked --all-targets -- -D warnings
         working-directory: sdks/rust
@@ -228,14 +204,6 @@ jobs:
         run: cargo test --locked --release --lib approval_verification_p99 -- --ignored --nocapture
         working-directory: sdks/rust
 
-      - name: purity check
-        run: bash tools/purity_check.sh
-        working-directory: sdks/rust
-
-      - name: license check
-        run: bash tools/license_check.sh
-        working-directory: sdks/rust
-
   # Go runs as its own job in the same call. The go.mod floor (1.25) is the
   # CI-tested floor: this job installs exactly its .0 release, mirroring the Rust
   # MSRV pattern. Zero runtime dependencies means no go.sum to lock; `go vet` +
@@ -246,7 +214,7 @@ jobs:
   go-conformance:
     name: Cross-language SDK conformance (Go 1.25)
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; green 0.7 min, run 44308562166.
+    timeout-minutes: 5 # 5-minute floor: green 52s + 248s margin, run 46687727410.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -288,18 +256,12 @@ jobs:
       - name: "Go: documented empty-project consumer"
         run: python3 scripts/check_sdk_install.py go
 
-      - name: gofmt
-        run: |
-          unformatted="$(gofmt -l .)"
-          test -z "$unformatted"
-        working-directory: sdks/go
-
       - name: vet
         run: go vet ./...
         working-directory: sdks/go
 
       - name: unit + permissiveness + conformance (283 + 268 + 292 + census)
-        run: go test ./...
+        run: go test -v ./...
         working-directory: sdks/go
 
       - name: Verify source candidate corpora
@@ -310,20 +272,12 @@ jobs:
         run: go test -run '^TestApprovalP99$' -count=1 -v -args -approval-p99
         working-directory: sdks/go
 
-      - name: purity check
-        run: bash tools/purity_check.sh
-        working-directory: sdks/go
-
-      - name: license check
-        run: bash tools/license_check.sh
-        working-directory: sdks/go
-
   # Audit the complete module set, including stdlib, on a supported patched toolchain.
   # The separate conformance job above still proves the declared Go 1.25 floor.
   go-advisories:
     name: Go module advisories
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor; slowest green 0.6 min, run 44095267479.
+    timeout-minutes: 5 # 5-minute floor: green 36s + 264s margin, run 45871419358.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -350,7 +304,7 @@ jobs:
   isolated-distribution:
     name: Isolated SDK and unpacked package (${{ matrix.sdk }})
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.timeout }} # Rust: 2x 4.1 min, run 44138809033; Python/Go: 5-minute floor, 2.0/1.0 min, run 44095693142.
+    timeout-minutes: ${{ matrix.timeout }} # Rust 245s + 295s (44138809033), Python 142s + 158s (46014367606), Go 69s + 231s (46320432592).
     strategy:
       fail-fast: false
       matrix:
