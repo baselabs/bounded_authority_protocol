@@ -2,7 +2,7 @@
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
-bash scripts/quality_gate.sh
+python3 scripts/covering_parity.py gate
 
 if (( $# > 1 )); then
   echo 'usage: mix quality [BASE_REF]' >&2

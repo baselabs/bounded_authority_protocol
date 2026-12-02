@@ -95,9 +95,9 @@ their own; the landing run qualifies them.
 
 - The covering command is `mix quality [BASE_REF]`. Run it in the GitHub qualification
   environment with the toolchains and check tools provisioned by `gate`. It first runs
-  `bash scripts/quality_gate.sh`, the same command as `gate`. Stage new package files so
-  the declaration check can compare the tracked package tree. The base defaults to
-  `origin/main`. The covering command uses the diff from the merge base and includes
+  `python3 scripts/covering_parity.py gate` to execute the declared edit checks. Stage new
+  package files so the declaration check can compare the tracked package tree. The base
+  defaults to `origin/main`. The covering command uses the diff from the merge base and includes
   staged, unstaged, and untracked changes when choosing proofs.
 - The covering command runs the selected `mix quality.*` stages, focused ExUnit files,
   local Livebook execution, and the ProVerif proof when its inputs change. Changes to shared
@@ -117,4 +117,4 @@ their own; the landing run qualifies them.
 - Do not claim interoperability from self-round-trips. Normative vectors require an independent
   implementation and exact-byte comparison.
 
-The [covering declaration](.github/covering.toml) lists the shared gate and CI-only steps.
+The [covering declaration](.github/covering.toml) lists the shared checks and CI-only gate steps.

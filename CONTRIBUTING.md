@@ -25,9 +25,9 @@ Before submitting a change:
 ## Build and test
 
 Run the covering command `mix quality [BASE_REF]` in the GitHub qualification environment.
-It runs the edit checks and selects proofs from the changed paths. The `gate` job runs the
-same edit checks before qualification starts the full proof jobs. The [covering declaration]
-lists the shared gate and CI-only steps.
+It runs the edit checks through the [covering declaration], then selects proofs from changed
+paths. Use Python 3.11 or later with PyYAML for the parity check. The `gate` job runs the same
+edit checks before qualification starts the full proof jobs.
 
 [covering declaration]:
   https://github.com/baselabs/bounded_authority_protocol/blob/main/.github/covering.toml
