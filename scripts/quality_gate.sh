@@ -69,9 +69,10 @@ run go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 (
   cd sdks/python
   run uv lock --check
-  run uv run --locked --no-install-project ruff check src/ tests/ tools/ examples/ candidate/
-  run uv run --locked --no-install-project mypy src/
+  run uv sync --locked
+  run .venv/bin/ruff check src/ tests/ tools/ examples/ candidate/
+  run .venv/bin/mypy src/
   run uvx --from pyright==1.1.408 pyright --pythonpath .venv/bin/python
-  run python3 tools/purity_check.py
-  run uv run --locked --no-install-project python tools/license_check.py
+  run .venv/bin/python tools/purity_check.py
+  run .venv/bin/python tools/license_check.py
 )
