@@ -7,7 +7,8 @@ alias BoundedAuthorityProtocol.ArchitectureGate
     strict: [root: :string, skip_compiled: :boolean, compiled_only: :boolean]
   )
 
-if arguments != [] or invalid != [] or (options[:skip_compiled] == true and options[:compiled_only]) do
+if arguments != [] or invalid != [] or
+     (options[:skip_compiled] == true and options[:compiled_only]) do
   IO.puts(
     :stderr,
     "usage: elixir scripts/check_architecture.exs [--root PATH] [--skip-compiled | --compiled-only]"

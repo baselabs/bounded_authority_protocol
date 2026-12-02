@@ -1396,7 +1396,8 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
     end
   end
 
-  defp select_mutations!(_), do: raise("usage: mix conformance.mutations [--partition INDEX/TOTAL]")
+  defp select_mutations!(_),
+    do: raise("usage: mix conformance.mutations [--partition INDEX/TOTAL]")
 
   defp run_mutation(mutation) do
     baseline_green!(mutation)
