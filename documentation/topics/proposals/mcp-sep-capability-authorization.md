@@ -120,7 +120,7 @@ extension requires, none of which this draft performs:
    ([SEP-2133](https://modelcontextprotocol.io/seps/2133-extensions) § Creation), plus a sponsor.
 3. Extensions-Track SEP review and acceptance by the MCP Core Maintainers.
 4. IANA registration of the `ba_*` / `ba+*` names (coordinated with the Bounded Authority Protocol's
-   BAP-12 roadmap row; the names are currently reserved under the `ba_` / `ba+` collision-avoidance
+   registration at its first external submission; the names are currently reserved under the `ba_` / `ba+` collision-avoidance
    prefix, unregistered).
 5. On acceptance, a PR adding the `.mdx` to `modelcontextprotocol/ext-auth`.
 
