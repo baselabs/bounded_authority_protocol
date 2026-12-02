@@ -16,7 +16,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
       elixir: "~> 1.18",
       deps: deps(),
       package: package(),
-      docs: qualified_docs(docs(), System.get_env("HEX_DOCS_SOURCE_REF")),
+      docs: docs(),
       aliases: aliases(),
       escript: [
         main_module: BoundedAuthorityProtocol.Conformance.Cli.Main,
@@ -208,12 +208,6 @@ defmodule BoundedAuthorityProtocol.MixProject do
     ]
   end
 
-  # Keep HTML and the Markdown formatter that emits llms.txt when a source ref is supplied.
-  defp qualified_docs(docs, nil), do: docs
-
-  defp qualified_docs(docs, source_ref),
-    do: Keyword.merge(docs, source_ref: source_ref, formatters: ["html", "markdown"])
-
   # HexDocs reading path: start here, then guides, then reference, then the normative specs.
   # The extras order is the sidebar order inside each group.
   defp docs do
@@ -221,6 +215,8 @@ defmodule BoundedAuthorityProtocol.MixProject do
       main: "readme",
       assets: %{"spec/profiles" => "profiles"},
       source_ref: "baselabs_bounded_authority_protocol-v#{@version}",
+      # The Markdown formatter emits llms.txt beside the HTML.
+      formatters: ["html", "markdown"],
       source_url: @source_url,
       # The API stability page names the excluded internals; they are hidden, so never link them.
       skip_code_autolink_to: [
