@@ -207,11 +207,11 @@ defmodule BoundedAuthorityProtocol.MixProject do
     ]
   end
 
-  # Release qualification builds the HTML docs with source links to the qualified commit.
+  # Keep HTML and the Markdown formatter that emits llms.txt when a source ref is supplied.
   defp qualified_docs(docs, nil), do: docs
 
   defp qualified_docs(docs, source_ref),
-    do: Keyword.merge(docs, source_ref: source_ref, formatters: ["html"])
+    do: Keyword.merge(docs, source_ref: source_ref, formatters: ["html", "markdown"])
 
   # HexDocs reading path: start here, then guides, then reference, then the normative specs.
   # The extras order is the sidebar order inside each group.
