@@ -47,16 +47,18 @@ its own.
 
 ## Corpus updates
 
-The SDK vendors certified snapshots of the v1, v2, and v3 corpora and the local-loopback, role-attestation, content-assertion,
-producer-canonicality, selector-float-zero, and strict-Ed25519 corpora, runs them in CI, and asserts each `index.json` SHA-256
-at load. The separately published verifier qualifies ES256 content assertions, action approval and holder custody with the
-exact 1.5.0 indexes before the Hex release. Use the
-[verifier's release documentation](https://baselabs.github.io/bounded_authority_protocol_typescript/api/) to confirm the SDK
-version that supports your chosen profile. On corpus rotation, update the SDK's bound snapshot and verify the load-time pins.
+The SDK vendors certified snapshots for contract-majors 1, 2, and 3, the local-loopback,
+role-attestation, and content-assertion profiles, and the producer-canonicality,
+selector-float-zero, and strict-Ed25519 corpora. CI runs them and the loader checks each
+`index.json` SHA-256 digest.
 
-Erratum 3 (producer canonicality) is implemented since release 0.8.0: compact assembly and
-anchored-export encoding (for every profile it implements) refuse a non-canonical signature,
-and the package runs the `bap-producer-canonicality/1` corpus. No verification verdict changes.
+The separately published verifier also qualifies ES256 content assertions, action approval,
+and holder custody against their certified indexes. Check
+[the verifier's release documentation](https://baselabs.github.io/bounded_authority_protocol_typescript/api/)
+for profile support. On corpus rotation, update the SDK snapshot and check the load-time pins.
+
+Compact assembly and anchored-export encoding refuse noncanonical signatures under erratum 3.
+The SDK checks that rule with the `bap-producer-canonicality/1` corpus.
 
 Erratum 6 (selector float zero) is covered by the certified
 `bap-selector-float-zero/1` corpus (161 cases). It covers float-tagged zero rejection on grant
