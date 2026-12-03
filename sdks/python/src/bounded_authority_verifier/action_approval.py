@@ -43,7 +43,6 @@ from .content_assertion import (
 from .ed25519 import _ed25519_verify, torsion_free
 from .error import InvalidError, _fail, _unwrap
 from .facts import ContentAssertionFacts, _Facts
-from .jwk import thumbprint_digest_unchecked
 from .v1 import HistoricalPublicKey
 
 
@@ -289,13 +288,9 @@ def _snapshot(
         start = _time(key.valid_from, b)
         if key.valid_before is not None and _time(key.valid_before, b) <= start:
             _fail()
-        if suite is Suite.EDDSA:
-            # torsion_free includes key acceptance, so the hash needs no second decode.
-            if not torsion_free(raw_key):
-                _fail()
-            fingerprint = _unwrap(thumbprint_digest_unchecked(raw_key))
-        else:
-            fingerprint = _fingerprint(raw_key, _ES256)
+        if suite is Suite.EDDSA and not torsion_free(raw_key):
+            _fail()
+        fingerprint = _fingerprint(raw_key, _EDDSA if suite is Suite.EDDSA else _ES256)
         admitted[key.key_id] = (entry, raw_key, fingerprint)
     return admitted
 

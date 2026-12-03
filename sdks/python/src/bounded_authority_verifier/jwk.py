@@ -163,13 +163,6 @@ def public_key_thumbprint_raw(raw_key: bytes) -> Result[bytes]:
         return err()
 
 
-def _thumbprint_from_raw_key(raw_key: bytes) -> bytes:
-    jwk = OkpPublic(
-        crv="Ed25519", kty="OKP", x=_unwrap(utf8_str(_unwrap(base64url_encode(raw_key))))
-    )
-    return _unwrap(sha256(_thumbprint_preimage_unchecked(jwk)))
-
-
 def thumbprint_digest_unchecked(raw_key: bytes) -> Result[bytes]:
     """Raw 32-byte thumbprint of a 32-byte key with NO key acceptance: a pure hash.
 
@@ -178,6 +171,9 @@ def thumbprint_digest_unchecked(raw_key: bytes) -> Result[bytes]:
     try:
         raw_key = _bytes(raw_key)
         _require(len(raw_key) == 32, "jwk: public key width")
-        return Ok(_thumbprint_from_raw_key(raw_key))
+        jwk = OkpPublic(
+            crv="Ed25519", kty="OKP", x=_unwrap(utf8_str(_unwrap(base64url_encode(raw_key))))
+        )
+        return Ok(_unwrap(sha256(_thumbprint_preimage_unchecked(jwk))))
     except InvalidError:
         return err()
