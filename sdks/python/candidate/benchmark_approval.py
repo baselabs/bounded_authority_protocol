@@ -1,7 +1,7 @@
 """CI performance gate for candidate approval verification.
 
-The gate times the bounded parse, digest and verify path. Snapshot admission is host-state cost:
-it is timed on its own, subtracted from each sample, and reported separately with the full call.
+The gate times the bounded parse, digest and verify path. It measures snapshot admission
+inside each call and reports both admission and the full call separately.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import platform
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from importlib.metadata import distribution
 from pathlib import Path
@@ -32,10 +32,7 @@ from bounded_authority_verifier.action_approval import (
     Suite,
     TrustEntry,
     TrustSnapshot,
-    VerifiedApprovalFacts,
-    _snapshot,
-    verify_approval_eddsa,
-    verify_approval_es256,
+    _verify,
 )
 from bounded_authority_verifier.approval_record import (
     PROFILE,
@@ -44,6 +41,7 @@ from bounded_authority_verifier.approval_record import (
     RecordBounds,
     encode_record,
 )
+from bounded_authority_verifier.content_assertion import _EDDSA, _ES256
 from bounded_authority_verifier.error import _unwrap
 
 WARMUP = 30
@@ -111,12 +109,12 @@ def benchmark(suite: Suite, *, at_cap: bool) -> bool:
     count = WARMUP + SAMPLES
     offset = (int(suite is Suite.ES256) * 2 + int(at_cap)) * count
     cases = tuple(build_case(suite, i, at_cap=at_cap) for i in range(offset, offset + count))
-    verify: Callable[[bytes, bytes, ApprovalContext], VerifiedApprovalFacts | Diagnostic]
-    verify = verify_approval_eddsa if suite is Suite.EDDSA else verify_approval_es256
+    carrier = _EDDSA if suite is Suite.EDDSA else _ES256
     admitted_ns: list[int] = []
     predicate_ns: list[int] = []
     verification_ns: list[int] = []
     call_ns: list[int] = []
+    admission_marks: list[int] = []
     revoked_keys = frozenset({("old-key", bytes(32))})
     observed_events = frozenset({("image-index", "reviewer", "previous-event")})
 
@@ -126,18 +124,28 @@ def benchmark(suite: Suite, *, at_cap: bool) -> bool:
     def is_replayed(domain: str, issuer: str, event: str) -> bool:
         return (domain, issuer, event) in observed_events
 
-    for index, case in enumerate(cases):
-        ctx = case.context
-        start = perf_counter_ns()
-        result = verify(case.wire, case.compact, ctx)
-        full = perf_counter_ns() - start
-        assert isinstance(result, VerifiedApprovalFacts), result
+    def mark_admission() -> None:
+        admission_marks.append(perf_counter_ns())
 
+    for index, case in enumerate(cases):
+        admission_marks.clear()
         start = perf_counter_ns()
-        entries = _snapshot(ctx.snapshot, suite, ctx.trust_domain, ctx.bounds, ctx.record_bounds)
-        admitted = perf_counter_ns() - start
-        entry, fingerprint = entries[result.assertion.attestor_key_id]
-        identity = result.trust_domain, result.assertion.iss, result.assertion.jti
+        result = _verify(
+            case.wire,
+            case.compact,
+            case.context,
+            suite,
+            carrier,
+            _admission_boundary=mark_admission,
+        )
+        full = perf_counter_ns() - start
+        assert not isinstance(result, Diagnostic), result
+
+        admission_start, admission_end = admission_marks
+        admitted = admission_end - admission_start
+        facts, entry = result
+        fingerprint = facts.assertion.attestor_key_fingerprint
+        identity = facts.trust_domain, facts.assertion.iss, facts.assertion.jti
         start = perf_counter_ns()
         revoked = is_revoked(entry, fingerprint)
         replayed = is_replayed(*identity)
@@ -149,18 +157,18 @@ def benchmark(suite: Suite, *, at_cap: bool) -> bool:
             admitted_ns.append(admitted)
             predicate_ns.append(predicates)
 
-    full_p99 = p99(verification_ns)
+    verification_p99 = p99(verification_ns)
     label = "encoded-cap" if at_cap else "500x64"
     sizes = [len(case.wire) for case in cases]
     print(
         f"{suite.value} {label} record_bytes_min={min(sizes)} record_bytes_max={max(sizes)} "
-        f"verification_p99_ms={full_p99 / 1e6:.3f} "
+        f"verification_p99_ms={verification_p99 / 1e6:.3f} "
         f"call_with_admission_p99_ms={p99(call_ns) / 1e6:.3f} "
         f"snapshot_admission_p99_ms={p99(admitted_ns) / 1e6:.3f} "
         f"host_predicates_p99_ms={p99(predicate_ns) / 1e6:.3f}",
         flush=True,
     )
-    return full_p99 <= P99_LIMIT_NS
+    return verification_p99 <= P99_LIMIT_NS
 
 
 def main() -> None:

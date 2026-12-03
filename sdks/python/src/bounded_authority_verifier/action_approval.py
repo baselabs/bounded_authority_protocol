@@ -8,14 +8,16 @@ from enum import Enum, StrEnum
 from hmac import compare_digest
 from typing import Literal, ParamSpec
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey as _Ed25519PublicKey
+
 from .approval_record import (
     PROFILE,
     PROFILE_DIGEST,
     ApprovalRecord,
     RecordBounds,
+    _check_resource_count,
     _decode,
     _limits,
-    _resource_bytes,
     _text,
     _width,
 )
@@ -38,9 +40,10 @@ from .content_assertion import (
     _verified_facts,
     content_digest,
 )
-from .ed25519 import torsion_free
+from .ed25519 import _ed25519_verify
 from .error import InvalidError, _fail, _unwrap
 from .facts import ContentAssertionFacts, _Facts
+from .jwk import _torsion_free_thumbprint
 from .v1 import HistoricalPublicKey
 
 
@@ -223,7 +226,7 @@ def _time(value: int, bounds: Bounds) -> int:
     return _integer(value, bounds)
 
 
-def _context(context: ApprovalContext, bounds: Bounds, limits: RecordBounds) -> tuple[bytes, ...]:
+def _context(context: ApprovalContext, bounds: Bounds, limits: RecordBounds) -> tuple[str, ...]:
     identifier_limit = _unwrap(bounds.resolve("identifier_bytes"))
     _text(context.trust_domain, identifier_limit)
     _text(context.audience, identifier_limit)
@@ -233,7 +236,10 @@ def _context(context: ApprovalContext, bounds: Bounds, limits: RecordBounds) -> 
     _width(context.revision_digest)
     _text(context.subject, limits.string_bytes)
     _text(context.action, limits.string_bytes)
-    resources = _resource_bytes(context.resources, limits)
+    resources = context.resources
+    _check_resource_count(resources, limits)
+    for resource in resources:
+        _text(resource, limits.string_bytes)
     if len(set(resources)) != len(resources):
         _fail()
     _roles(context.roles, limits.string_bytes, nonempty=True)
@@ -243,12 +249,16 @@ def _context(context: ApprovalContext, bounds: Bounds, limits: RecordBounds) -> 
             _fail()
     if context.max_active is not None and _time(context.max_active, bounds) < 0:
         _fail()
+    # For valid UTF-8, scalar order is byte order (RFC 3629 §1).
     return tuple(sorted(resources))
+
+
+_AdmittedEntry = tuple[TrustEntry, bytes, bytes]
 
 
 def _snapshot(
     snapshot: TrustSnapshot | None, suite: Suite, domain: str, b: Bounds, limits: RecordBounds
-) -> dict[str, tuple[TrustEntry, bytes]]:
+) -> dict[str, _AdmittedEntry]:
     if type(snapshot) is not TrustSnapshot or not all(
         hasattr(snapshot, name) for name in _SNAPSHOT_FIELDS
     ):
@@ -261,7 +271,7 @@ def _snapshot(
     if snapshot.trust_domain != domain or type(snapshot.entries) is not tuple:
         _fail()
     _time(snapshot.as_of, b)
-    admitted: dict[str, tuple[TrustEntry, bytes]] = {}
+    admitted: dict[str, _AdmittedEntry] = {}
     for entry in snapshot.entries:
         if type(entry) is not TrustEntry or not all(hasattr(entry, name) for name in _ENTRY_FIELDS):
             _fail()
@@ -273,31 +283,41 @@ def _snapshot(
         _text(entry.issuer, identifier_limit)
         _identifier(entry.issuer, b)
         _roles(entry.roles, limits.string_bytes)
-        if key.key_id in admitted or type(key.public_key) is not bytes:
+        raw_key = key.public_key
+        if key.key_id in admitted or type(raw_key) is not bytes:
             _fail()
         start = _time(key.valid_from, b)
         if key.valid_before is not None and _time(key.valid_before, b) <= start:
             _fail()
-        if suite is Suite.EDDSA and not torsion_free(key.public_key):
-            _fail()
-        fingerprint = _fingerprint(key.public_key, _EDDSA if suite is Suite.EDDSA else _ES256)
-        admitted[key.key_id] = (entry, fingerprint)
+        fingerprint = (
+            _torsion_free_thumbprint(raw_key)
+            if suite is Suite.EDDSA
+            else _fingerprint(raw_key, _ES256)
+        )
+        admitted[key.key_id] = (entry, raw_key, fingerprint)
     return admitted
 
 
-def _find_entry(
-    entries: dict[str, tuple[TrustEntry, bytes]], kid: str
-) -> tuple[TrustEntry, bytes] | None:
+def _find_entry(entries: dict[str, _AdmittedEntry], kid: str) -> _AdmittedEntry | None:
     return entries.get(kid)
 
 
 def _verify(
-    wire: bytes, compact: bytes, context: ApprovalContext, selected: Suite, suite: _Suite
+    wire: bytes,
+    compact: bytes,
+    context: ApprovalContext,
+    selected: Suite,
+    suite: _Suite,
+    *,
+    _admission_boundary: Callable[[], None] | None = None,
 ) -> tuple[VerifiedApprovalFacts, TrustEntry] | Diagnostic:
     if type(context) is not ApprovalContext:
         return Diagnostic.INVALID_CONTEXT
     try:
-        if not all(hasattr(context, name) for name in _CONTEXT_FIELDS) or type(context.bounds) is not Bounds:
+        if (
+            not all(hasattr(context, name) for name in _CONTEXT_FIELDS)
+            or type(context.bounds) is not Bounds
+        ):
             _fail()
         b = _bounds(context.bounds)
         limits = _limits(b, context.record_bounds)
@@ -307,7 +327,11 @@ def _verify(
 
     snapshot: TrustSnapshot | None = getattr(context, "snapshot", None)
     try:
+        if _admission_boundary is not None:
+            _admission_boundary()
         entries = _snapshot(snapshot, selected, context.trust_domain, b, limits)
+        if _admission_boundary is not None:
+            _admission_boundary()
     except InvalidError:
         return Diagnostic.TRUST_UNAVAILABLE
     assert snapshot is not None
@@ -332,8 +356,8 @@ def _verify(
     enrolled = _find_entry(entries, header.kid)
     if enrolled is None:
         return Diagnostic.UNKNOWN_KEY
-    entry, fingerprint = enrolled
-    if not _signature_boundary(segments, entry.key.public_key, suite):
+    entry, raw_key, fingerprint = enrolled
+    if not _signature_boundary(segments, raw_key, suite):
         return Diagnostic.BAD_SIGNATURE
     if not _key_window(claims, entry.key):
         return Diagnostic.KEY_WINDOW
@@ -355,7 +379,7 @@ def _verify(
         return Diagnostic.REQUEST_MISMATCH
     if record.subject != context.subject:
         return Diagnostic.SUBJECT_MISMATCH
-    if record.action != context.action or tuple(item.encode("utf-8") for item in record.resources) != resources:
+    if record.action != context.action or record.resources != resources:
         return Diagnostic.SCOPE_MISMATCH
     if claims.nbf > context.now:
         return Diagnostic.NOT_YET_VALID
@@ -393,6 +417,10 @@ _PredicateParams = ParamSpec("_PredicateParams")
 def _signature_boundary(segments: CompactSegments, raw_key: bytes, suite: _Suite) -> bool:
     # Backend rejection and exceptions return the closed signature failure.
     try:
+        if suite is _EDDSA:
+            # Admission already checked this exact key's encoding, curve and subgroup.
+            key = _Ed25519PublicKey.from_public_bytes(raw_key)
+            return _ed25519_verify(segments.signing_input, segments.signature, key)
         return _signature_matches(segments, raw_key, suite)
     except Exception:
         return False

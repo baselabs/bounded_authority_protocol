@@ -324,6 +324,7 @@ where
         context.now,
         context.max_lifetime,
         context,
+        || {},
     )
     .map(|(facts, _)| facts)
 }
@@ -347,12 +348,24 @@ pub fn verify(
     expected: &ApprovalContext,
 ) -> ApprovalResult {
     let (facts, entry) = match suite {
-        Suite::EdDsa => {
-            verify_with_entry::<false>(grant, proof, trusted_keys, now, max_validity, expected)
-        }
-        Suite::Es256 => {
-            verify_with_entry::<true>(grant, proof, trusted_keys, now, max_validity, expected)
-        }
+        Suite::EdDsa => verify_with_entry::<false>(
+            grant,
+            proof,
+            trusted_keys,
+            now,
+            max_validity,
+            expected,
+            || {},
+        ),
+        Suite::Es256 => verify_with_entry::<true>(
+            grant,
+            proof,
+            trusted_keys,
+            now,
+            max_validity,
+            expected,
+            || {},
+        ),
     }?;
     let (fingerprint, issuer, id) = match &facts.assertion {
         VerifiedAssertion::EdDsa(f) => (&f.attestor_key_fingerprint, &f.iss, &f.jti),
@@ -402,6 +415,7 @@ fn verify_with_entry<'a, const ES256: bool>(
     now: i64,
     max_lifetime: i64,
     context: &ApprovalContext,
+    mut admission_boundary: impl FnMut(),
 ) -> Check<(VerifiedApprovalFacts, &'a TrustEntry)>
 where
     VerifiedAssertion: From<AssertionFacts<ES256>>,
@@ -415,8 +429,10 @@ where
         .map_err(|_| InvalidContext)?;
     let resources = preflight(context, now, max_lifetime, &limits).map_err(|_| InvalidContext)?;
     let snapshot = snapshot.ok_or(TrustUnavailable)?;
+    admission_boundary();
     let entries = admit::<ES256>(snapshot, &context.trust_domain, ca, &limits)
         .map_err(|_| TrustUnavailable)?;
+    admission_boundary();
     require(
         (0..=context.max_staleness).contains(&(now - snapshot.as_of)),
         StaleTrust,
@@ -687,31 +703,61 @@ mod tests {
             bounds: ca,
             record_bounds: limits,
         };
-        let snapshot = context.snapshot.as_ref().unwrap();
         let mut verification = Vec::new();
         let mut call = Vec::new();
         let mut admission = Vec::new();
+        let mut predicates = Vec::new();
+        let mut admission_marks = Vec::with_capacity(2);
+        let revoked_keys = BTreeSet::from([("old-key", [0_u8; 32])]);
+        let observed_events = BTreeSet::from([("image-index", "reviewer", "previous-event")]);
         for index in 0..(warmup + samples) {
+            admission_marks.clear();
             let start = Instant::now();
-            let result = pure::<ES256>(black_box(&wire), black_box(compact), black_box(&context));
+            let result = verify_with_entry::<ES256>(
+                black_box(&wire),
+                black_box(compact),
+                context.snapshot.as_ref(),
+                context.now,
+                context.max_lifetime,
+                black_box(&context),
+                || admission_marks.push(Instant::now()),
+            );
             let elapsed = start.elapsed();
-            assert!(black_box(result).is_ok());
+            let (facts, entry) = black_box(result).unwrap();
+            let [admission_start, admission_end] = admission_marks.as_slice() else {
+                panic!("expected two snapshot admission marks");
+            };
+            let admitted = admission_end.duration_since(*admission_start);
 
+            let (fingerprint, issuer, id) = match &facts.assertion {
+                VerifiedAssertion::EdDsa(f) => (&f.attestor_key_fingerprint, &f.iss, &f.jti),
+                VerifiedAssertion::Es256(f) => (&f.attestor_key_fingerprint, &f.iss, &f.jti),
+            };
+            let key = (entry.key.key_id.as_str(), *fingerprint);
+            let identity = (facts.trust_domain.as_str(), issuer.as_str(), id.as_str());
             let start = Instant::now();
-            let keys = admit::<ES256>(black_box(snapshot), &context.trust_domain, &ca, &limits);
-            let admitted = start.elapsed();
-            assert_eq!(black_box(keys.unwrap()).len(), 1);
+            let revoked = black_box(&revoked_keys).contains(&key);
+            let replayed = black_box(&observed_events).contains(&identity);
+            let predicate = start.elapsed();
+            assert!(!revoked && !replayed);
 
             if index >= warmup {
                 call.push(elapsed);
                 admission.push(admitted);
-                verification.push(elapsed.saturating_sub(admitted));
+                verification.push(elapsed - admitted);
+                predicates.push(predicate);
             }
         }
         let verification_p99 = p99(&mut verification);
         println!(
-            "{suite_name} {label} record_bytes={} verification_p99_ms={:.3} call_with_admission_p99_ms={:.3} snapshot_admission_p99_ms={:.3}",
-            wire.len(), ms(verification_p99), ms(p99(&mut call)), ms(p99(&mut admission)),
+            "{suite_name} {label} record_bytes={} verification_p99_ms={:.3} \
+             call_with_admission_p99_ms={:.3} snapshot_admission_p99_ms={:.3} \
+             host_predicates_p99_ms={:.3}",
+            wire.len(),
+            ms(verification_p99),
+            ms(p99(&mut call)),
+            ms(p99(&mut admission)),
+            ms(p99(&mut predicates)),
         );
         verification_p99
     }

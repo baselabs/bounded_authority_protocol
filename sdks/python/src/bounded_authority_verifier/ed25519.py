@@ -150,18 +150,19 @@ def _is_identity(point: _Extended) -> bool:
     return x % _P == 0 and (y - z) % _P == 0
 
 
+def _acceptable_point(key: bytes) -> _Extended | None:
+    if len(key) != 32 or not _canonical(key) or key in _SMALL_ORDER:
+        return None
+    return _decode_point(key)
+
+
 def acceptable_public_key(raw_key: bytes) -> bool:
     """Whether the bytes encode an acceptable Ed25519 key. Malformed inputs return False."""
     try:
         key = _bytes(raw_key)
     except InvalidError:
         return False
-    return (
-        len(key) == 32
-        and _canonical(key)
-        and key not in _SMALL_ORDER
-        and _decode_point(key) is not None
-    )
+    return _acceptable_point(key) is not None
 
 
 def torsion_free(raw_key: bytes) -> bool:
@@ -170,9 +171,7 @@ def torsion_free(raw_key: bytes) -> bool:
         key = _bytes(raw_key)
     except InvalidError:
         return False
-    if not acceptable_public_key(key):
-        return False
-    point = _decode_point(key)
+    point = _acceptable_point(key)
     return point is not None and _is_identity(_multiply(_L, point))
 
 

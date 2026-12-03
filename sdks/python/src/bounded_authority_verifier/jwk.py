@@ -21,6 +21,7 @@ from ._inputs import _bytes, _normalize_arg
 from .base64url import base64url_decode, base64url_encode
 from .bounds import MAXIMUM_BOUNDS, Bounds
 from .ed25519 import acceptable_public_key, sha256
+from .ed25519 import torsion_free as _torsion_free
 from .error import InvalidError, Ok, Result, _fail, _require, _unwrap, err
 from .jcs import jcs_encode
 from .json_alg import JObject, JString, Tagged, json_decode, str_utf8, utf8_str
@@ -163,6 +164,18 @@ def public_key_thumbprint_raw(raw_key: bytes) -> Result[bytes]:
         return err()
 
 
+def _thumbprint_from_raw_key(raw_key: bytes) -> bytes:
+    jwk = OkpPublic(
+        crv="Ed25519", kty="OKP", x=_unwrap(utf8_str(_unwrap(base64url_encode(raw_key))))
+    )
+    return _unwrap(sha256(_thumbprint_preimage_unchecked(jwk)))
+
+
+def _torsion_free_thumbprint(raw_key: bytes) -> bytes:
+    _require(_torsion_free(raw_key), "jwk: key not torsion free")
+    return _thumbprint_from_raw_key(raw_key)
+
+
 def thumbprint_digest_unchecked(raw_key: bytes) -> Result[bytes]:
     """Raw 32-byte thumbprint of a 32-byte key with NO key acceptance: a pure hash.
 
@@ -171,9 +184,6 @@ def thumbprint_digest_unchecked(raw_key: bytes) -> Result[bytes]:
     try:
         raw_key = _bytes(raw_key)
         _require(len(raw_key) == 32, "jwk: public key width")
-        jwk = OkpPublic(
-            crv="Ed25519", kty="OKP", x=_unwrap(utf8_str(_unwrap(base64url_encode(raw_key))))
-        )
-        return Ok(_unwrap(sha256(_thumbprint_preimage_unchecked(jwk))))
+        return Ok(_thumbprint_from_raw_key(raw_key))
     except InvalidError:
         return err()

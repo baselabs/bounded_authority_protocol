@@ -555,7 +555,7 @@ def test_foreign_suite_stops_before_payload_and_lookup(case_id, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(approval, "_payload", forbidden)
         patch.setattr(approval, "_find_entry", forbidden)
-        patch.setattr(approval, "_signature_matches", forbidden)
+        patch.setattr(approval, "_signature_boundary", forbidden)
         assert pure_result(case) is approval.Diagnostic.UNSUPPORTED_ALGORITHM
 
 
@@ -718,7 +718,7 @@ def test_mutation_drops_checked_stage(case_id, code, wrong, monkeypatch):
         ("request-signed", "REQUEST_MISMATCH", "claims.sub != context.request_id"),
         ("revision-mismatch", "REQUEST_MISMATCH", "not compare_digest(record.revision_digest, context.revision_digest)"),
         ("action-mismatch", "SCOPE_MISMATCH", "record.action != context.action"),
-        ("resources-mismatch", "SCOPE_MISMATCH", "tuple(item.encode('utf-8') for item in record.resources) != resources"),
+        ("resources-mismatch", "SCOPE_MISMATCH", "record.resources != resources"),
         ("role-not-required", "ROLE_NOT_PERMITTED", "record.approver_role not in context.roles"),
         ("empty-enrolled-roles", "ROLE_NOT_PERMITTED", "record.approver_role not in entry.roles"),
     ],

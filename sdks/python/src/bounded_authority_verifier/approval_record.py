@@ -18,8 +18,10 @@ PROFILE = "bap-action-approval/1"
 PROFILE_DIGEST = bytes.fromhex("7e44f73217cd25037839ecc25837de84aad3673626b9b125c94c97e9967fa1eb")
 
 _STRING_SPECIAL = re.compile(rb'["\\\x00-\x1f]')
+# Canonical JSON uses short escapes where available and lowercase \u00xx for other controls.
 _STRING_TOKEN = re.compile(
-    rb'"([^"\\\x00-\x1f]*+)(?:\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4})[^"\\\x00-\x1f]*+)*+"'
+    rb'"([^"\\\x00-\x1f]*+)(?:\\(?:["\\bfnrt]|u00(?:0[0-7bef]|1[0-9a-f]))'
+    rb'[^"\\\x00-\x1f]*+)*+"'
 )
 _SHORT_ESCAPES = frozenset(b'"\\\b\t\n\f\r')
 _RECORD_SCAFFOLD = b'{"action":,"approver_role":,"request_id":,"resources":[],"revision_digest":,"subject":,"v":1}'
@@ -150,9 +152,13 @@ def _width(value: bytes) -> bytes:
     return value
 
 
-def _resource_bytes(values: tuple[str, ...], limits: RecordBounds) -> tuple[bytes, ...]:
+def _check_resource_count(values: tuple[str, ...], limits: RecordBounds) -> None:
     if type(values) is not tuple or not 1 <= len(values) <= limits.resource_count:
         _fail()
+
+
+def _resource_bytes(values: tuple[str, ...], limits: RecordBounds) -> tuple[bytes, ...]:
+    _check_resource_count(values, limits)
     return tuple(_text(value, limits.string_bytes) for value in values)
 
 
@@ -232,11 +238,9 @@ def _string(ctx: _Ctx, maximum: int, decoder: JSONDecoder) -> str:
         _fail()
     if not isinstance(decoded, str):
         _fail()
-    _text(decoded, maximum)
-    # Strict UTF-8 has one byte representation per scalar string. Comparing the
-    # re-encoded JSON token as text is therefore exact, without another UTF-8 copy.
-    if token != encode_basestring(decoded):
-        _fail()
+    # Escapes shrink on decode. Only tokens over the wire-width bound need an exact byte count.
+    if stop - start - 2 > maximum:
+        _text(decoded, maximum)
     return decoded
 
 

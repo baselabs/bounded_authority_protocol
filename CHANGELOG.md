@@ -9,6 +9,7 @@ All notable changes to `bounded_authority_protocol` are documented here.
 - Reorganize the HexDocs guides into tutorials, topics, and how-to guides. See
   [Compatibility](documentation/topics/reference/compatibility.md) for supported toolchains and
   security floors.
+- Time admission once per Python and Rust approval sample and streamline Python verification.
 
 ## [2.0.0] (2026-12-01)
 

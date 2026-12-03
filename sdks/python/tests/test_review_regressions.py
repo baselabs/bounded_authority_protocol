@@ -189,12 +189,19 @@ def test_only_protocol_errors_are_caught():
     ).body[0])
     # REQ-CAE1-VERIFY-v3-primitives: backend rejection and exceptions return the closed
     # signature failure, at this exact boundary only.
-    signature_boundary = ast.dump(ast.parse(
-        "try:\n"
-        "    return _signature_matches(segments, raw_key, suite)\n"
-        "except Exception:\n"
-        "    return False\n"
-    ).body[0])
+    signature_check = "    return _signature_matches(segments, raw_key, suite)\n"
+    admitted_eddsa_check = (
+        "    if suite is _EDDSA:\n"
+        "        key = _Ed25519PublicKey.from_public_bytes(raw_key)\n"
+        "        return _ed25519_verify(segments.signing_input, segments.signature, key)\n"
+    )
+    signature_boundaries = {
+        name: ast.dump(ast.parse(f"try:\n{check}except Exception:\n    return False\n").body[0])
+        for name, check in {
+            "action_approval.py": admitted_eddsa_check + signature_check,
+            "content_assertion.py": signature_check,
+        }.items()
+    }
     source = Path(bap.__file__).parent
     catches = []
     for path in source.glob("*.py"):
@@ -208,14 +215,14 @@ def test_only_protocol_errors_are_caught():
             if callback is None
             else {n for n in ast.walk(callback) if isinstance(n, ast.ExceptHandler)}
         )
-        if path.name in {"action_approval.py", "content_assertion.py"}:
+        if path.name in signature_boundaries:
             for function in tree.body:
                 if (
                     isinstance(function, ast.FunctionDef)
                     and function.name == "_signature_boundary"
                     and len(function.body) == 1
                     and isinstance(boundary := function.body[0], ast.Try)
-                    and ast.dump(boundary) == signature_boundary
+                    and ast.dump(boundary) == signature_boundaries[path.name]
                 ):
                     callback_handlers.update(boundary.handlers)
         if path.name == "action_approval.py":
