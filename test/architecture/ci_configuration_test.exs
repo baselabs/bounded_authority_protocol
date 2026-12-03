@@ -5,6 +5,7 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
   @runner "ubuntu-24.04"
   @gate ".github/workflows/ci.yml"
   @quality_jobs ~w(quality-source quality-corpus quality-tests quality-conformance quality-mutations package)
+  @suite_jobs ~w(compatibility quality-tests quality-conformance coverage quality-mutations hex-qualification)
   # Maintainers dispatch publication and site deployment only after landing.
   @not_gates [".github/workflows/pages.yml", ".github/workflows/publish.yml"]
 
@@ -118,8 +119,15 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
 
   test "history gates require complete checkout and qualification includes attestation" do
     ci = read(@gate)
-    assert ci["env"]["BAP_REQUIRE_FULL_HISTORY"] == "1"
+    refute Map.has_key?(ci, "env")
+    assert ci["jobs"]["gate"]["env"] == %{"GATE_CLASS" => "edit-computable"}
     assert ci["permissions"] == %{"contents" => "read"}
+
+    for name <- @suite_jobs do
+      env = ci["jobs"][name]["env"]
+      assert env["BAP_REQUIRE_FULL_HISTORY"] == "1"
+      assert env["BAP_TEST_PROGRESS"] == "1"
+    end
 
     for {_name, job} <- ci["jobs"],
         steps = job["steps"] || [],
@@ -261,18 +269,17 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
         end
 
         if String.contains?(step["run"] || "", "rustup toolchain install") do
-          assert step["run"] =~ "rustup toolchain install ${{ steps.toolchain.outputs.rust }} "
+          rust = "${{ steps.toolchain.outputs.rust }}"
+          assert step["run"] =~ "rustup toolchain install #{rust} "
 
-          assert step["run"] =~
-                   ~s|echo "RUSTUP_TOOLCHAIN=${{ steps.toolchain.outputs.rust }}" >> "$GITHUB_ENV"|
+          if path == @gate and name == "gate" do
+            assert step["run"] =~ "rustup default #{rust}"
+            refute step["run"] =~ "$GITHUB_ENV"
+          else
+            assert step["run"] =~ ~s|echo "RUSTUP_TOOLCHAIN=#{rust}" >> "$GITHUB_ENV"|
+          end
 
-          assert_installed_refusal(
-            steps,
-            index,
-            "rust",
-            "${{ steps.toolchain.outputs.rust }}",
-            "#{path} #{name}"
-          )
+          assert_installed_refusal(steps, index, "rust", rust, "#{path} #{name}")
         end
 
         if String.contains?(step["run"] || "", "pip install uv") do

@@ -10,11 +10,6 @@ on:
     branches:
       - "kci/**"
 
-env:
-  BAP_REQUIRE_FULL_HISTORY: "1"
-  GOTOOLCHAIN: local
-  BAP_TEST_PROGRESS: "1"
-
 permissions:
   contents: read
 
@@ -40,9 +35,6 @@ jobs:
       sqlite3: ${{ steps.toolchain.outputs.sqlite3 }}
     env:
       GATE_CLASS: edit-computable
-      # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
-      # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
-      MIX_OS_CONCURRENCY_LOCK: "0"
 
     steps:
       - name: Check out source
@@ -92,6 +84,10 @@ jobs:
         run: scripts/toolchain.sh --installed elixir=${{ steps.toolchain.outputs.elixir }} erlang=${{ steps.toolchain.outputs.otp }}
 
       - name: Install the Hex client pinned by the release action
+        env:
+          # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this step's mix processes run one at a time.
+          # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
+          MIX_OS_CONCURRENCY_LOCK: "0"
         working-directory: ${{ runner.temp }}
         run: |
           version="$(curl -fsSL 'https://raw.githubusercontent.com/baselabs/.github/fe2c1212960622307bcd496b89bc9a04f4016867/.github/actions/hex-publish/hex-version')"
@@ -162,13 +158,14 @@ jobs:
           cache: false
 
       - name: Refuse Go version drift
+        env:
+          GOTOOLCHAIN: local
         run: scripts/toolchain.sh --installed golang=${{ steps.toolchain.outputs.golang }}
 
       - name: Install the Rust MSRV with rustfmt
         run: |
           rustup toolchain install ${{ steps.toolchain.outputs.rust }} --profile minimal --component rustfmt --no-self-update
           rustup default ${{ steps.toolchain.outputs.rust }}
-          echo "RUSTUP_TOOLCHAIN=${{ steps.toolchain.outputs.rust }}" >> "$GITHUB_ENV"
 
       - name: Refuse Rust version drift
         run: scripts/toolchain.sh --installed rust=${{ steps.toolchain.outputs.rust }}
@@ -181,6 +178,9 @@ jobs:
     needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.timeout }} # OTP 27: 679s + 461s (46320432592), OTP 28: 693s + 387s (46687727410), primary: 654s + 426s (46160736417).
+    env:
+      BAP_REQUIRE_FULL_HISTORY: "1"
+      BAP_TEST_PROGRESS: "1"
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -285,6 +285,8 @@ jobs:
     needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 12 # Slowest green 531s + 189s margin, run 46194387105.
+    env:
+      GOTOOLCHAIN: local
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -366,6 +368,9 @@ jobs:
     needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 20 # Slowest green 875s + 325s margin, run 46160736417.
+    env:
+      BAP_REQUIRE_FULL_HISTORY: "1"
+      BAP_TEST_PROGRESS: "1"
     outputs:
       coverage_matrix: ${{ needs.gate.outputs.coverage_matrix }}
     steps:
@@ -449,6 +454,8 @@ jobs:
       max-parallel: 4
       matrix: ${{ fromJSON(needs.quality-tests.outputs.coverage_matrix) }}
     env:
+      BAP_REQUIRE_FULL_HISTORY: "1"
+      BAP_TEST_PROGRESS: "1"
       MIX_ENV: test
       # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
       # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
@@ -558,6 +565,9 @@ jobs:
     # New shards; 18-minute provisional bound for one third of the old mutation work.
     # Unsplit stage 1283s including setup, run 46866851908. Previous bound was 40 minutes.
     timeout-minutes: 18
+    env:
+      BAP_REQUIRE_FULL_HISTORY: "1"
+      BAP_TEST_PROGRESS: "1"
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -637,6 +647,9 @@ jobs:
     needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 18 # Slowest green 774s + 306s margin, run 46194387105.
+    env:
+      BAP_REQUIRE_FULL_HISTORY: "1"
+      BAP_TEST_PROGRESS: "1"
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -693,6 +706,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5 # 5-minute floor: green 87s + 213s margin, run 46687727410.
     env:
+      BAP_REQUIRE_FULL_HISTORY: "1"
+      BAP_TEST_PROGRESS: "1"
       # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
       # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
       MIX_OS_CONCURRENCY_LOCK: "0"

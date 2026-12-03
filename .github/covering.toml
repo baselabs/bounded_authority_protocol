@@ -84,25 +84,9 @@ reason = "verifies the Go version installed by Actions setup"
 [[ci_only]]
 job = "gate"
 step = "Install the Rust MSRV with rustfmt"
-reason = "installs the pinned Rust toolchain and records it in GITHUB_ENV"
+reason = "installs the pinned Rust toolchain and makes it the rustup default"
 
 [[ci_only]]
 job = "gate"
 step = "Refuse Rust version drift"
 reason = "verifies the Rust version installed on the runner"
-
-[[ignore_env]]
-name = "BAP_REQUIRE_FULL_HISTORY"
-reason = "qualification tests use this flag and the gate already scans complete history"
-
-[[ignore_env]]
-name = "GOTOOLCHAIN"
-reason = "the gate script pins Go toolchain selection to local"
-
-[[ignore_env]]
-name = "BAP_TEST_PROGRESS"
-reason = "enables progress output for qualification test jobs"
-
-[[ignore_env]]
-name = "MIX_OS_CONCURRENCY_LOCK"
-reason = "the gate script sets the sequential Mix workaround itself"
