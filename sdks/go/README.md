@@ -27,7 +27,7 @@ with its self-contained tests and corpus inputs. Until then, use it
 from a checkout of this repository.
 
 - Go **1.25** or later (`go.mod`). CI installs exactly Go **1.25.0** for the declared floor.
-  The module advisory scan separately uses patched Go 1.27.4 and checks the complete module
+  The module advisory scan separately uses patched Go 1.27.5 and checks the complete module
   set, including the standard library, with `govulncheck` 1.1.4.
 - **No third-party dependencies**: only the standard library (`crypto/ed25519`, `crypto/ecdsa`,
   `crypto/elliptic`, `crypto/sha256`, `crypto/subtle`, `math/big`, and pure parsing and
