@@ -181,15 +181,21 @@ pub struct ExpectedRequest {
 /// `verify_historical_anchor` (one key), `verify_key_transition` (current +
 /// next), and `verify_anchored_export` (an ordered chain via
 /// [`HistoricalKeyChain`]).
+///
+/// Window times are compared as integers. For content assertions, attestations and action
+/// approvals they are in seconds, like the signed `exp`. For anchors and key transitions they
+/// are in the unit the signer used for `anchored_at` and `effective_at`, which can be seconds
+/// or microseconds. The verifier cannot detect a unit mismatch, so confirm the unit with the
+/// signer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoricalPublicKey {
     /// The key's `kid`.
     pub key_id: String,
     /// Raw 65-byte uncompressed SEC1 P-256 public key.
     pub public_key: [u8; es256::PUBLIC_KEY_WIDTH],
-    /// Lower validity bound (integral NumericDate, always bounded).
+    /// Lower validity bound, an integer Unix time (always bounded).
     pub valid_from: i64,
-    /// Upper validity bound (bounded NumericDate or
+    /// Upper validity bound, an integer Unix time or
     /// [`ValidityUpperBound::Unbounded`]: the only open upper interval).
     pub valid_before: ValidityUpperBound,
 }
@@ -208,7 +214,7 @@ pub struct HistoricalKeyChain {
 pub struct BoundaryAnchor {
     /// The anchor identity.
     pub anchor_id: String,
-    /// The anchor time (integral NumericDate).
+    /// The anchor time, integer Unix time in the signer's unit.
     pub anchored_at: i64,
     /// Raw 32-byte chain hash (all-zero for sequence zero).
     pub chain_hash: [u8; 32],
@@ -233,7 +239,7 @@ pub struct KeyTransition {
     pub current_key_id: String,
     /// Raw 65-byte current P-256 public key (signs the transition).
     pub current_public_key: [u8; es256::PUBLIC_KEY_WIDTH],
-    /// Effective time of the transition (integral NumericDate).
+    /// Effective time of the transition, integer Unix time in the signer's unit.
     pub effective_at: i64,
     /// The next key's `kid`.
     pub next_key_id: String,

@@ -4,6 +4,11 @@ All notable changes to `bounded_authority_protocol` are documented here.
 
 ## [Unreleased]
 
+## [2.0.1] (2026-12-28)
+
+This release corrects and reorganizes the documentation. The Elixir API, wire formats and verdicts
+are unchanged.
+
 ### Changed
 
 - Reorganize the HexDocs guides into tutorials, topics, and how-to guides. See
@@ -14,7 +19,8 @@ All notable changes to `bounded_authority_protocol` are documented here.
 ### Fixed
 
 - Correct the documented unit of `anchored_at`, `effective_at` and the key windows that cover them.
-  The signer chooses seconds or microseconds; the docs said seconds. Verification is unchanged.
+  The signer chooses seconds or microseconds; the docs said seconds. The Rust verifier's field
+  comments carry the same correction. Verification is unchanged.
 
 ## [2.0.0] (2026-12-01)
 

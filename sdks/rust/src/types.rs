@@ -402,7 +402,7 @@ pub struct ConsumptionEntry {
 /// `valid_before`, but the contract permits an unbounded upper bound.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ValidityUpperBound {
-    /// A bounded upper NumericDate.
+    /// A bounded upper endpoint, an integer Unix time.
     Bounded(i64),
     /// The open upper interval (`:unbounded`).
     Unbounded,
@@ -415,15 +415,21 @@ pub enum ValidityUpperBound {
 /// [`HistoricalKeyChain`]). Sourced from the `key`/`current_key`/`next_key`/
 /// `keys` members of the boundary-anchor, key-transition, and anchored-export
 /// corpora.
+///
+/// Window times are compared as integers. For content assertions, attestations and action
+/// approvals they are in seconds, like the signed `exp`. For anchors and key transitions they
+/// are in the unit the signer used for `anchored_at` and `effective_at`, which can be seconds
+/// or microseconds. The verifier cannot detect a unit mismatch, so confirm the unit with the
+/// signer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoricalPublicKey {
     /// The key's `kid`.
     pub key_id: String,
     /// Raw 32-byte Ed25519 public key.
     pub public_key: [u8; 32],
-    /// Lower validity bound (integral NumericDate, always bounded).
+    /// Lower validity bound, an integer Unix time (always bounded).
     pub valid_from: i64,
-    /// Upper validity bound (bounded NumericDate or [`ValidityUpperBound::Unbounded`]).
+    /// Upper validity bound, an integer Unix time or [`ValidityUpperBound::Unbounded`].
     pub valid_before: ValidityUpperBound,
 }
 
@@ -452,7 +458,7 @@ pub struct HistoricalKeyChain {
 pub struct BoundaryAnchor {
     /// The anchor identity.
     pub anchor_id: String,
-    /// The anchor time (integral NumericDate).
+    /// The anchor time, integer Unix time in the signer's unit.
     pub anchored_at: i64,
     /// Raw 32-byte chain hash (all-zero for sequence zero).
     pub chain_hash: [u8; 32],
@@ -480,7 +486,7 @@ pub struct KeyTransition {
     pub current_key_id: String,
     /// Raw 32-byte current Ed25519 public key (signs the transition).
     pub current_public_key: [u8; 32],
-    /// Effective time of the transition (integral NumericDate).
+    /// Effective time of the transition, integer Unix time in the signer's unit.
     pub effective_at: i64,
     /// The next key's `kid`.
     pub next_key_id: String,
@@ -499,7 +505,7 @@ pub struct KeyTransition {
 pub struct ExpectedAnchor {
     /// Expected `anchor_id`.
     pub anchor_id: String,
-    /// Expected `anchored_at` (integral NumericDate).
+    /// Expected `anchored_at`, integer Unix time in the signer's unit.
     pub anchored_at: i64,
     /// Raw 32-byte expected `chain_hash`.
     pub chain_hash: [u8; 32],
@@ -528,7 +534,7 @@ pub struct ExpectedKeyTransition {
     pub current_key_fingerprint: [u8; 32],
     /// Expected current `kid`.
     pub current_key_id: String,
-    /// Expected `effective_at` (integral NumericDate).
+    /// Expected `effective_at`, integer Unix time in the signer's unit.
     pub effective_at: i64,
     /// Raw 32-byte expected next key fingerprint.
     pub next_key_fingerprint: [u8; 32],

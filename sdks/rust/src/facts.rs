@@ -205,7 +205,7 @@ pub struct AnchorFacts {
     pub version: i64,
     /// The anchor `anchor_id`.
     pub anchor_id: String,
-    /// The anchor `anchored_at` (integral NumericDate).
+    /// The anchor `anchored_at`, integer Unix time in the signer's unit.
     pub anchored_at: i64,
     /// The anchor `chain_id`.
     pub chain_id: String,
@@ -238,7 +238,7 @@ pub struct KeyTransitionFacts {
     pub transition_id: String,
     /// The transition `chain_id`.
     pub chain_id: String,
-    /// The transition `effective_at` (integral NumericDate).
+    /// The transition `effective_at`, integer Unix time in the signer's unit.
     pub effective_at: i64,
     /// Raw 32-byte RFC 7638 fingerprint of the current (signing) key.
     pub current_key_fingerprint: [u8; 32],
