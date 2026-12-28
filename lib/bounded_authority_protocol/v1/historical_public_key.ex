@@ -15,9 +15,9 @@ defmodule BoundedAuthorityProtocol.V1.HistoricalPublicKey do
   ## Time unit
 
   Window times are compared as integers. For content assertions, attestations and action approvals
-  they are in seconds, like the signed `exp`. For anchors and key transitions they are in the unit the signer used for
-  `anchored_at` and `effective_at`, which can be seconds or microseconds. The verifier cannot
-  detect a unit mismatch, so confirm the unit with the signer.
+  they are in seconds, like the signed `exp`. For anchors and key transitions they are in the unit
+  the signer used for `anchored_at` and `effective_at`, which can be seconds or microseconds. The
+  verifier cannot detect a unit mismatch, so confirm the unit with the signer.
   """
 
   @enforce_keys [:key_id, :public_key, :valid_from, :valid_before]
