@@ -170,7 +170,7 @@ Work down the list; the first difference you find is usually the cause.
 - **Times are Unix seconds.** `evaluation_time`, `issued_at`, `not_before`, and `expires_at` are
   integers in seconds. `System.os_time(:second)`, not `System.os_time()` or milliseconds.
   Anchor and transition times use the signer's unit, seconds or microseconds. A key window
-  written in the other unit refuses a valid anchor.
+  written in the other unit can refuse a valid anchor, or accept one outside the intended window.
 - **Skew and age limits.** `clock_skew` is at most 60 and `proof_max_age` at most 300; a larger
   value is invalid, not clamped.
 - **Bounds.** `bounds` is `%{}` (the profile maxima), a `Bounds` struct, or a map of known
