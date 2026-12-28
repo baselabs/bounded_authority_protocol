@@ -153,6 +153,10 @@ also refuses a first row with a nonzero predecessor.
 Generate two archive keys and give each a host-owned validity window. Their fingerprints
 use the raw RFC 7638 thumbprint construction.
 
+This notebook uses Unix seconds for the anchor times, the transition time and both key windows.
+A signer can use microseconds instead. The verifier compares these times as integers and cannot
+detect a mismatch, so write each window in the unit its signer uses.
+
 ```elixir
 alias BoundedAuthorityProtocol.V1.{BoundaryAnchor, ExpectedAnchor, HistoricalPublicKey}
 

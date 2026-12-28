@@ -26,7 +26,8 @@ Follow these rules when integrating a host with the Elixir verifier. See
    facts are evidence outputs, never reusable credentials.
 10. Supply chain/archive verification with the intended predecessor/head, both expected anchors,
     the complete ordered historical-key path, raw archive digest, and exact object-store version.
-    Do not infer those expectations from the archive being verified.
+    Do not infer those expectations from the archive being verified. Write archive key windows in
+    the signer's time unit, seconds or microseconds; the verifier cannot detect a mismatch.
 11. Treat chain consistency as consistency only. It cannot by itself prove that a validly
     shortened or relinked history omitted nothing.
 12. Keep commitment preimages private. The public row carries only a fixed-width commitment.

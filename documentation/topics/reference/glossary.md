@@ -10,7 +10,8 @@ boundary anchors, and any key transitions, verified as a whole to the exact end 
 its digest, and an out-of-band object version. See [Evidence](../concepts/evidence.md).
 
 **Archive key.** A key that signs boundary anchors and key transitions. It has a validity window
-and is passed to the verifier as a `HistoricalPublicKey`.
+and is passed to the verifier as a `HistoricalPublicKey`. The window uses the signer's time unit,
+seconds or microseconds.
 
 **Assemble.** Combine a signing input and a signature into the compact JWS (`assemble_compact/2`).
 Assembly checks the signature's form and refuses one no conforming signer emits; it never

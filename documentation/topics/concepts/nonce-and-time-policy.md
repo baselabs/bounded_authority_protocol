@@ -12,6 +12,10 @@ A grant accepts `not_before - skew <= evaluation_time < expires_at + skew`. A pr
 and content attestations use the half-open `nbf <= now < exp` window without skew, and their
 entire window must fit inside the supplied attestor key's validity.
 
+Boundary anchors and key transitions are the exception to Unix seconds: their signer chooses
+seconds or microseconds, and the archive key windows must use the same unit. See
+[Anchors and key transitions](evidence.md#anchors-and-key-transitions).
+
 `ExpectedRequest.nonce` is `:not_required` (the proof must have no nonce) or
 `{:required, expected_value}` (the proof must carry exactly that value). Nonce presence alone is
 insufficient. A host creates, scopes, stores, and retires challenges; the local-loopback profile
