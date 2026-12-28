@@ -87,6 +87,10 @@ its end (the last sequence and head). Archive keys are historical keys: each
 `HistoricalPublicKey` carries `valid_from` and `valid_before` (or `:unbounded`), and an anchor
 verifies only when its `anchored_at` falls inside the window of the key that signed it.
 
+The signer chooses one unit, seconds or microseconds, for anchor times, transition times and these
+windows. The verifier compares them as integers and cannot detect a mismatch, so confirm the unit
+with the signer before you write a window.
+
 When the archive moves to a new key, the current key signs a key transition naming the next key
 by id and RFC 7638 fingerprint, effective at a time inside both windows. A verifier that trusts
 the first key in the history can then follow the archive onto later keys without trusting each

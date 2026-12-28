@@ -11,6 +11,11 @@ All notable changes to `bounded_authority_protocol` are documented here.
   security floors.
 - Time admission once per Python and Rust approval sample and streamline Python verification.
 
+### Fixed
+
+- Correct the documented unit of `anchored_at`, `effective_at` and the key windows that cover them.
+  The signer chooses seconds or microseconds; the docs said seconds. Verification is unchanged.
+
 ## [2.0.0] (2026-12-01)
 
 Content assertion succession now authenticates both compacts under separate expected contexts.

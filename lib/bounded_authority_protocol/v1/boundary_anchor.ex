@@ -6,7 +6,7 @@ defmodule BoundedAuthorityProtocol.V1.BoundaryAnchor do
 
   * `anchor_id`: the anchor identity: non-empty StringOrURI of at most `identifier_bytes` (512)
     UTF-8 bytes.
-  * `anchored_at`: the anchor time, integer Unix time in seconds.
+  * `anchored_at`: the anchor time, integer Unix time in the signer's unit.
   * `chain_id`: the chain identity: non-empty StringOrURI of at most `identifier_bytes` (512) UTF-8
     bytes.
   * `sequence`: the anchored sequence number; `0` anchors an empty chain and requires a

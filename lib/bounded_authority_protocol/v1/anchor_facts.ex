@@ -6,7 +6,7 @@ defmodule BoundedAuthorityProtocol.V1.AnchorFacts do
 
   * `version`: the contract-major, always `1`.
   * `anchor_id`: the verified anchor identity.
-  * `anchored_at`: the verified anchor time, integer Unix time in seconds.
+  * `anchored_at`: the verified anchor time, integer Unix time in the signer's unit.
   * `chain_id`: the verified chain identity.
   * `sequence`: the anchored sequence number (0 anchors an empty chain).
   * `chain_hash`: the raw 32-byte chain hash at `sequence`.

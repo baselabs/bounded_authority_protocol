@@ -8,8 +8,8 @@ defmodule BoundedAuthorityProtocol.V1.KeyTransition do
     (512) UTF-8 bytes.
   * `chain_id`: the chain identity: non-empty StringOrURI of at most `identifier_bytes` (512) UTF-8
     bytes.
-  * `effective_at`: when the next key takes over, integer Unix time in seconds; it must lie inside
-    both keys' validity windows.
+  * `effective_at`: when the next key takes over, integer Unix time in the signer's unit; it must
+    lie inside both keys' validity windows.
   * `current_key_id`: the identifier of the signing (current) key: 1 to `kid_bytes` (128) bytes of
     ASCII letters, digits, `-`, `.`, `_` or `~`.
   * `current_public_key`: the current key's raw public key in the suite's fixed width: 32-byte

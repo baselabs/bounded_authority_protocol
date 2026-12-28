@@ -6,7 +6,7 @@ defmodule BoundedAuthorityProtocol.V3.KeyTransitionFacts do
 
   * `version`: the contract-major, always `3`.
   * `transition_id`: the verified transition identity.
-  * `effective_at`: the verified effective time, integer Unix time in seconds.
+  * `effective_at`: the verified effective time, integer Unix time in the signer's unit.
   * `chain_id`: the verified chain identity.
   * `current_key_fingerprint`: the raw 32-byte RFC 7638 fingerprint of the key that signed the
     transition.

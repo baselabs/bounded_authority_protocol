@@ -5,7 +5,7 @@ defmodule BoundedAuthorityProtocol.V1.ExpectedAnchor do
   ## Fields
 
   * `anchor_id`: the expected anchor identity.
-  * `anchored_at`: the expected anchor time, integer Unix time in seconds.
+  * `anchored_at`: the expected anchor time, integer Unix time in the signer's unit.
   * `chain_id`: the chain identity: non-empty StringOrURI of at most `identifier_bytes` (512) UTF-8
     bytes.
   * `sequence`: the expected anchored sequence number.
