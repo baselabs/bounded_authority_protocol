@@ -26,9 +26,8 @@ jobs:
   gate:
     name: "Gate: edit-computable checks"
     runs-on: ubuntu-24.04
-    # 5-minute floor until the first green. Predecessors include workflow syntax (77s,
-    # run 44145068716) and secret scan (50s, run 46866851908).
-    timeout-minutes: 5
+    # Run 52914249078 reached 5 minutes before the Rust and Python checks. The secret scan took 87s.
+    timeout-minutes: 10
     outputs:
       beam_matrix: ${{ steps.compatibility.outputs.matrix }}
       coverage_matrix: ${{ steps.compatibility.outputs.coverage_matrix }}

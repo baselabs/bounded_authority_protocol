@@ -23,8 +23,6 @@ lib_dir=$(cd "$script_dir/.." && pwd)
 # Safe-but-impure APIs (dots escaped; `os\.` also catches os.ReadFile etc.).
 patterns='os\.|io\.|net\.|time\.|math/rand|crypto/rand|os/exec|unsafe\.|syscall\.|runtime\.GC|flag\.|log\.|context\.|sync\.'
 
-# Import allowlist: the pure stdlib packages the library consumes.
-allowed_imports='^"(crypto/ecdsa|crypto/ed25519|crypto/elliptic|crypto/sha256|crypto/subtle|encoding/binary|errors|fmt|math|math/big|slices|sort|strconv|strings|unicode/utf16|unicode/utf8)"$'
 # Keep API matching on Go code tokens. Protocol names and URLs inside ordinary
 # strings, raw strings, runes, or comments are data, not io/net/process access.
 # State persists across raw literals and block comments; lines are preserved.
@@ -86,8 +84,8 @@ for f in "$lib_dir"/*.go; do
       line=$0
       while (match(line, /"[^"]+"/)) {
         path=substr(line, RSTART+1, RLENGTH-2)
-        approval_import = file == "approval_document.go" && path ~ /^(crypto|crypto\/rsa|slices)$/
-        if (!approval_import && path !~ /^(bytes|regexp|crypto\/ecdsa|crypto\/ed25519|crypto\/elliptic|crypto\/sha256|crypto\/subtle|encoding\/binary|errors|fmt|math|math\/big|sort|strconv|strings|unicode\/utf16|unicode\/utf8)$/) print path
+        approval_import = file == "approval_document.go" && path ~ /^(crypto|crypto\/rsa)$/
+        if (!approval_import && path !~ /^(bytes|regexp|crypto\/ecdsa|crypto\/ed25519|crypto\/elliptic|crypto\/sha256|crypto\/subtle|encoding\/binary|errors|fmt|math|math\/big|slices|sort|strconv|strings|unicode\/utf16|unicode\/utf8)$/) print path
         line=substr(line, RSTART+RLENGTH)
       }
     }
