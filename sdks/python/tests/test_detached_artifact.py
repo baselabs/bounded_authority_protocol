@@ -36,6 +36,7 @@ from bounded_authority_verifier import (
 from bounded_authority_verifier import detached_artifact as artifact
 from bounded_authority_verifier.error import _unwrap
 from corpus_support import ROOT as CORPUS_ROOT
+from corpus_support import observe_imports
 
 PREFIX = b"BAP-ARTIFACT-PROOF\x00ARTIFACT\x00"
 INVOCATION = "ab73d6ad-c465-449a-a0ba-acd79bab6231"
@@ -501,9 +502,6 @@ def test_certified_corpus() -> None:
     assert index["revision"] == 1 and index["private_material_tracked"] is False
     for entry in index["files"]:
         assert hashlib.sha256((ROOT / entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
-    from bounded_authority_verifier.ed25519 import _imported_fingerprints, _reset_census
-
-    _reset_census()
     produced = 0
     profile = json.loads((ROOT / "profile.json").read_text())
     cases = [
@@ -512,78 +510,82 @@ def test_certified_corpus() -> None:
         for case in json.loads((ROOT / name).read_text())
     ]
     assert len(cases) == index["proof_cases"] == 112
-    for case in cases:
-        values = {**profile["expected"], **case.get("expected_overrides", {})}
-        try:
-            bounds = _unwrap(bounds_new(case.get("bounds", {})))
-        except InvalidError:
-            execution.record(
-                case["id"], {"decode": "invalid", "verify": "invalid"}, declaring[case["id"]]
-            )
-            assert case["expected"] == {"decode": "invalid", "verify": "invalid"}
-            continue
-        nonce = values["nonce"]
-        expected = artifact.ExpectedArtifact(
-            trusted_issuer=v2.TrustedIssuer(
-                profile["issuer"]["key_id"],
-                _unwrap(base64url_decode(profile["issuer"]["public_key"].encode())),
-            ),
-            issuer=values["issuer"],
-            audience=values["audience"],
-            invocation_id=values["invocation_id"],
-            operation=values["operation"],
-            cast_arguments=_unwrap(json_decode(json.dumps(values["cast_arguments"]).encode())),
-            artifact_digest=_unwrap(base64url_decode(values["artifact_digest"].encode())),
-            artifact_format=values["artifact_format"],
-            evaluation_time=values["evaluation_time"],
-            clock_skew=values["clock_skew"],
-            proof_max_age=values["proof_max_age"],
-            nonce=v2.NonceNotRequired() if nonce is None else v2.NonceRequired(nonce),
-            bounds=bounds,
-        )
-        wire = case["compact"].encode()
-        grant = case.get("grant_compact", profile["grant_compact"]).encode()
-        decoded = artifact.decode_proof(wire, bounds)
-        assert decoded.is_ok == (case["expected"]["decode"] == "valid"), case["id"]
-        verified = artifact.check_envelope(grant, wire, expected)
-        execution.record(
-            case["id"],
-            {
-                "decode": "valid" if decoded.is_ok else "invalid",
-                "verify": "valid" if verified.is_ok else "invalid",
-            },
-            declaring[case["id"]],
-        )
-        assert verified.is_ok == (case["expected"]["verify"] == "valid"), case["id"]
-        if verified.is_ok:
-            protected, payload, signature = wire.split(b".")
-            header = json.loads(_unwrap(base64url_decode(protected)))
-            claims = json.loads(_unwrap(base64url_decode(payload)))
-            proof = artifact.DetachedArtifactProof(
-                holder_public_key=_unwrap(base64url_decode(header["jwk"]["x"].encode())),
-                proof_id=claims["jti"],
-                issued_at=claims["iat"],
-                nonce=claims.get("nonce"),
+    with observe_imports(v2, major=2) as imported:
+        for case in cases:
+            values = {**profile["expected"], **case.get("expected_overrides", {})}
+            try:
+                bounds = _unwrap(bounds_new(case.get("bounds", {})))
+            except InvalidError:
+                execution.record(
+                    case["id"], {"decode": "invalid", "verify": "invalid"}, declaring[case["id"]]
+                )
+                assert case["expected"] == {"decode": "invalid", "verify": "invalid"}
+                continue
+            nonce = values["nonce"]
+            expected = artifact.ExpectedArtifact(
+                trusted_issuer=v2.TrustedIssuer(
+                    profile["issuer"]["key_id"],
+                    _unwrap(base64url_decode(profile["issuer"]["public_key"].encode())),
+                ),
+                issuer=values["issuer"],
+                audience=values["audience"],
                 invocation_id=values["invocation_id"],
                 operation=values["operation"],
-                grant_compact=grant,
-                cast_arguments=expected.cast_arguments,
-                artifact_digest=expected.artifact_digest,
-                artifact_format=expected.artifact_format,
+                cast_arguments=_unwrap(json_decode(json.dumps(values["cast_arguments"]).encode())),
+                artifact_digest=_unwrap(base64url_decode(values["artifact_digest"].encode())),
+                artifact_format=values["artifact_format"],
+                evaluation_time=values["evaluation_time"],
+                clock_skew=values["clock_skew"],
+                proof_max_age=values["proof_max_age"],
+                nonce=v2.NonceNotRequired() if nonce is None else v2.NonceRequired(nonce),
+                bounds=bounds,
             )
-            signing = unwrap(artifact.proof_signing_input(proof, bounds))
-            assert (signing.protected_segment, signing.payload_segment) == (protected, payload), (
-                case["id"]
+            wire = case["compact"].encode()
+            grant = case.get("grant_compact", profile["grant_compact"]).encode()
+            decoded = artifact.decode_proof(wire, bounds)
+            assert decoded.is_ok == (case["expected"]["decode"] == "valid"), case["id"]
+            verified = artifact.check_envelope(grant, wire, expected)
+            execution.record(
+                case["id"],
+                {
+                    "decode": "valid" if decoded.is_ok else "invalid",
+                    "verify": "valid" if verified.is_ok else "invalid",
+                },
+                declaring[case["id"]],
             )
-            assert (
-                unwrap(
-                    artifact.assemble_compact(signing, _unwrap(base64url_decode(signature)), bounds)
+            assert verified.is_ok == (case["expected"]["verify"] == "valid"), case["id"]
+            if verified.is_ok:
+                protected, payload, signature = wire.split(b".")
+                header = json.loads(_unwrap(base64url_decode(protected)))
+                claims = json.loads(_unwrap(base64url_decode(payload)))
+                proof = artifact.DetachedArtifactProof(
+                    holder_public_key=_unwrap(base64url_decode(header["jwk"]["x"].encode())),
+                    proof_id=claims["jti"],
+                    issued_at=claims["iat"],
+                    nonce=claims.get("nonce"),
+                    invocation_id=values["invocation_id"],
+                    operation=values["operation"],
+                    grant_compact=grant,
+                    cast_arguments=expected.cast_arguments,
+                    artifact_digest=expected.artifact_digest,
+                    artifact_format=expected.artifact_format,
                 )
-                == wire
-            ), case["id"]
-            produced += 1
+                signing = unwrap(artifact.proof_signing_input(proof, bounds))
+                assert (signing.protected_segment, signing.payload_segment) == (
+                    protected,
+                    payload,
+                ), case["id"]
+                assert (
+                    unwrap(
+                        artifact.assemble_compact(
+                            signing, _unwrap(base64url_decode(signature)), bounds
+                        )
+                    )
+                    == wire
+                ), case["id"]
+                produced += 1
     assert produced > 0
-    assert _imported_fingerprints() == frozenset(index["public_key_fingerprints"])
+    assert imported == set(index["public_key_fingerprints"])
     cases = json.loads((ROOT / "digest-cases.json").read_text())
     assert len(cases) == index["digest_cases"] == 6
     for case in cases:

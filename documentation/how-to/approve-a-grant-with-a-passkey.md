@@ -76,7 +76,11 @@ defmodule PasskeyGrant do
     Approval.grant_signing_input(document, issuer_key_id, bounds)
   end
 end
+
+PasskeyGrant
 ```
+
+The value is `PasskeyGrant`, the module that the next steps call.
 
 Set the context, requester, initiator, case, revision, slot and role from service state. Keep those
 values and the bytes returned by `prepare/5`. Draw a fresh 32-byte nonce with
@@ -84,10 +88,27 @@ values and the bytes returned by `prepare/5`. Draw a fresh 32-byte nonce with
 `:refuse`. The service associates the nonce with that choice and slot until it can consume the
 nonce or close the ceremony.
 
-For example, prepare one read of record `record-42`. The service supplies the already registered
-agent's holder public key and the approver's assigned ceremony values.
+For example, prepare one read of record `record-42`. The fixed names, time and generated holder key
+stand in for your service state: the registered agent's public key and the approver's assigned
+ceremony values.
 
 ```elixir
+{holder_public_key, _holder_private_key} = :crypto.generate_key(:eddsa, :ed25519)
+issuer_key_id = "records-issuer-1"
+ceremony_time = 1_800_000_000
+
+ceremony = %{
+  requester: "agent-7",
+  initiator: "operator-1",
+  profile_revision: "1",
+  case_id: "case-1",
+  revision: 1,
+  slot: "owner-1",
+  role: "owner",
+  action: :approve,
+  nonce: :crypto.strong_rand_bytes(32)
+}
+
 {:ok, thumbprint} = V1.Jwk.public_key_thumbprint_raw(holder_public_key, %{})
 record = {:string, "record-42"}
 expires_at = ceremony_time + 120
@@ -95,7 +116,7 @@ expires_at = ceremony_time + 120
 grant = %V1.Grant{
   key_id: issuer_key_id,
   issuer: "records-issuer",
-  grant_id: new_grant_id,
+  grant_id: "grant-record-42",
   audiences: ["records-service"],
   issued_at: ceremony_time,
   not_before: ceremony_time,
@@ -115,7 +136,11 @@ context = %Approval.Context{
 
 {:ok, prepared} =
   PasskeyGrant.prepare(grant, context, {:object, [{"record_id", record}]}, expires_at, ceremony)
+
+byte_size(prepared.challenge)
 ```
+
+The value is `32`: one raw challenge for this document, slot and choice.
 
 ## Get and verify the answer
 
@@ -143,12 +168,55 @@ async function getApprovalAnswer(challenge, rpId, credentialId) {
 }
 ```
 
+To run this guide without a browser, build the same four values with a software passkey. A real
+authenticator keeps the private key, and your service never sees it.
+
+```elixir
+rp_id = "example.test"
+origin = "https://example.test"
+{passkey_public, passkey_private} = :crypto.generate_key(:ecdh, :secp256r1)
+
+# User present and user verified, with a signature counter of 1.
+authenticator_data = :crypto.hash(:sha256, rp_id) <> <<0x05, 1::unsigned-big-32>>
+
+client_data_json =
+  IO.iodata_to_binary(
+    :json.encode(%{
+      "type" => "webauthn.get",
+      "challenge" => Base.url_encode64(prepared.challenge, padding: false),
+      "origin" => origin,
+      "crossOrigin" => false
+    })
+  )
+
+signed = authenticator_data <> :crypto.hash(:sha256, client_data_json)
+
+browser_assertion = %{
+  credential_id: "owner-1-passkey",
+  authenticator_data: authenticator_data,
+  client_data_json: client_data_json,
+  signature: :crypto.sign(:ecdsa, :sha256, signed, [passkey_private, :secp256r1])
+}
+
+byte_size(browser_assertion.authenticator_data)
+```
+
+The value is `37`, the length of authenticator data without extensions.
+
 Build `%Approval.ExpectedAnswer{}` with the saved ceremony values, RP ID, origin and the current
 verification time. Set `credential` to the caller-trusted `%Approval.Credential{}`, with the
 registration's public key and validity window. The ID and signature from the browser never
 supply the trusted public key.
 
 ```elixir
+registered_credential = %Approval.Credential{
+  credential_id: "owner-1-passkey",
+  person: "owner-1",
+  public_key: {:es256, passkey_public},
+  valid_from: ceremony_time - 3_600,
+  valid_before: :unbounded
+}
+
 expected = %Approval.ExpectedAnswer{
   context: context,
   case_id: ceremony.case_id,
@@ -156,18 +224,21 @@ expected = %Approval.ExpectedAnswer{
   slot: ceremony.slot,
   role: ceremony.role,
   action: ceremony.action,
-  person: assigned_approver,
+  person: "owner-1",
   nonce: ceremony.nonce,
-  rp_id: "example.test",
-  origin: "https://example.test",
-  time: verification_time,
+  rp_id: rp_id,
+  origin: origin,
+  time: ceremony_time + 30,
   separation: :required,
   credential: registered_credential,
   bounds: %{}
 }
 
 {:ok, facts} = PasskeyGrant.verify(prepared.document, browser_assertion, expected)
+{facts.action, facts.person, facts.trust}
 ```
+
+The value is `{:approve, "owner-1", :not_evaluated}`. The facts prove one answer and grant nothing.
 
 The service consumes the nonce and records the verified choice under its own slot, eligibility,
 revocation and quorum rules. A verified refusal records the approver's refusal. When the
@@ -175,10 +246,15 @@ service's policy permits issuance, send the signing input's `message` to the iss
 and assemble the compact grant using the selected major.
 
 ```elixir
+{_issuer_public, issuer_private} = :crypto.generate_key(:eddsa, :ed25519)
 {:ok, input} = PasskeyGrant.signing_input(prepared.document, issuer_key_id, %{})
-{:ok, signature} = issuer_sign.(input.message)
+signature = :crypto.sign(:eddsa, :none, input.message, [issuer_private, :ed25519])
 {:ok, compact_grant} = V1.assemble_compact(input, signature, %{})
+length(String.split(compact_grant, "."))
 ```
+
+The value is `3`: the header, payload and signature of one compact grant. In production, the
+issuer's signer holds the private key.
 
 Verify that the first invocation's request digest equals the document's invocation digest.
 Enforce one use in the host runtime. The

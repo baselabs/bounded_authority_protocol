@@ -16,7 +16,7 @@ class BuildRecord(unittest.TestCase):
         record = build.check(ROOT)
         raw = (ROOT / "priv/wasm-verifier/build-record.json").read_bytes()
         self.assertEqual(raw, build.canonical(record))
-        self.assertEqual(record["engine"]["version"], "50.0.3")
+        self.assertEqual(record["engine"]["version"], "50.0.5")
         self.assertEqual(record["fuel"]["budget"], 395669028)
         self.assertEqual(record["fuel"]["archive_budget"], 4 * record["fuel"]["archive_maximum_consumed"])
         self.assertEqual(len(record), 13)

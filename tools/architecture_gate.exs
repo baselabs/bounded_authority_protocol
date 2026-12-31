@@ -310,7 +310,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
       {:build_loopback_request, 1} => %{variable_call: 13},
       {:content_expected, 3} => %{variable_call: 4},
       {:reduce_build, 2} => %{variable_call: 1},
-      {:sibling_agrees?, 4} => %{variable_call: 25},
+      {:sibling_agrees?, 4} => %{variable_call: 21},
       {:successor_side, 2} => %{variable_call: 3},
       {:strict_agrees?, 1} => %{variable_call: 6}
     },
@@ -386,13 +386,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
     },
     "Elixir.BoundedAuthorityProtocol.ContentAssertion.V1.Codec.beam" => %{
       {:canonical_object, 3} => %{variable_call: 4},
-      {:assemble, 3} => %{variable_call: 4},
-      {:assertion_digest, 2} => %{variable_call: 2},
-      {:content_digest, 2} => %{variable_call: 2},
-      {:decode, 2} => %{variable_call: 2},
-      {:parse, 2} => %{variable_call: 13},
-      {:signing_input, 2} => %{variable_call: 9},
-      {:verify, 2} => %{variable_call: 10}
+      {:facts_successor, 3} => %{variable_call: 2}
     },
     "Elixir.BoundedAuthorityProtocol.ActionApproval.V1.beam" => %{},
     "Elixir.BoundedAuthorityProtocol.ActionApproval.V1.RecordCodec.beam" => %{
@@ -2077,6 +2071,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
                                     load_detached_artifact: 1,
                                     load_producer_canonicality: 1,
                                     load_strict_ed25519: 1,
+                                    load_string_or_uri: 1,
                                     module_info: 0,
                                     module_info: 1
                                   ],
@@ -2460,17 +2455,14 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
     "BoundedAuthorityProtocol.V1.BoundaryAnchor" =>
       ~w(anchor_id anchored_at chain_hash chain_id key_id public_key sequence)a,
     "BoundedAuthorityProtocol.V1.Bounds" =>
-      ~w(anchor_bytes archive_bytes archive_chunks archive_header_bytes array_items audiences
+      ~w(anchor_bytes archive_bytes archive_chunks archive_header_bytes array_items artifact_bytes audiences
         chain_row_bytes chain_rows clock_skew compact_bytes content_bytes decoded_segment_bytes
         depth digest_bytes encoded_segment_bytes float_magnitude identifier_bytes
         integer_magnitude jcs_bytes json_bytes key_bytes key_transitions kid_bytes method_bytes
         nonce_bytes number_lexeme_bytes object_members object_version_bytes one_of_values
-        operation_bytes operations path_segments proof_max_age public_key_bytes selectors
-        signature_bytes string_bytes total_nodes uri_bytes
-artifact_bytes
-response_body_bytes
-retention_location_bytes
-  )a,
+        operation_bytes operations path_segments proof_max_age public_key_bytes
+        response_body_bytes retention_location_bytes selectors signature_bytes string_bytes
+        total_nodes uri_bytes)a,
     "BoundedAuthorityProtocol.V1.ChainFacts" =>
       ~w(chain_id first_sequence last_hash last_sequence previous_hash row_count trust
         verification version)a,

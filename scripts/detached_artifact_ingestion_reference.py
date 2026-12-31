@@ -501,7 +501,7 @@ def main():
             accepted = True
         except InvalidInput:
             accepted = False
-        need(accepted is wanted, "known-positive/negative identifier control")
+        need(accepted is wanted, "known-positive/negative house identifier control")
     verified, outputs, lookup, computed_values = {}, {}, {}, {}
     counts = dict(valid=0, invalid_native=0, raw=0, recipes=0, exact_single_fields=0, subject_fields=0)
     maxima = {"inline": 0, "pointer": 0}

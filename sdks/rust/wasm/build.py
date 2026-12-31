@@ -270,7 +270,7 @@ def build(root, cargo_home, target_dir, output, image_digest, context_path):
     host_metadata = json.loads(run(["cargo", "+" + TOOLCHAIN, "metadata", "--locked", "--format-version=1", "--filter-platform", compiler["host"]], wasm / "host", host_env, role="host_metadata"))
     engine_package = next(package for package in host_metadata["packages"] if package["name"] == "wasmtime")
     engine_features = next(node["features"] for node in host_metadata["resolve"]["nodes"] if node["id"] == engine_package["id"])
-    if engine_package["version"] != "50.0.3" or set(engine_features) != set(FEATURES + ["once_cell", "wasmtime-jit-icache-coherence"]):
+    if engine_package["version"] != "50.0.5" or set(engine_features) != set(FEATURES + ["once_cell", "wasmtime-jit-icache-coherence"]):
         raise ValueError("resolved engine feature closure mismatch")
     host_built = run(["cargo", "+" + TOOLCHAIN, "build", "--locked", "--target", compiler["host"], "--bin", "inventory", "--message-format=json"], wasm / "host", host_env, role="host_build")
     host_features = feature_inventory(root, host_metadata, wasm / "host/Cargo.lock", compiler["host"], "dev", compiler_output=host_built, target_dir=target_dir, target_cfg=host_cfg, host_target=compiler["host"], host_cfg=host_cfg)
@@ -349,7 +349,7 @@ def build(root, cargo_home, target_dir, output, image_digest, context_path):
         "wrapper_schema_sha256": sha(wrapper_manifest(root)),
         "compiler": {"release": compiler["release"], "commit_hash": compiler["commit-hash"], "host": compiler["host"], "target": TARGET, "target_features": target_features, "target_libraries_sha256": sha(target_manifest)},
         "build": {"profile": {"opt_level": 3, "lto": True, "codegen_units": 1, "panic": "abort", "debug": False, "strip": "symbols", "incremental": False}, "flags": ["-C link-arg=--max-memory=67108864"], "path_remapping": {"checkout": "/bap", "cargo_home": "/cargo", "sysroot": "/rustc"}, "tools": original_tools, "linux_image": linux_image, "guest_normal_packages": packages},
-        "engine": {"name": "Wasmtime", "version": "50.0.3", "default_features": False, "features": FEATURES, "resolved_features": engine_features},
+        "engine": {"name": "Wasmtime", "version": "50.0.5", "default_features": False, "features": FEATURES, "resolved_features": engine_features},
         "dependency_features": {"guest": guest_features, "host": host_features},
         "inventory": inv, "corpora": corpora, "fuel": fuel,
     }

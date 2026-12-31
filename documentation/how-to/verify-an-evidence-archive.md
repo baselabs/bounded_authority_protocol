@@ -66,7 +66,11 @@ defmodule EvidenceProducer do
     end
   end
 end
+
+EvidenceProducer
 ```
+
+The value is `EvidenceProducer`, the module that your capture job calls.
 
 The first generation has `gen: 1` and a `prev` of 32 zero bytes. Every later one, amendments
 included, adds one and sets `prev` to `Assertion.assertion_digest/2` of the assertion before it.
@@ -115,7 +119,12 @@ defmodule EvidenceRecipient do
     end)
   end
 end
+
+EvidenceRecipient
 ```
+
+The value is `EvidenceRecipient`. To run both sides with generated keys, open the
+[evidence archives notebook](../tutorials/notebooks/evidence-archives.livemd).
 
 Retain the returned facts as your checkpoint for the next generation. The checkpoint is what exposes a
 withheld, replayed or forked generation. `history_from` is the first generation you checked, so only

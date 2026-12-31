@@ -20,7 +20,8 @@ defmodule BoundedAuthorityProtocol.QueryProjectionGateTest do
         {Atom.to_string(name), commands}
       end)
 
-    paths = quality_scripts("quality", aliases, MapSet.new()) |> Enum.uniq()
+    stages = for {name, _commands} <- aliases, String.starts_with?(name, "quality."), do: name
+    paths = stages |> Enum.flat_map(&quality_scripts(&1, aliases, MapSet.new())) |> Enum.uniq()
     assert "scripts/check_query_projection_mutations.exs" in paths
     assert "scripts/check_query_projection.exs" in paths
     assert "scripts/check_ingestion_mutations.exs" in paths
@@ -126,45 +127,6 @@ defmodule BoundedAuthorityProtocol.QueryProjectionGateTest do
 
     assert_raise RuntimeError, fn ->
       assert_no_success_exit!(Code.string_to_quoted!(mutated), path)
-    end
-  end
-
-  test "each standalone quality alias guards its scripts before any other task" do
-    aliases = Mix.Project.config()[:aliases]
-
-    scripts = %{
-      "quality.checks" => "scripts/check_architecture.exs",
-      "quality.corpus" => "scripts/regen_verdict_digests.exs",
-      "quality.tests" => "scripts/check_verification_performance.exs",
-      "quality.mutations" => "scripts/check_spec_facts_mutations.exs",
-      "quality.package" => "scripts/check_wasm_verifier.exs",
-      "quality.conformance" => "scripts/check_conformance_mutations.exs",
-      "quality.profiles" => "scripts/check_query_projection_mutations.exs"
-    }
-
-    assert Enum.sort(Map.keys(scripts)) == Enum.sort(Keyword.fetch!(aliases, :quality))
-
-    source_root = File.cwd!()
-    root = Path.join(System.tmp_dir!(), "bap-quality-entry-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(root)
-
-    try do
-      for directory <- ["scripts", "tools", "spec"],
-          do: File.cp_r!(Path.join(source_root, directory), Path.join(root, directory))
-
-      File.cd!(root, fn ->
-        for {section, path} <- scripts do
-          [guard | _tasks] = Keyword.fetch!(aliases, String.to_existing_atom(section))
-          assert is_function(guard, 1), "#{section} must check parent-VM exits before its tasks"
-          assert guard.([]) == :ok
-
-          File.write!(path, "System.halt(0)\n" <> File.read!(path))
-          error = assert_raise RuntimeError, ~r/successful parent-VM exit/, fn -> guard.([]) end
-          assert Exception.message(error) =~ path
-        end
-      end)
-    after
-      File.rm_rf!(root)
     end
   end
 

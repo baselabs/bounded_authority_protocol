@@ -22,8 +22,6 @@ defmodule BoundedAuthorityProtocol.MutationGateSupport do
   # when the run ends, whatever its outcome.
 
   @root Path.expand("..", __DIR__)
-  @survived_status 3
-  @toolchain_status 2
 
   @doc """
   Runs `fun` on every item (in parallel), then prints `ok_line` (nothing when it is nil) or halts
@@ -63,7 +61,7 @@ defmodule BoundedAuthorityProtocol.MutationGateSupport do
         "required (#{names})"
     )
 
-    System.halt(@survived_status)
+    System.halt(3)
   end
 
   defp outcome(item, fun) do
@@ -181,7 +179,7 @@ defmodule BoundedAuthorityProtocol.MutationGateSupport do
     else
       error ->
         IO.puts(:stderr, "mutation gate: shared toolchain reader refused Node: #{inspect(error)}")
-        System.halt(@toolchain_status)
+        System.halt(2)
     end
   end
 end

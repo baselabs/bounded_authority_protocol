@@ -28,4 +28,4 @@ IO.puts(
   System.cmd("elixir", ["-pa", Mix.Project.compile_path(), "-e", code], stderr_to_stdout: true)
 
 IO.write(output)
-if status != 0, do: System.halt(status)
+if status != 0, do: System.halt(1)

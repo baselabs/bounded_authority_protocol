@@ -520,7 +520,7 @@ defmodule BoundedAuthorityProtocol.WasmVerifierCheck do
     ensure!(
       e == %{
         "name" => "Wasmtime",
-        "version" => "50.0.3",
+        "version" => "50.0.5",
         "default_features" => false,
         "features" => @engine_features,
         "resolved_features" => @resolved
