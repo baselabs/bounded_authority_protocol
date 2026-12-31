@@ -4,26 +4,27 @@ Use these notes to deploy the Go verifier, select the correct module source, and
 resulting build against the packaged corpus.
 
 The Go verifier SDK (`sdks/go/`, module path `github.com/baselabs/bounded_authority_protocol_go`)
-is a pure, deterministic implementation of the BAP verification profiles: contract-majors 1, 2,
-and 3 plus the local-loopback, role-attestation, and content-assertion sibling profiles. It is a
+is a pure, deterministic implementation of the BAP verification profiles. It is a
 **verifier**: it returns redacted facts or the single error `ErrInvalid`, never an authorization
 decision. The [SDK README](https://github.com/baselabs/bounded_authority_protocol/blob/main/sdks/go/README.md)
 has the quickstart and the full API list.
 
+Besides contract-majors 1, 2 and 3, it verifies local loopback requests, role attestations, content
+assertions, approvals, session and tool policies, permission answers, signed responses,
+[detached artifacts](detached-artifact.md), tool calls, query projections,
+[delegation chains](delegation.md), [offline grants](offline-grant.md),
+[offline chains](offline-chain.md) and [signed budgets](budget-assertion.md).
+
 ## Not published yet
 
 The module has no tagged version and the Go module proxy does not serve it, so `go get` fails.
-It moves to its own repository when it is first published.
 Use the [empty-project, selected-commit install and executed
 quickstart](https://github.com/baselabs/bounded_authority_protocol/blob/main/sdks/go/README.md#install-from-a-checkout). It fetches an exact commit, verifies
 the checkout identity, declares the module replacement, and runs the success/refusal example.
 Without a published version, that full commit is the deployment identity.
 
-Erratum 3 (producer canonicality) is implemented: `AssembleCompact`,
-`EncodeAnchoredExport` (and their `Profile` and `EcdsaProfile` methods),
-`AssembleLocalLoopbackHTTPCompact`, `AssembleAttestationCompact`, and
-`AssembleContentAssertionCompact` refuse a non-canonical signature. No verification verdict
-changes. See the SDK README.
+Every function that assembles a compact or an archive refuses a signature that is not in canonical
+form, so the SDK cannot produce bytes that a verifier refuses for that reason.
 
 ## Runtime posture
 
@@ -74,12 +75,10 @@ Trust selection, replay reservation, and revocation belong to your service or a 
 authority runtime; the specification's verification-contract section states the boundary in
 normative terms.
 
-The ten standalone corpora at `conformance/priv/conformance/` run from a copied SDK root
-and its unpacked package. Source-checkout tests also verify ES256 content assertions and
-action approval against the pinned profile indexes. Holder custody is verified by the
-Elixir package. See the [verdict digest contract](../topics/implementers/corpus-verdict-digests.md).
+The SDK bundles the shared certified corpora at `conformance/priv/conformance/`. See the
+[verdict digest contract](../topics/implementers/corpus-verdict-digests.md) for how a run is checked.
 
 ## Migration
 
 Follow the [before/after source-snapshot migration](https://github.com/baselabs/bounded_authority_protocol/blob/main/sdks/go/README.md#migration-from-earlier-source-snapshots)
-before adopting a newer commit. There is no published earlier SDK major to migrate from.
+before adopting a newer commit.

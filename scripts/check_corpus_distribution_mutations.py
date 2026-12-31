@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove SDK execution, source boundaries, generator inputs, and publish guards red (D11)."""
+"""Prove SDK execution, source boundaries, generator inputs, and publish guards red."""
 from __future__ import annotations
 import importlib.util
 import os

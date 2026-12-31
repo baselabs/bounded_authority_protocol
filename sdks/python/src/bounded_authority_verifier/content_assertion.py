@@ -55,21 +55,23 @@ ZERO_DIGEST = bytes(32)
 _KID_CHARSET = re.compile(r"[A-Za-z0-9._~-]+")
 _SIGNATURE_BYTES = 64
 _SIGNATURE_SEGMENT_BYTES = len(_unwrap(base64url_encode(bytes(_SIGNATURE_BYTES))))
-_PAYLOAD_KEYS = frozenset({
-    "aud",
-    "content_digest",
-    "exp",
-    "gen",
-    "iat",
-    "iss",
-    "jti",
-    "nbf",
-    "prev",
-    "profile",
-    "profile_digest",
-    "sub",
-    "v",
-})
+_PAYLOAD_KEYS = frozenset(
+    {
+        "aud",
+        "content_digest",
+        "exp",
+        "gen",
+        "iat",
+        "iss",
+        "jti",
+        "nbf",
+        "prev",
+        "profile",
+        "profile_digest",
+        "sub",
+        "v",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,7 @@ class ContentAssertion:
         nbf: int.
         exp: int.
     """
+
     attestor_key_id: str
     jti: str
     iss: str
@@ -121,6 +124,7 @@ class ExpectedContentAssertion:
         now: int.
         bounds: Bounds.
     """
+
     attestor: HistoricalPublicKey
     issuer: str
     audience: str
@@ -335,15 +339,19 @@ def _compact_bytes(compact: bytes, bounds: Bounds) -> bytes:
     segment_limit = min(
         _unwrap(bounds_resolve(bounds, "encoded_segment_bytes")), (4 * decoded + 2) // 3
     )
-    return _bytes(compact, min(
-        _unwrap(bounds_resolve(bounds, "compact_bytes")),
-        _unwrap(bounds_resolve(bounds, "anchor_bytes")),
-        2 * segment_limit + 2 + _SIGNATURE_SEGMENT_BYTES,
-    ))
+    return _bytes(
+        compact,
+        min(
+            _unwrap(bounds_resolve(bounds, "compact_bytes")),
+            _unwrap(bounds_resolve(bounds, "anchor_bytes")),
+            2 * segment_limit + 2 + _SIGNATURE_SEGMENT_BYTES,
+        ),
+    )
 
 
 def content_digest(content: bytes, bounds: Bounds | None = None) -> Result[bytes]:
     """Hash nonempty bounded content using the content-assertion domain separator."""
+
     def body() -> bytes:
         b = _bounds(bounds)
         raw = _bytes(content, _unwrap(bounds_resolve(b, "content_bytes")))
@@ -445,7 +453,9 @@ def assemble_content_assertion_compact(
     return _trying(lambda: _assemble_assertion(signing_input, signature, bounds, _EDDSA))
 
 
-def _decode_assertion(compact: bytes, bounds: Bounds | None, suite: _Suite) -> ContentAssertionDecoded:
+def _decode_assertion(
+    compact: bytes, bounds: Bounds | None, suite: _Suite
+) -> ContentAssertionDecoded:
     b = _compact_bounds(bounds)
     return _parse(_compact_bytes(compact, b), b, suite)[1]
 
@@ -487,9 +497,7 @@ def _fingerprint(raw_key: bytes, suite: _Suite) -> bytes:
     return _unwrap(thumbprint_raw(_unwrap(jwk_from_public_key(raw_key))))
 
 
-def _signature_matches(
-    segments: CompactSegments, raw_key: bytes, suite: _Suite
-) -> bool:
+def _signature_matches(segments: CompactSegments, raw_key: bytes, suite: _Suite) -> bool:
     try:
         if suite is _ES256:
             key_es256 = v3._import_public_key(raw_key)
@@ -605,6 +613,7 @@ def verify_successor(
 
     Supply the predecessor's historical acceptance time and trusted key in its context.
     """
+
     def verify() -> Succession:
         previous = _verify_assertion(predecessor, predecessor_expected, _EDDSA)
         next_ = _verify_assertion(successor, successor_expected, _EDDSA)

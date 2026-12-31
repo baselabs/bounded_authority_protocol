@@ -109,6 +109,21 @@ unstaged_scan() {
     --pre-commit "$repo_root"
 }
 
+expand_snapshot_paths() {
+  python3 - "$1" <<'PY_SNAPSHOTS'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+original = path.read_text().splitlines()
+paths = set(original)
+for relative in original:
+    if relative.startswith(("priv/conformance/", "test_support/")):
+        paths.update(f"sdks/{sdk}/conformance/{relative}" for sdk in ("python", "rust", "go"))
+path.write_text("\n".join(sorted(paths)) + "\n")
+PY_SNAPSHOTS
+}
+
 write_pat() {
   target=$1
   prefix=$(printf 'gh%s_' 'p') || return $?
@@ -336,8 +351,56 @@ priv/conformance/authenticated-operations/signed-successor-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assembly-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assertion-structure-cases.json
 priv/conformance/content-profiles/action-approval/v1/approval-cases.json
+priv/conformance/attestation-profiles/session-bounds/cases-1.json
+priv/conformance/attestation-profiles/session-bounds/cases-10.json
+priv/conformance/attestation-profiles/session-bounds/cases-11.json
+priv/conformance/attestation-profiles/session-bounds/cases-2.json
+priv/conformance/attestation-profiles/session-bounds/cases-3.json
+priv/conformance/attestation-profiles/session-bounds/cases-4.json
+priv/conformance/attestation-profiles/session-bounds/cases-5.json
+priv/conformance/attestation-profiles/session-bounds/cases-6.json
+priv/conformance/attestation-profiles/session-bounds/cases-7.json
+priv/conformance/attestation-profiles/session-bounds/cases-8.json
+priv/conformance/attestation-profiles/session-bounds/cases-9.json
+priv/conformance/attestation-profiles/session-bounds/index.json
+priv/conformance/attestation-profiles/session-bounds/profile.json
+priv/conformance/application-profiles/permission-answer/digest-cases.json
+priv/conformance/application-profiles/permission-answer/index.json
+priv/conformance/application-profiles/permission-answer/profile.json
+priv/conformance/application-profiles/permission-answer/proof-cases-1.json
+priv/conformance/application-profiles/permission-answer/proof-cases-2.json
+priv/conformance/application-profiles/permission-answer/proof-cases-3.json
+priv/conformance/application-profiles/permission-answer/proof-cases-4.json
+priv/conformance/application-profiles/permission-answer/proof-cases-5.json
+priv/conformance/application-profiles/permission-answer/proof-cases-6.json
+priv/conformance/application-profiles/permission-answer/proof-cases-7.json
+priv/conformance/application-profiles/permission-answer/proof-cases-8.json
 spec/bap-v1.md
 priv/conformance/application-profiles/local-loopback-http/v1/profile.json
+priv/conformance/application-profiles/detached-artifact-boundaries.json
+priv/conformance/application-profiles/detached-artifact/profile.json
+priv/conformance/application-profiles/detached-artifact/proof-cases.json
+priv/conformance/application-profiles/detached-artifact/proof-edge-cases.json
+priv/conformance/application-profiles/detached-artifact-digests/arrivals-1.json
+priv/conformance/application-profiles/detached-artifact-digests/arrivals-2.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-1.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-2.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-3.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-4.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-5.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-6.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-7.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-8.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-9.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-10.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-11.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-12.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-13.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-14.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-15.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-16.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-17.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-18.json
 priv/conformance/attestation-profiles/role-attestation/v1/attestation-cases.json
 priv/conformance/attestation-profiles/holder-custody-attestation/v1/attestation-cases.json
 priv/conformance/attestation-profiles/holder-custody-attestation/v1/custody-separation-cases.json
@@ -366,9 +429,27 @@ priv/conformance/strict-ed25519/cases/envelope/probe.json
 sdks/rust/conformance/corpus-strict/cases/key-transition/probe.json
 sdks/rust/conformance/priv/conformance/strict-ed25519/cases/key-transition/probe.json
 priv/conformance/producer-canonicality/cases/es256-assemble/probe.json
+priv/conformance/application-profiles/offline-grant/cases.json
+priv/conformance/attestation-profiles/budget-assertion/cases.json
+priv/conformance/application-profiles/cross-surface/cases.json
+priv/conformance/application-profiles/delegated-grant/cases.json
+priv/conformance/application-profiles/delegated-grant/decode.json
+priv/conformance/application-profiles/delegated-grant/budget-links.json
+priv/conformance/application-profiles/consumption-record/cases.json
+priv/conformance/application-profiles/offline-chain/cases.json
+priv/conformance/application-profiles/approval-document/cases.json
+priv/conformance/application-profiles/effect-statement/cases.json
+priv/conformance/application-profiles/evidence-archive/cases.json
+conformance/generators/approval-document-signatures.json
 sdks/go/conformance/corpus-producer-canonicality/cases/es256-assemble/probe.json
-sdks/go/conformance/priv/conformance/producer-canonicality/cases/es256-assemble/probe.json
 sdks/rust/conformance/corpus-producer-canonicality/cases/ed25519-export-encode/probe.json
+priv/conformance/attestation-profiles/signed-response-http/v1/response-claim-cases.json
+priv/conformance/attestation-profiles/budget-window/v1/headroom-cases.json
+sdks/rust/wasm/host/tests/data/maximum-workloads.json
+sdks/rust/wasm/host/tests/data/maximum-archive.json
+test_support/budget_link_edges.json
+test_support/delegation_guard_cases.json
+sdks/go/conformance/priv/conformance/producer-canonicality/cases/es256-assemble/probe.json
 sdks/rust/conformance/priv/conformance/producer-canonicality/cases/ed25519-export-encode/probe.json
 priv/conformance/selector-float-zero/cases/envelope/probe.json
 sdks/go/conformance/corpus-selector-float-zero/cases/grant-decode/probe.json
@@ -387,6 +468,8 @@ lib/non_fixture_probe.ex'
   : > "$canary_file"
   fixture_path_file="$check_dir/fixture-paths.txt"
   printf '%s\n' "$fixture_paths" > "$fixture_path_file"
+  expand_snapshot_paths "$fixture_path_file"
+  fixture_paths=$(cat "$fixture_path_file")
   fixture_count=0
   old_ifs=$IFS
   IFS='
@@ -449,6 +532,26 @@ priv/conformance/attestation-profiles/holder-custody-attestation/v1/attestation-
 priv/conformance/attestation-profiles/holder-custody-attestation/v1/custody-separation-cases.json
 priv/conformance/attestation-profiles/holder-custody-attestation/v1/profile.json
 priv/conformance/content-profiles/action-approval/v1/approval-cases.json
+priv/conformance/application-profiles/detached-artifact-digests/arrivals-1.json
+priv/conformance/application-profiles/detached-artifact-digests/arrivals-2.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-1.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-2.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-3.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-4.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-5.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-6.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-7.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-8.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-9.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-10.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-11.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-12.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-13.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-14.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-15.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-16.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-17.json
+priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-18.json
 priv/conformance/v2/corpus/cases/anchored-export/probe.json
 priv/conformance/v1/vectors/consumption-chain-archive.json
 sdks/go/conformance/corpus-v2/cases/signing-input/probe.json
@@ -461,11 +564,19 @@ sdks/typescript/conformance/corpus-v2/cases/anchored-export/probe.json
 sdks/typescript/test/facade.test.ts
 priv/conformance/producer-canonicality/cases/ed25519-assemble/probe.json
 sdks/go/conformance/corpus-producer-canonicality/cases/ed25519-assemble/probe.json
-sdks/go/conformance/priv/conformance/producer-canonicality/cases/ed25519-assemble/probe.json
+priv/conformance/application-profiles/offline-chain/cases.json
+priv/conformance/application-profiles/approval-document/cases.json
+priv/conformance/application-profiles/evidence-archive/cases.json
+conformance/generators/approval-document-signatures.json
+sdks/rust/wasm/host/tests/data/maximum-archive.json
+test_support/budget_link_edges.json
+test_support/delegation_guard_cases.json
 sdks/rust/conformance/corpus-producer-canonicality/cases/ed25519-assemble/probe.json
+sdks/go/conformance/priv/conformance/producer-canonicality/cases/ed25519-assemble/probe.json
 sdks/rust/conformance/priv/conformance/producer-canonicality/cases/ed25519-assemble/probe.json
 spec/facts/requirement-statements-v1.json
 EOF
+  expand_snapshot_paths "$generic_paths_file"
   generic_repo="$check_dir/generic-repo"
   mkdir -p "$generic_repo"
   git -C "$generic_repo" init -q -b main
@@ -506,8 +617,35 @@ priv/conformance/authenticated-operations/signed-successor-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assembly-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assertion-structure-cases.json
 priv/conformance/content-profiles/action-approval/v1/approval-cases.json
+priv/conformance/attestation-profiles/session-bounds/profile.json
+priv/conformance/attestation-profiles/session-bounds/cases-1.json
+priv/conformance/attestation-profiles/session-bounds/cases-2.json
+priv/conformance/attestation-profiles/session-bounds/cases-3.json
+priv/conformance/attestation-profiles/session-bounds/cases-4.json
+priv/conformance/attestation-profiles/session-bounds/cases-5.json
+priv/conformance/attestation-profiles/session-bounds/cases-6.json
+priv/conformance/attestation-profiles/session-bounds/cases-7.json
+priv/conformance/attestation-profiles/session-bounds/cases-8.json
+priv/conformance/attestation-profiles/session-bounds/cases-9.json
+priv/conformance/attestation-profiles/session-bounds/cases-10.json
+priv/conformance/attestation-profiles/session-bounds/cases-11.json
+priv/conformance/application-profiles/permission-answer/profile.json
+priv/conformance/application-profiles/permission-answer/proof-cases-1.json
+priv/conformance/application-profiles/permission-answer/proof-cases-2.json
+priv/conformance/application-profiles/permission-answer/proof-cases-3.json
+priv/conformance/application-profiles/permission-answer/proof-cases-4.json
+priv/conformance/application-profiles/permission-answer/proof-cases-5.json
+priv/conformance/application-profiles/permission-answer/proof-cases-6.json
+priv/conformance/application-profiles/permission-answer/proof-cases-7.json
+priv/conformance/application-profiles/permission-answer/proof-cases-8.json
 docs/protocol-v1.md
 priv/conformance/application-profiles/local-loopback-http/v1/profile.json
+priv/conformance/application-profiles/detached-artifact-boundaries.json
+priv/conformance/application-profiles/detached-artifact/profile.json
+priv/conformance/application-profiles/detached-artifact/proof-cases.json
+priv/conformance/application-profiles/detached-artifact/proof-edge-cases.json
+priv/conformance/application-profiles/detached-artifact-digests/arrivals-1.json
+priv/conformance/application-profiles/detached-artifact-digests/arrivals-2.json
 priv/conformance/attestation-profiles/role-attestation/v1/attestation-cases.json
 priv/conformance/attestation-profiles/holder-custody-attestation/v1/attestation-cases.json
 priv/conformance/attestation-profiles/content-assertion/v1/assertion-structure-cases.json
@@ -522,9 +660,21 @@ sdks/python/conformance/priv/conformance/v2/corpus/cases/grant-verify/probe.json
 sdks/go/permissiveness_internal_test.go
 sdks/typescript/conformance/corpus-v2/cases/grant-verify/probe.json
 priv/conformance/producer-canonicality/cases/es256-export-encode/probe.json
+priv/conformance/application-profiles/offline-grant/profile.json
+priv/conformance/attestation-profiles/budget-assertion/profile.json
+priv/conformance/application-profiles/cross-surface/profile.json
+priv/conformance/application-profiles/delegated-grant/profile.json
+priv/conformance/application-profiles/consumption-record/profile.json
+priv/conformance/application-profiles/offline-chain/cases.json
+priv/conformance/application-profiles/effect-statement/cases.json
+priv/conformance/application-profiles/evidence-archive/cases.json
 sdks/go/conformance/corpus-producer-canonicality/cases/es256-export-encode/probe.json
-sdks/go/conformance/priv/conformance/producer-canonicality/cases/es256-export-encode/probe.json
 sdks/rust/conformance/corpus-producer-canonicality/cases/es256-export-encode/probe.json
+sdks/rust/wasm/host/tests/data/maximum-workloads.json
+sdks/rust/wasm/host/tests/data/maximum-archive.json
+test_support/budget_link_edges.json
+test_support/delegation_guard_cases.json
+sdks/go/conformance/priv/conformance/producer-canonicality/cases/es256-export-encode/probe.json
 sdks/rust/conformance/priv/conformance/producer-canonicality/cases/es256-export-encode/probe.json
 priv/conformance/selector-float-zero/cases/envelope/probe.json
 sdks/go/conformance/corpus-selector-float-zero/cases/grant-decode/probe.json
@@ -538,6 +688,10 @@ sdks/rust/tests/fixtures/decoded-wire-rendering.json
 sdks/rust/tests/fixtures/approval-benchmark.json
 sdks/go/testdata/decoded-wire-rendering.json
 EOF
+  printf '%s\n' \
+    'priv/conformance/attestation-profiles/signed-response-http/v1/response-claim-cases.json' \
+    'priv/conformance/attestation-profiles/budget-window/v1/headroom-cases.json' >> "$jwt_paths_file"
+  expand_snapshot_paths "$jwt_paths_file"
   python3 - "$config" "$generic_paths_file" "$jwt_paths_file" <<'PY'
 import re
 import sys
@@ -630,8 +784,23 @@ def exact_literal(pattern):
         index += 1
     return "".join(result)
 
-for block, prefix in ((allowlists[0], "current-generic"), (allowlists[1], "current-jwt")):
-    literal = exact_literal(block["regexes"][0])
+artifact_blocks = [(index + 1, block) for index, block in enumerate(allowlists)
+                   if block.get("description") == "Exact public detached-artifact compact matches"]
+if len(artifact_blocks) != 1:
+    raise SystemExit("expected one exact detached-artifact fixture block")
+artifact_number, artifact_block = artifact_blocks[0]
+ingestion_blocks = [(index + 1, block) for index, block in enumerate(allowlists)
+                    if block.get("description") == "Exact public ingestion fingerprint matches"]
+if len(ingestion_blocks) != 1:
+    raise SystemExit("expected one exact ingestion fingerprint block")
+ingestion_number, ingestion_block = ingestion_blocks[0]
+Path(output_dir, "ingestion-generic-block.txt").write_text(str(ingestion_number) + "\n")
+Path(output_dir, "artifact-jwt-block.txt").write_text(str(artifact_number) + "\n")
+
+for block, prefix in ((allowlists[0], "current-generic"), (allowlists[1], "current-jwt"),
+                      (artifact_block, "artifact-jwt"), (ingestion_block, "ingestion-generic")):
+    patterns = block["regexes"] if prefix == "ingestion-generic" else block["regexes"][:1]
+    literal = "\n".join(exact_literal(pattern) for pattern in patterns)
     Path(output_dir, f"{prefix}-value.txt").write_text(literal + "\n", encoding="utf-8")
 
 def write_historical_fixture(block, prefix):
@@ -667,10 +836,12 @@ PY
   git -C "$exact_repo" -c core.hooksPath=/dev/null commit -q -m 'exact fixture base'
   exact_generic_paths="$check_dir/exact-generic-paths.txt"
   exact_jwt_paths="$check_dir/exact-jwt-paths.txt"
-  printf '%s\n' 'outside/current-generic.txt' 'outside/historical-generic.txt' > "$exact_generic_paths"
-  printf '%s\n' 'outside/current-jwt.txt' 'outside/historical-jwt.txt' > "$exact_jwt_paths"
+  printf '%s\n' 'outside/current-generic.txt' 'outside/historical-generic.txt' 'outside/ingestion-generic.txt' > "$exact_generic_paths"
+  printf '%s\n' 'outside/current-jwt.txt' 'outside/historical-jwt.txt' 'outside/artifact-jwt.txt' > "$exact_jwt_paths"
   cp "$check_dir/current-generic-value.txt" "$exact_repo/outside/current-generic.txt"
+  cp "$check_dir/ingestion-generic-value.txt" "$exact_repo/outside/ingestion-generic.txt"
   cp "$check_dir/current-jwt-value.txt" "$exact_repo/outside/current-jwt.txt"
+  cp "$check_dir/artifact-jwt-value.txt" "$exact_repo/outside/artifact-jwt.txt"
   cp "$check_dir/historical-generic-value.txt" "$exact_repo/outside/historical-generic.txt"
   cp "$check_dir/historical-jwt-value.txt" "$exact_repo/outside/historical-jwt.txt"
   git -C "$exact_repo" add outside
@@ -689,7 +860,7 @@ PY
   fi
   assert_rule_paths "$check_dir/exact-outside-report.json" 'generic-api-key' "$exact_generic_paths"
   assert_rule_paths "$check_dir/exact-outside-report.json" 'jwt' "$exact_jwt_paths"
-  for prefix in current-generic current-jwt historical-generic historical-jwt; do
+  for prefix in current-generic current-jwt historical-generic historical-jwt artifact-jwt ingestion-generic; do
     exact_value=$(cat "$check_dir/$prefix-value.txt")
     case "$prefix" in
       *generic) exact_rule='generic-api-key' ;;
@@ -803,7 +974,9 @@ def remove_line(block_number, expected):
         raise SystemExit(f"expected one {expected} in allowlist block {block_number}, got {removed}")
     return "".join(result)
 
-for block in range(1, 5):
+artifact_number = int(Path(output_dir, "artifact-jwt-block.txt").read_text())
+ingestion_number = int(Path(output_dir, "ingestion-generic-block.txt").read_text())
+for block in [*range(1, 5), artifact_number, ingestion_number]:
     output_dir.joinpath(f"mutation-no-and-{block}.toml").write_text(
         remove_line(block, 'condition = "AND"'), encoding="utf-8"
     )
@@ -903,7 +1076,15 @@ PY
   mutation_must_reduce "$check_dir/mutation-path-no-paths-4.toml" "$exact_repo" "$check_dir/path-baseline-4-report.json" 'jwt' 'no-paths-4'
   mutation_must_reduce "$check_dir/mutation-no-commits-3.toml" "$historical_repo" "$check_dir/historical-new-report.json" 'generic-api-key' 'no-commits-3'
   mutation_must_reduce "$check_dir/mutation-no-commits-4.toml" "$historical_repo" "$check_dir/historical-new-report.json" 'jwt' 'no-commits-4'
-  echo "allowlist AND, value, and path mutations passed for all blocks; commit mutations passed for both historical blocks"
+  artifact_number=$(cat "$check_dir/artifact-jwt-block.txt")
+  mutation_must_reduce "$check_dir/mutation-no-and-$artifact_number.toml" "$jwt_repo" "$check_dir/jwt-path-report.json" 'jwt' 'artifact-no-and'
+  mutation_must_reduce "$check_dir/mutation-no-regexes-$artifact_number.toml" "$jwt_repo" "$check_dir/jwt-path-report.json" 'jwt' 'artifact-no-regexes'
+  mutation_must_reduce "$check_dir/mutation-no-paths-$artifact_number.toml" "$exact_repo" "$check_dir/exact-outside-report.json" 'jwt' 'artifact-no-paths'
+  ingestion_number=$(cat "$check_dir/ingestion-generic-block.txt")
+  mutation_must_reduce "$check_dir/mutation-no-and-$ingestion_number.toml" "$generic_repo" "$check_dir/generic-report.json" 'generic-api-key' 'ingestion-no-and'
+  mutation_must_reduce "$check_dir/mutation-no-regexes-$ingestion_number.toml" "$generic_repo" "$check_dir/generic-report.json" 'generic-api-key' 'ingestion-no-regexes'
+  mutation_must_reduce "$check_dir/mutation-no-paths-$ingestion_number.toml" "$exact_repo" "$check_dir/exact-outside-report.json" 'generic-api-key' 'ingestion-no-paths'
+  echo "allowlist AND, value, and path mutations passed for original, artifact, and ingestion blocks; commit mutations passed for both historical blocks"
 
   printf 'clean\n' > "$probe_repo/merge.txt"
   git -C "$probe_repo" add merge.txt

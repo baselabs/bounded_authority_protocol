@@ -4,8 +4,8 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
   # A public repository: every job runs on a GitHub-hosted runner, never a self-hosted one.
   @runner "ubuntu-24.04"
   @gate ".github/workflows/ci.yml"
-  @quality_jobs ~w(quality-source quality-corpus quality-tests quality-conformance quality-mutations package)
-  @suite_jobs ~w(compatibility quality-tests quality-conformance coverage quality-mutations hex-qualification)
+  @quality_jobs ~w(quality-source quality-corpus quality-tests quality-conformance quality-mutations quality-profiles package)
+  @suite_jobs ~w(compatibility quality-tests quality-conformance coverage quality-mutations quality-profiles hex-qualification)
   # Maintainers dispatch publication, site deployment and the WebAssembly rebuild.
   @not_gates [
     ".github/workflows/pages.yml",
@@ -274,7 +274,11 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
         end
 
         if String.contains?(step["run"] || "", "rustup toolchain install") do
-          rust = "${{ steps.toolchain.outputs.rust }}"
+          rust =
+            if name == "wasm-verification",
+              do: "${{ fromJSON(steps.toolchain.outputs.rust_lanes)[0] }}",
+              else: "${{ steps.toolchain.outputs.rust }}"
+
           assert step["run"] =~ "rustup toolchain install #{rust} "
 
           if path == @gate and name == "gate" do
@@ -332,7 +336,7 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
              lanes ++ [%{"elixir" => outputs["elixir"], "otp" => outputs["otp"]}]
 
     assert Enum.map(entries, & &1["primary"]) == [false, false, true]
-    assert Enum.map(entries, & &1["timeout"]) == [19, 18, 18]
+    assert Enum.map(entries, & &1["timeout"]) == [40, 40, 40]
 
     python_lanes = :json.decode(outputs["python_lanes"])
     python_job = read(".github/workflows/sdks.yml")["jobs"]["python-compatibility"]
@@ -358,6 +362,11 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
 
     [_, rust] = Regex.run(~r/^channel = "([^"]+)"$/m, File.read!("sdks/rust/rust-toolchain.toml"))
     assert outputs["rust"] == rust
+
+    [_, wasm_rust] =
+      Regex.run(~r/^channel = "([^"]+)"$/m, File.read!("sdks/rust/wasm/rust-toolchain.toml"))
+
+    assert :json.decode(outputs["rust_lanes"]) == [wasm_rust]
   end
 
   test "the shared reader is byte-identical and executable" do
@@ -482,6 +491,7 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
     manifests = %{
       "mix" => "mix.exs",
       "cargo" => "Cargo.toml",
+      "npm" => "package.json",
       "uv" => "pyproject.toml",
       "gomod" => "go.mod"
     }
@@ -489,6 +499,7 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
     locks = %{
       "mix.lock" => "mix",
       "Cargo.lock" => "cargo",
+      "package-lock.json" => "npm",
       "uv.lock" => "uv",
       "go.sum" => "gomod"
     }

@@ -4,19 +4,22 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
   # Internal to the conformance CLI (not public API). Pure case executor for a loaded corpus.
   #
   # `run/1` executes every case the loader returned and reports `%{case_id, agree}` per case,
-  # grouped by the file that declared it. Contract-major cases dispatch to their major's façade
+  # grouped by the file that declared it. Contract-major cases dispatch to their major's module
   # (version-neutral primitive surfaces run the shared modules) and agree when the result matches
   # the declared expectation exactly; an `invalid` expectation agrees only with
   # `{:error, :invalid}`. The additive corpora run each case on the surface (and, where named,
-  # the contract-major or sibling profile) it declares: strict-Ed25519 through the façades and
+  # the contract-major or sibling profile) it declares: strict-Ed25519 through the public modules and
   # `BoundedAuthorityProtocol.Ed25519`, producer-canonicality through the producers and sibling
   # assemblers, selector float-zero through each major's grant and envelope surfaces. The
-  # sibling-profile corpora run through their own façades with the loaded profile.json as
+  # sibling-profile corpora run through their own modules with the loaded profile.json as
   # context, comparing every verdict each case declares (decode, verify, envelope, producer
   # bytes, cross-profile rejection). `.raw` sidecar bytes pass through opaque. The runner never
   # selects trust, reserves replay, or checks revocation.
 
   alias BoundedAuthorityProtocol.Conformance.Corpus
+  alias BoundedAuthorityProtocol.Conformance.DetachedArtifact
+  alias BoundedAuthorityProtocol.Conformance.PermissionAnswer
+  alias BoundedAuthorityProtocol.Conformance.SessionBounds
   alias BoundedAuthorityProtocol.V1.AnchoredExportInput
   alias BoundedAuthorityProtocol.V1.ArchivedObject
   alias BoundedAuthorityProtocol.V1.Base64Url
@@ -122,6 +125,15 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
 
   @doc "Executes every loaded case against the frozen facade."
   @spec run(Corpus.t()) :: [{binary(), [%{case_id: binary(), agree: boolean()}]}]
+  def run(%Corpus{major: :detached_artifact} = corpus),
+    do: DetachedArtifact.run(corpus)
+
+  def run(%Corpus{major: :permission_answer} = corpus),
+    do: PermissionAnswer.run(corpus)
+
+  def run(%Corpus{major: :session_bounds} = corpus),
+    do: SessionBounds.run(corpus)
+
   def run(%Corpus{cases: cases, raws: raws, major: major, profile: profile})
       when major in [:local_loopback_http, :role_attestation, :content_assertion] do
     Enum.map(cases, fn {path, file_cases} ->
@@ -160,6 +172,10 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
   end
 
   @doc false
+  def computed(%Corpus{major: :detached_artifact} = corpus), do: DetachedArtifact.computed(corpus)
+  def computed(%Corpus{major: :permission_answer} = corpus), do: PermissionAnswer.computed(corpus)
+  def computed(%Corpus{major: :session_bounds} = corpus), do: SessionBounds.computed(corpus)
+
   def computed(%Corpus{} = corpus) do
     Enum.flat_map(corpus.cases, fn {path, cases} ->
       cases

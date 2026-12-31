@@ -23,3 +23,13 @@ and provenance fields around them. The same vectors also appear in the
 SDK conformance snapshots under sdks/python/conformance/priv/conformance/strict-ed25519/,
 sdks/go/conformance/priv/conformance/strict-ed25519/, and
 sdks/rust/conformance/priv/conformance/strict-ed25519/.
+
+conformance/generators/mcp-tool-call-schema.json reproduces the Model Context Protocol schema
+(https://github.com/modelcontextprotocol/modelcontextprotocol), revision 2026-07-28, SHA-256
+ef70b61f99b6d2e5e3b46863822eab08dff6a45bedc7a08914e0e5b133f40203. That project licenses new
+contributions under the Apache License, Version 2.0, and earlier ones under the MIT License.
+
+The WebAssembly verifier under priv/wasm-verifier includes third-party Rust software. Its inventory
+is priv/wasm-verifier/sbom.cdx.json. priv/wasm-verifier/THIRD-PARTY-NOTICES indexes the upstream
+notices, copyright statements and license texts kept under priv/wasm-verifier/licenses. Each text
+keeps its upstream terms.

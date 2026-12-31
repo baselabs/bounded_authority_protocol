@@ -10,8 +10,8 @@ defmodule BoundedAuthorityProtocol.Ed25519OwnerTest do
   The source scan below is backed by a check of the compiled code: every module of the
   application is read from its BEAM file, and its imports chunk (every static remote call the
   compiler emitted, as module, function and arity) must show `:crypto.verify/5` only in the
-  Ed25519 owner and the ES256 suite module, and `:public_key.verify` nowhere. That check does not
-  depend on source layout, aliases or macros.
+  Ed25519 owner, the ES256 suite module and the RS256 passkey verifier, and `:public_key.verify`
+  nowhere. That check does not depend on source layout, aliases or macros.
   """
 
   use ExUnit.Case, async: true
@@ -23,21 +23,24 @@ defmodule BoundedAuthorityProtocol.Ed25519OwnerTest do
   @raw_verify ~r/:crypto\s*\.\s*verify\s*\(\s*:eddsa\b/
 
   # The only files that may name the unchecked thumbprint digest: its definition, the
-  # corpus census, its own unit test, and this test.
+  # corpus census, the dev/test fixture-key deny-set census, its own unit test, and this test.
   @unchecked_allowlist [
     "lib/bounded_authority_protocol/v1/jwk.ex",
     "test/architecture/ed25519_owner_test.exs",
     "test/bounded_authority_protocol/v1/jwk_test.exs",
-    "test/conformance/corpus_test.exs"
+    "test/conformance/corpus_test.exs",
+    "test_support/denied_keys_census.ex"
   ]
 
   # The only modules whose compiled code may call :crypto.verify/5.
   @crypto_verify_callers MapSet.new([
                            BoundedAuthorityProtocol.Ed25519,
-                           BoundedAuthorityProtocol.Es256
+                           BoundedAuthorityProtocol.Es256,
+                           # RS256 passkey answers only; ES256 answers go through Es256.
+                           BoundedAuthorityProtocol.ApprovalDocument.WebAuthn
                          ])
 
-  test "compiled code: only the Ed25519 owner and the ES256 suite call :crypto.verify/5" do
+  test "compiled code: only the declared signature owners call :crypto.verify/5" do
     imports = compiled_imports()
 
     # Known positives: the scan reads every application module, and both expected callers
@@ -107,15 +110,18 @@ defmodule BoundedAuthorityProtocol.Ed25519OwnerTest do
   end
 
   test "the unchecked thumbprint digest is named only by its definition and the census" do
-    files = source_files("lib") ++ source_files("test") ++ source_files("scripts")
+    files =
+      source_files("lib") ++
+        source_files("test") ++ source_files("test_support") ++ source_files("scripts")
 
     callers =
       files
       |> Enum.filter(&(File.read!(&1) =~ "thumbprint_digest_unchecked"))
       |> Enum.sort()
 
-    # Known positive: the definition is found.
+    # Known positives: the definition and the deny-set census are found.
     assert "lib/bounded_authority_protocol/v1/jwk.ex" in callers
+    assert "test_support/denied_keys_census.ex" in callers
     assert callers -- @unchecked_allowlist == []
   end
 

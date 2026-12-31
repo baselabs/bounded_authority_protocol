@@ -13,89 +13,95 @@ import "sort"
 // they appear here so every bound-sensitive site resolves through one struct,
 // but they cannot be tightened or widened (REQ1-BOUNDS-fixed-widths).
 type Bounds struct {
-	CompactBytes        int
-	EncodedSegmentBytes int
-	DecodedSegmentBytes int
-	JSONBytes           int
-	JCSBytes            int
-	Depth               int
-	ObjectMembers       int
-	ArrayItems          int
-	TotalNodes          int
-	StringBytes         int
-	NumberLexemeBytes   int
-	IntegerMagnitude    int
-	FloatMagnitude      int
-	KidBytes            int
-	KeyBytes            int
-	URIBYtes            int
-	IdentifierBytes     int
-	NonceBytes          int
-	MethodBytes         int
-	OperationBytes      int
-	Audiences           int
-	Operations          int
-	Selectors           int
-	PathSegments        int
-	OneOfValues         int
-	PublicKeyBytes      int
-	SignatureBytes      int
-	DigestBytes         int
-	ClockSkew           int
-	ProofMaxAge         int
-	ChainRowBytes       int
-	ChainRows           int
-	AnchorBytes         int
-	ArchiveHeaderBytes  int
-	KeyTransitions      int
-	ArchiveChunks       int
-	ArchiveBytes        int
-	ObjectVersionBytes  int
-	ContentBytes        int
+	CompactBytes           int
+	EncodedSegmentBytes    int
+	DecodedSegmentBytes    int
+	JSONBytes              int
+	JCSBytes               int
+	Depth                  int
+	ObjectMembers          int
+	ArrayItems             int
+	TotalNodes             int
+	StringBytes            int
+	NumberLexemeBytes      int
+	IntegerMagnitude       int
+	FloatMagnitude         int
+	KidBytes               int
+	KeyBytes               int
+	URIBYtes               int
+	IdentifierBytes        int
+	NonceBytes             int
+	MethodBytes            int
+	OperationBytes         int
+	Audiences              int
+	Operations             int
+	Selectors              int
+	PathSegments           int
+	OneOfValues            int
+	PublicKeyBytes         int
+	SignatureBytes         int
+	DigestBytes            int
+	ClockSkew              int
+	ProofMaxAge            int
+	ChainRowBytes          int
+	ChainRows              int
+	AnchorBytes            int
+	ArchiveHeaderBytes     int
+	KeyTransitions         int
+	ArchiveChunks          int
+	ArchiveBytes           int
+	ObjectVersionBytes     int
+	ContentBytes           int
+	ResponseBodyBytes      int
+	ArtifactBytes          int
+	RetentionLocationBytes int
 }
 
 // BoundsMaximum returns the immutable profile maxima.
 func BoundsMaximum() Bounds {
 	return Bounds{
-		CompactBytes:        65536,
-		EncodedSegmentBytes: 32768,
-		DecodedSegmentBytes: 24576,
-		JSONBytes:           65536,
-		JCSBytes:            65536,
-		Depth:               32,
-		ObjectMembers:       64,
-		ArrayItems:          256,
-		TotalNodes:          4096,
-		StringBytes:         8192,
-		NumberLexemeBytes:   64,
-		IntegerMagnitude:    9007199254740991,
-		FloatMagnitude:      9007199254740991,
-		KidBytes:            128,
-		KeyBytes:            128,
-		URIBYtes:            8192,
-		IdentifierBytes:     512,
-		NonceBytes:          512,
-		MethodBytes:         32,
-		OperationBytes:      128,
-		Audiences:           64,
-		Operations:          64,
-		Selectors:           64,
-		PathSegments:        32,
-		OneOfValues:         256,
-		PublicKeyBytes:      32,
-		SignatureBytes:      64,
-		DigestBytes:         32,
-		ClockSkew:           60,
-		ProofMaxAge:         300,
-		ChainRowBytes:       4096,
-		ChainRows:           65536,
-		AnchorBytes:         8192,
-		ArchiveHeaderBytes:  8192,
-		KeyTransitions:      256,
-		ArchiveChunks:       65796,
-		ArchiveBytes:        270820384,
-		ObjectVersionBytes:  512,
-		ContentBytes:        65536,
+		CompactBytes:           65536,
+		EncodedSegmentBytes:    32768,
+		DecodedSegmentBytes:    24576,
+		JSONBytes:              65536,
+		JCSBytes:               65536,
+		Depth:                  32,
+		ObjectMembers:          64,
+		ArrayItems:             256,
+		TotalNodes:             4096,
+		StringBytes:            8192,
+		NumberLexemeBytes:      64,
+		IntegerMagnitude:       9007199254740991,
+		FloatMagnitude:         9007199254740991,
+		KidBytes:               128,
+		KeyBytes:               128,
+		URIBYtes:               8192,
+		IdentifierBytes:        512,
+		NonceBytes:             512,
+		MethodBytes:            32,
+		OperationBytes:         128,
+		Audiences:              64,
+		Operations:             64,
+		Selectors:              64,
+		PathSegments:           32,
+		OneOfValues:            256,
+		PublicKeyBytes:         32,
+		SignatureBytes:         64,
+		DigestBytes:            32,
+		ClockSkew:              60,
+		ProofMaxAge:            300,
+		ChainRowBytes:          4096,
+		ChainRows:              65536,
+		AnchorBytes:            8192,
+		ArchiveHeaderBytes:     8192,
+		KeyTransitions:         256,
+		ArchiveChunks:          65796,
+		ArchiveBytes:           270820384,
+		ObjectVersionBytes:     512,
+		ContentBytes:           65536,
+		ResponseBodyBytes:      16777216,
+		ArtifactBytes:          1073741824,
+		RetentionLocationBytes: 8192,
 	}
 }
 
@@ -223,6 +229,12 @@ func boundsField(b *Bounds, key string) (*int, int, bool) {
 		return &b.ObjectVersionBytes, max.ObjectVersionBytes, true
 	case "content_bytes":
 		return &b.ContentBytes, max.ContentBytes, true
+	case "artifact_bytes":
+		return &b.ArtifactBytes, max.ArtifactBytes, true
+	case "retention_location_bytes":
+		return &b.RetentionLocationBytes, max.RetentionLocationBytes, true
+	case "response_body_bytes":
+		return &b.ResponseBodyBytes, max.ResponseBodyBytes, true
 	}
 	return nil, 0, false
 }
@@ -274,5 +286,6 @@ func boundsKeys() []string {
 		"chain_row_bytes", "chain_rows", "anchor_bytes",
 		"archive_header_bytes", "key_transitions", "archive_chunks",
 		"archive_bytes", "object_version_bytes", "content_bytes",
+		"response_body_bytes", "artifact_bytes", "retention_location_bytes",
 	}
 }

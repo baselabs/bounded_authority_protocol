@@ -18,7 +18,7 @@ defmodule BoundedAuthorityProtocol.V1.ExpectedGrant do
   @enforce_keys [:issuer, :audience, :evaluation_time, :clock_skew, :bounds]
   defstruct @enforce_keys
 
-  @typedoc "Expected context for the façade's `verify_grant/3` (for example `BoundedAuthorityProtocol.V1.verify_grant/3`)."
+  @typedoc "Expected context for `verify_grant/3` (for example `BoundedAuthorityProtocol.V1.verify_grant/3`)."
   @type t :: %__MODULE__{
           issuer: binary(),
           audience: binary(),

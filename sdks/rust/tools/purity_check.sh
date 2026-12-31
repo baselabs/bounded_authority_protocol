@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# BAP-15 Task 16: enforce the lib-path purity invariant.
+# Enforce the lib-path purity invariant.
 #
 # The library path under src/ must contain no I/O, filesystem, network,
 # process-spawn, environment, wall/monotonic clock, or RNG.
@@ -36,20 +36,19 @@ src_dir="$sdk_dir/src"
 patterns='std::fs|std::net|std::process|std::env|std::io|std::time::SystemTime|std::time::Instant|getrandom|rand::|rand_core::|HashSet|HashMap'
 
 status=0
-# find -print0 / read -d '' is not POSIX; src/ is flat, so a plain glob suffices
-# and stays portable. The glob always matches (src/ has .rs files).
+
 if [ "${1:-}" != "--derivation-top-level" ]; then
-for f in "$src_dir"/*.rs; do
+source_files=$(find "$src_dir" -type f -name '*.rs' -print)
+while IFS= read -r f; do
   # Strip the trailing #[cfg(test)] module (test code reads corpus files).
   lib_path=$(awk '/^#\[.*cfg\(test\)/{exit} {print}' "$f")
-  if matches=$(grep -En "$patterns" <<< "$lib_path"); then
-    echo "purity_check: FAIL: forbidden API in lib path of ${f##*/}:" >&2
+  matches=$(printf '%s\n' "$lib_path" | BAP_PURITY_PATTERN="$patterns" awk 'BEGIN {pattern=ENVIRON["BAP_PURITY_PATTERN"]} $0 ~ pattern {print NR ":" $0}')
+  if [ -n "$matches" ]; then
+    echo "purity_check: FAIL: forbidden API in lib path of ${f#"$src_dir"/}:" >&2
     printf '%s\n' "$matches" >&2
     status=1
-  else
-    [ "$?" -eq 1 ]
   fi
-done
+done <<< "$source_files"
 fi
 
 # Authored-text derivation rules also support the monorepo's top-level SDK documents.
@@ -71,7 +70,7 @@ from pathlib import Path
 # Split and escaped literals keep this checker inside its own scan boundary.
 DERIVATION_PATTERNS = [
     ("reference source citation", re.compile(
-        rb"lib[/\\]" rb"bounded_authority_protocol|\b[A-Za-z0-9_][A-Za-z0-9_./\\-]*[.]exs?\b",
+        rb"lib[/\\]" rb"bounded_authority_protocol|\b[A-Za-z0-9_][A-Za-z0-9_./\\-]*[.]exs?(?![A-Za-z0-9_.-])",
         re.IGNORECASE,
     )),
     ("reference function citation", re.compile(

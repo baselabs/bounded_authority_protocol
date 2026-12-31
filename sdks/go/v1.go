@@ -10,9 +10,17 @@ type proofProfile uint8
 const (
 	proofProfileStandard proofProfile = iota
 	proofProfileLocalLoopbackHTTP
+	proofProfileDetachedArtifact
+	proofProfilePermissionAnswer
 )
 
 func proofTyp(profile proofProfile) string {
+	if profile == proofProfilePermissionAnswer {
+		return "ba+permission-answer-proof"
+	}
+	if profile == proofProfileDetachedArtifact {
+		return "ba+artifact-proof"
+	}
 	if profile == proofProfileLocalLoopbackHTTP {
 		return "ba+loopback-proof"
 	}
@@ -70,6 +78,9 @@ func decodeProofHeader(p compactParts, b Bounds) ([]byte, error) {
 }
 
 func decodeProofHeaderFor(p compactParts, b Bounds, profile proofProfile) ([]byte, error) {
+	if profile == proofProfilePermissionAnswer && permissionCanonicalSegments(p, b) != nil {
+		return nil, ErrInvalid
+	}
 	v, err := JsonDecode(p.Protected, &b)
 	if err != nil {
 		return nil, ErrInvalid
@@ -265,15 +276,17 @@ func decodeGrantPayload(p compactParts, b Bounds) (grantClaimsData, error) {
 
 // proofClaimsData is the validated closed proof payload.
 type proofClaimsData struct {
-	ProofID    string
-	Method     string
-	TargetURI  string
-	IssuedAt   int64
-	Nonce      *string
-	Invocation string
-	Operation  string
-	AthRaw     [32]byte
-	BaReqRaw   [32]byte
+	ProofID        string
+	Method         string
+	TargetURI      string
+	IssuedAt       int64
+	Nonce          *string
+	Invocation     string
+	Operation      string
+	AthRaw         [32]byte
+	BaReqRaw       [32]byte
+	ArtifactDigest [32]byte
+	ArtifactFormat string
 }
 
 // decodeProofPayload validates every proof claim: every row except nonce is
@@ -294,7 +307,7 @@ func decodeProofPayloadFor(p compactParts, b Bounds, profile proofProfile) (proo
 		return out, ErrInvalid
 	}
 	// presence tracking: every claim except nonce is REQUIRED: a member
-	// count within 9..10 alone cannot prove completeness (cross-vendor F1)
+	// count within 9..10 alone cannot prove completeness
 	present := map[string]bool{}
 	for _, m := range obj {
 		present[m.Key] = true

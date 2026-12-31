@@ -64,3 +64,13 @@ Follow these rules when integrating a host with the Elixir verifier. See
 20. When verification returns `{:error, :invalid}`, diagnose from your own inputs with the
     [troubleshooting checklist](documentation/how-to/troubleshooting.md). Never retry with loosened
     expectations or under another profile.
+21. Compute an artifact digest from the bytes you received, and take the artifact format from host
+    configuration. Incorrect: copy either value from the proof.
+22. Verify a delegated grant against a root key you selected and a current signed withdrawal list.
+    Incorrect: treat a holder key in the chain as a trusted issuer.
+23. Accept an offline grant only through `BoundedAuthorityProtocol.OfflineGrant`. Count every offline
+    use durably and enforce the signed limits. An ordinary grant never permits offline use.
+24. Treat budget facts as a signed statement of an amount. Reserve and record spending in your own
+    store, atomically, before the effect. The verifier keeps no balance.
+25. Send only the parameters returned by `ToolCall.prepare/3`, and run only the query whose
+    re-projection equals the signed artifact.

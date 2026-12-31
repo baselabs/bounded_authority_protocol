@@ -21,6 +21,30 @@ defmodule BoundedAuthorityProtocol.PublishedSurfaceHygieneTest do
   ]
 
   @roots [
+    "conformance/generators/cross-surface-engine-observations.json",
+    "documentation/topics/implementers/budget-assertion-requirement-map.md",
+    "documentation/topics/implementers/consumption-record-requirement-map.md",
+    "documentation/topics/implementers/cross-surface-requirement-map.md",
+    "documentation/topics/implementers/delegated-grant-requirement-map.md",
+    "documentation/topics/implementers/offline-chain-requirement-map.md",
+    "documentation/topics/implementers/offline-grant-requirement-map.md",
+    "documentation/how-to/budget-assertion.md",
+    "documentation/how-to/delegation.md",
+    "documentation/how-to/offline-chain.md",
+    "documentation/how-to/offline-grant.md",
+    "priv/conformance/application-profiles/consumption-record",
+    "priv/conformance/application-profiles/cross-surface",
+    "priv/conformance/application-profiles/delegated-grant",
+    "priv/conformance/application-profiles/offline-chain",
+    "priv/conformance/application-profiles/offline-grant",
+    "priv/conformance/attestation-profiles/budget-assertion",
+    "priv/conformance/attestation-profiles/session-bounds",
+    "priv/conformance/attestation-profiles/session-bounds.README.md",
+    "documentation/how-to/session-bounds.md",
+    "documentation/topics/implementers/session-bounds-requirement-map.md",
+    "priv/conformance/application-profiles/permission-answer",
+    "documentation/how-to/permission-answer.md",
+    "documentation/topics/implementers/permission-answer-requirement-map.md",
     "lib",
     "spec",
     "priv/conformance/authenticated-operations",
@@ -31,13 +55,35 @@ defmodule BoundedAuthorityProtocol.PublishedSurfaceHygieneTest do
     "priv/conformance/v2/corpus",
     "priv/conformance/v3/corpus",
     "priv/conformance/application-profiles/local-loopback-http/v1",
+    "priv/conformance/application-profiles/detached-artifact",
+    "priv/conformance/application-profiles/detached-artifact-boundaries.json",
+    "priv/conformance/application-profiles/detached-artifact.README.md",
+    "priv/conformance/application-profiles/detached-artifact-digests",
+    "priv/conformance/application-profiles/detached-artifact-digests.README.md",
+    "priv/conformance/application-profiles/tool-call-artifact",
+    "priv/conformance/application-profiles/tool-call-artifact.README.md",
+    "priv/conformance/application-profiles/holder-admission",
+    "priv/conformance/application-profiles/host-projection",
+    "documentation/how-to/verify-a-holder.md",
+    "documentation/topics/implementers/approval-document-requirement-map.md",
+    "documentation/how-to/approve-a-grant-with-a-passkey.md",
+    "priv/conformance/application-profiles/approval-document",
+    "priv/conformance/application-profiles/effect-statement",
+    "documentation/topics/implementers/evidence-archive-requirement-map.md",
+    "documentation/how-to/verify-an-evidence-archive.md",
+    "priv/conformance/application-profiles/evidence-archive",
+    "priv/conformance/application-profiles/query-projection",
+    "priv/conformance/application-profiles/query-projection.README.md",
     "priv/conformance/attestation-profiles/role-attestation/v1",
     "priv/conformance/attestation-profiles/content-assertion/v1",
     "priv/conformance/attestation-profiles/content-assertion-es256/v1",
     "priv/conformance/attestation-profiles/holder-custody-attestation/v1",
     "priv/conformance/content-profiles/action-approval/v1",
+    "priv/conformance/attestation-profiles/signed-response-http/v1",
+    "priv/conformance/attestation-profiles/budget-window/v1",
     "priv/conformance/strict-ed25519",
     "priv/conformance/producer-canonicality",
+    "priv/wasm-verifier",
     "priv/conformance/selector-float-zero",
     "priv/conformance/string-or-uri",
     ".formatter.exs",
@@ -55,7 +101,6 @@ defmodule BoundedAuthorityProtocol.PublishedSurfaceHygieneTest do
     "docs/protocol-v1.md",
     "documentation/topics/project/errata.md",
     "documentation/topics/project/governance.md",
-    "documentation/topics/project/documentation.md",
     "documentation/tutorials/getting-started.md",
     "documentation/topics/profiles/choosing-a-profile.md",
     "documentation/how-to/recipes.md",
@@ -83,7 +128,7 @@ defmodule BoundedAuthorityProtocol.PublishedSurfaceHygieneTest do
     "documentation/topics/implementers/role-attestation-requirement-map.md",
     "documentation/topics/implementers/holder-custody-attestation-requirement-map.md",
     "documentation/topics/implementers/content-assertion-requirement-map.md",
-    "documentation/topics/implementers/standards-track.md",
+    "documentation/topics/project/protocol-versions.md",
     "documentation/topics/concepts/threat-model.md",
     "documentation/tutorials/notebooks.md",
     "documentation/topics/concepts/grants-and-holder-proofs.md",
@@ -107,6 +152,20 @@ defmodule BoundedAuthorityProtocol.PublishedSurfaceHygieneTest do
     "documentation/how-to/python-sdk.md",
     "documentation/how-to/rust-sdk.md",
     "documentation/how-to/typescript-sdk.md",
+    "documentation/how-to/detached-artifact.md",
+    "documentation/how-to/tool-call-artifact.md",
+    "documentation/how-to/query-projection.md",
+    "documentation/how-to/sandboxed-verifier.md",
+    "documentation/tutorials/notebooks/artifact-workflows.livemd",
+    "documentation/tutorials/notebooks/delegation-and-budgets.livemd",
+    "documentation/topics/implementers/detached-artifact-requirement-map.md",
+    "documentation/topics/implementers/tool-call-artifact-requirement-map.md",
+    "documentation/topics/implementers/query-reprojection.md",
+    "documentation/topics/implementers/query-projection-requirement-map.md",
+    "documentation/topics/implementers/sandbox-verifier-requirement-map.md",
+    "documentation/topics/implementers/signed-response-requirement-map.md",
+    "documentation/topics/implementers/budget-window-requirement-map.md",
+    "documentation/tutorials/notebooks/evidence-archives.livemd",
     "spec/bap-content-assertion-v1.md",
     "spec/bap-local-loopback-http-v1.md",
     "spec/bap-role-attestation-v1.md",
@@ -119,8 +178,6 @@ defmodule BoundedAuthorityProtocol.PublishedSurfaceHygieneTest do
     "documentation/topics/implementers/iana/media-types.md",
     "documentation/topics/implementers/iana/jwt-claims.json",
     "documentation/topics/implementers/iana/media-types.json",
-    "documentation/topics/project/successor-major-charter.md",
-    "documentation/topics/implementers/submissions.md",
     "documentation/tutorials/notebooks/registry.json"
   ]
 
@@ -321,10 +378,11 @@ defmodule BoundedAuthorityProtocol.PublishedSurfaceHygieneTest do
         do: "#{path}:#{number}: #{String.trim(line)}"
   end
 
-  # Certified corpus bytes are protocol data, not narrative. Never rewrite or exempt
-  # authored SDK sources or tests, including those beside the vendored snapshots.
+  # Certified corpus bytes, and the vendored MCP schema that a corpus hashes, are data. Never
+  # rewrite them, and never exempt authored SDK sources or tests beside the vendored snapshots.
   defp corpus_data?(path) do
     String.starts_with?(path, "priv/conformance/") or
+      path == "conformance/generators/mcp-tool-call-schema.json" or
       Regex.match?(~r{^sdks/[^/]+/conformance/priv/conformance/}, path)
   end
 

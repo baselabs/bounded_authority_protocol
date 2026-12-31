@@ -13,7 +13,7 @@ defmodule BoundedAuthorityProtocol.V1.Credentials do
   @enforce_keys [:grant, :proof]
   defstruct @enforce_keys
 
-  @typedoc "Raw credentials for the façade's `check_envelope/2` (for example `BoundedAuthorityProtocol.V1.check_envelope/2`)."
+  @typedoc "Raw credentials for `check_envelope/2` (for example `BoundedAuthorityProtocol.V1.check_envelope/2`)."
   @type t :: %__MODULE__{grant: binary(), proof: binary()}
 end
 

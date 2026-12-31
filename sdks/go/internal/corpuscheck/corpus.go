@@ -52,6 +52,17 @@ func read(path string) []byte {
 	return body
 }
 func Outcome(c map[string]any) map[string]any {
+	if kind := c["kind"]; kind == "canonical" || kind == "containment" {
+		result := map[string]any{"verdict": c["expected"]}
+		if kind == "canonical" && c["expected"] == "valid" {
+			result["canonical"] = c["canonical"]
+			result["digest"] = c["digest"]
+		}
+		return result
+	}
+	if _, ok := c["canonical_request"]; ok {
+		return map[string]any{"digest": c["digest"], "canonical_request": c["canonical_request"], "preimage": c["preimage"]}
+	}
 	if expected, ok := c["expected"]; ok {
 		return expected.(map[string]any)
 	}
@@ -83,6 +94,8 @@ func New(t *testing.T, root, tree, pin string) *Run {
 	index, cases := readIndexed(t, root, pin)
 	total := 0
 	if n, ok := index["total_cases"]; ok {
+		total, _ = strconv.Atoi(string(n.(json.Number)))
+	} else if n, ok := index["case_count"]; ok {
 		total, _ = strconv.Atoi(string(n.(json.Number)))
 	} else {
 		for _, key := range []string{"uri_cases", "proof_cases", "attestation_cases", "digest_cases", "assertion_cases", "successor_cases"} {

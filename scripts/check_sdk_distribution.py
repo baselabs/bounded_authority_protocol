@@ -196,6 +196,192 @@ BOUNDARY_EXCEPTIONS = {
     ('python/tests/test_review_regressions.py', "python:expected.pop('trusted_issuer')", 1):
         "Removes a context field from a test dictionary; no filesystem path is involved.",
 
+    ('python/src/bounded_authority_verifier/session_bounds.py', "python:_require(len(parts) <= _unwrap(bounds_resolve(b, 'path_segments')) and all((p not in ('', '.', '..') for p in parts)))", 1):
+        'Rejects dot segments in a protocol path value; no filesystem access.',
+    ('python/tests/corpus_support.py', "python:Path(__file__).resolve().parents[1] / 'conformance/test_support'", 1):
+        'File-anchored traversal reaches only the SDK-local conformance support fixtures.',
+    ('python/tests/permission_answer_corpus.py', "python:documents.pop('profile.json')", 1):
+        'Removes decoded metadata from an in-memory dictionary.',
+    ('python/tests/permission_answer_corpus.py', "python:documents.pop('digest-cases.json')", 1):
+        'Removes decoded metadata from an in-memory dictionary.',
+    ('python/tests/session_bounds_corpus.py', "python:documents.pop('profile.json')", 1):
+        'Removes decoded metadata from an in-memory dictionary.',
+    ('python/tests/test_detached_artifact.py', "python:Path(__file__).parent / 'conformance' / f'{runner_name}.py'", 1):
+        'Loads a conformance runner inside this SDK tests directory.',
+    ('python/tests/test_detached_artifact.py', "python:json.loads((ROOT.parent / 'local-loopback-http/v1/profile.json').read_text())", 1):
+        'ROOT is the SDK-local detached-artifact corpus; its sibling profile stays in the SDK.',
+    ('python/tests/test_detached_artifact_mutations.py', 'python:sys.modules.pop(name, None)', 1):
+        'Removes a source-isolated module from the Python module table.',
+    ('python/tests/test_detached_artifact_mutations.py', 'python:sys.modules.pop(name, None)', 2):
+        'Removes a source-isolated module from the Python module table.',
+    ('python/tests/test_detached_artifact_mutations.py', 'python:sys.modules.pop(bounds_name, None)', 1):
+        'Removes a source-isolated module from the Python module table.',
+    ('python/tests/test_ingestion_corpus.py', "python:'..'", 1):
+        'Rejects an unsafe indexed corpus filename before reading any input.',
+    ('python/tests/test_ingestion_mutations.py', 'python:sys.modules.pop(module_name, None)', 1):
+        'Removes a source-isolated module from the Python module table.',
+    ('python/tests/test_offline_chain.py', "python:runpy.run_path(str(Path(__file__).parent / 'conformance/run.py'))", 1):
+        'Loads the SDK-local public conformance runner as a positive control.',
+    ('python/tests/test_query_projection_mutations.py', 'python:sys.modules.pop(module_name, None)', 1):
+        'Removes a source-isolated module from the Python module table.',
+    ('python/tests/test_session_bounds.py', "python:'/work/../x'", 1):
+        'Protocol path-rejection test input; never read as a filesystem path.',
+    ('python/tests/test_tool_call_mutations.py', 'python:sys.modules.pop(name, None)', 1):
+        'Removes a source-isolated module from the Python module table.',
+    ('rust/src/approval_document.rs', 'trail.pop();', 1):
+        'Removes the last member name from an in-memory argument path; no filesystem access.',
+    ('rust/src/session_bounds.rs', '.all(|s| !s.is_empty() && *s != "." && *s != ".."),', 1):
+        'Rejects dot segments in a protocol path value; no filesystem access.',
+    ('rust/tests/detached_artifact.rs', '#[path = "../conformance/support.rs"]', 1):
+        'Test module includes the SDK-local conformance accounting implementation.',
+    ('rust/tests/session_bounds.rs', '"/work/../a",', 1):
+        'Protocol path-rejection test input; never read as a filesystem path.',
+    ('rust/tests/strict_ed25519.rs', 'while let Some(directory) = directories.pop() {', 1):
+        'Removes the next directory from the SDK-local scan work list.',
+    ('rust/tests/support/permission_answer_corpus.rs', '#[path = "../../conformance/support.rs"]', 1):
+        'Test module includes the SDK-local conformance accounting implementation.',
+    ('rust/tests/support/session_bounds_corpus.rs', '#[path = "../../conformance/support.rs"]', 1):
+        'Test module includes the SDK-local conformance accounting implementation.',
+    ('rust/tools/detached_artifact_mutations.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/tools/detached_artifact_mutations.py', "python:env.pop('BAP_QUERY_CORPUS', None)", 1):
+        'Removes an optional corpus override from the child environment; no filesystem traversal.',
+    ('rust/tools/ingestion_corpus_gate.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/tools/ingestion_corpus_gate.py', 'python:Path(__file__).resolve().parents[1]', 2):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/tools/ingestion_corpus_gate.py', "python:str(Path(a.rustc).resolve().parent) + os.pathsep + env['PATH']", 1):
+        'Selects the explicitly supplied native compiler directory for child compiler clients.',
+    ('rust/tools/ingestion_corpus_gate.py', 'python:libraries.pop()', 1):
+        'Selects the unique Cargo-emitted library from an in-memory set.',
+    ('rust/tools/ingestion_corpus_gate.py', "python:'dependency=' + str(rlib.parent)", 1):
+        'Uses the directory of the actual Cargo-emitted library for compiler dependency lookup.',
+    ('rust/tools/query_projection_corpus_gate.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/tools/query_projection_corpus_gate.py', "python:str(Path(a.rustc).resolve().parent) + os.pathsep + env['PATH']", 1):
+        'Selects the explicitly supplied native compiler directory for child compiler clients.',
+    ('rust/tools/query_projection_corpus_gate.py', "python:'dependency=' + str(library.parent)", 1):
+        'Uses the directory of the actual Cargo-emitted library for compiler dependency lookup.',
+    ('rust/tools/recovery_corpus_gate.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/tools/recovery_corpus_gate.py', 'python:libs.pop()', 1):
+        'Selects the unique Cargo-emitted library from an in-memory set.',
+    ('rust/tools/recovery_corpus_gate.py', "python:'dependency=' + str(rlib.parent)", 1):
+        'Uses the directory of the actual Cargo-emitted library for compiler dependency lookup.',
+    ('rust/tools/sibling_mutations.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/tools/tool_call_corpus_gate.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/tools/tool_call_corpus_gate.py', "python:str(Path(a.rustc).resolve().parent) + os.pathsep + env['PATH']", 1):
+        'Selects the explicitly supplied native compiler directory for child compiler clients.',
+    ('rust/tools/tool_call_corpus_gate.py', "python:'dependency=' + str(libraries['bounded_authority_protocol'].parent)", 1):
+        'Uses the directory of the actual Cargo-emitted library for compiler dependency lookup.',
+    ('rust/wasm/build.py', "python:{'artifact_sha256': sha((record_path.parent / 'bounded_authority_verifier.wasm').read_bytes()), 'source_tree_sha256': sha(source_manifest(root)), 'wrapper_schema_sha256': sha(wrapper_manifest(root)), 'guest_lock_sha256': sha((root / 'sdks/rust/Cargo.lock').read_bytes()), 'host_lock_sha256': sha((root / 'sdks/rust/wasm/host/Cargo.lock').read_bytes())}.items()", 1):
+        'Loads the module beside an explicitly supplied release record; no implicit SDK parent lookup.',
+    ('rust/wasm/build.py', "python:sha((record_path.parent / 'bounded_authority_verifier.wasm').read_bytes())", 1):
+        'Loads the module beside an explicitly supplied release record; no implicit SDK parent lookup.',
+    ('rust/wasm/build.py', 'python:pending.pop()', 1):
+        'Removes the next dependency identifier from an in-memory graph work list.',
+    ('rust/wasm/build.py', "python:env.pop('RUSTFLAGS', None)", 1):
+        'Removes inherited compiler flags from the child environment; no filesystem traversal.',
+    ('rust/wasm/bundle.py', 'python:manifest.parent.parent.name', 1):
+        'Identifies the Cargo registry cache namespace from an explicit metadata manifest path.',
+    ('rust/wasm/bundle.py', 'python:manifest.parent', 1):
+        'Selects the package directory from an explicit Cargo metadata manifest; the source-root check follows.',
+    ('rust/wasm/bundle.py', "python:component.pop('purl')", 1):
+        'Removes a registry-only property from an in-memory local-package component.',
+    ('rust/wasm/bundle.py', 'python:path.parent.mkdir(parents=True, exist_ok=True)', 1):
+        'Creates the parent of an explicitly supplied output or content-addressed artifact path.',
+    ('rust/wasm/bundle.py', "python:rel.is_absolute() or '..' in rel.parts or (not rel.parts) or (rel.parts[0] != 'licenses') or (not re.fullmatch('[0-9a-f]{64}\\\\.(txt|html|toml)', rel.name))", 1):
+        'Rejects absolute paths and parent segments before reading content-addressed notice files.',
+    ('rust/wasm/bundle.py', 'python:pending.pop()', 1):
+        'Removes the next dependency identifier from an in-memory graph work list.',
+    ('rust/wasm/bundle.py', 'python:args.output or record_path.parent', 1):
+        'Defaults the explicit release output to the supplied record directory; no implicit SDK parent lookup.',
+    ('rust/wasm/dependency_features.py', 'python:pending.pop()', 1):
+        'Removes the next dependency identifier from an in-memory graph work list.',
+    ('rust/wasm/dependency_features.py', "python:Path(package['manifest_path']).resolve().parent", 1):
+        'Resolves the explicit Cargo package manifest directory before requiring it beneath the supplied root.',
+    ('rust/wasm/dependency_features.py', 'python:pending.pop()', 2):
+        'Removes the next dependency identifier from an in-memory graph work list.',
+    ('rust/wasm/execution_receipts.py', 'python:path.parent.mkdir(parents=True, exist_ok=True)', 1):
+        'Creates the parent of an explicitly supplied output or content-addressed artifact path.',
+    ('rust/wasm/execution_receipts.py', "python:(path.parent / entry['path']).resolve()", 1):
+        'Resolves indexed inputs beside an explicit index and immediately refuses escape from the supplied root.',
+    ('rust/wasm/guest/build.rs', 'PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("../../src/bounds.rs");', 1):
+        'The WASM guest manifest is two levels beneath the SDK root; this build input stays inside the SDK.',
+    ('rust/wasm/host/build.rs', 'include!("../guest/build.rs");', 1):
+        'The host build script includes its sibling guest build script inside this SDK.',
+    ('rust/wasm/host/src/lib.rs', '#[path = "../../guest/src/abi.rs"]', 1):
+        'The host source includes the guest ABI module inside this SDK.',
+    ('rust/wasm/host/src/lib.rs', '#[path = "../../guest/src/archive.rs"]', 1):
+        'The host source includes the guest archive module inside this SDK.',
+    ('rust/wasm/host/src/tests/behavior.rs', 'PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")', 1):
+        'The WASM host manifest is two levels beneath the SDK root, where all test corpora reside.',
+    ('rust/wasm/host/src/tests/behavior.rs', 'std::fs::read(std::env::var_os(variable).map(PathBuf::from).unwrap_or_else(||PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../guest/target/{folder}/wasm32-unknown-unknown/release/bounded_authority_verifier_wasm.wasm")))).expect("real compiled control module")', 1):
+        'Loads an explicit compiled control or the SDK-local sibling guest target output.',
+    ('rust/wasm/host/src/tests/parity.rs', 'serde_json::from_str(include_str!("../../tests/data/corpus-index-digests.json")).unwrap();', 1):
+        'Compile-time include reaches the SDK-local WASM host test data directory.',
+    ('rust/wasm/host/src/tests/parity.rs', 'let parent = root().join(name).parent().unwrap().to_path_buf();', 1):
+        'The index names are pinned SDK-local paths; child corpus files resolve beside each index.',
+    ('rust/wasm/host/src/tests/parity.rs', 'let cases_dir = root().join(index).parent().unwrap().join("cases");', 1):
+        'The parity test reads cases beside a fixed SDK-local corpus index.',
+    ('rust/wasm/host/src/tests/raw_abi.rs', 'bad.pop();', 1):
+        'Removes a byte from an in-memory negative-test request.',
+    ('rust/wasm/mutations.py', 'python:Path(__file__).resolve().parent', 1):
+        'File-anchored traversal selects this WASM tools directory.',
+    ('rust/wasm/mutations.py', "python:record_path.parent / 'bounded_authority_verifier.wasm'", 1):
+        'Loads the module beside an explicitly supplied release record; no implicit SDK parent lookup.',
+    ('rust/wasm/mutations.py', "python:env.pop('RUSTFLAGS', None)", 1):
+        'Removes inherited compiler flags from the child environment; no filesystem traversal.',
+    ('rust/wasm/mutations.py', "python:second_record_path.parent / 'bounded_authority_verifier.wasm'", 1):
+        'Loads the module beside an explicitly supplied release record; no implicit SDK parent lookup.',
+    ('rust/wasm/tests/test_build_record.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/wasm/tests/test_bundle.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/wasm/tests/test_bundle.py', "python:bad['components'].pop()", 1):
+        'Removes a component from an in-memory negative-test payload.',
+    ('rust/wasm/tests/test_bundle.py', "python:bytearray((self.record_path.parent / 'bounded_authority_verifier.wasm').read_bytes())", 1):
+        'Loads the module beside an explicitly supplied release record; no implicit SDK parent lookup.',
+    ('rust/wasm/tests/test_execution_receipts.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/wasm/tests/test_execution_receipts.py', "python:bad['dependency_features'][scope]['packages'].pop()", 1):
+        'Removes a package from an in-memory negative-test payload.',
+    ('rust/wasm/tests/test_mutation_receipts.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches only the enclosing SDK or WASM tools directory.',
+    ('rust/wasm/tests/test_mutation_receipts.py', 'python:bad[field].pop()', 1):
+        'Removes a mutation from an in-memory negative-test payload.',
+    ('rust/wasm/tests/test_source_binding.py', 'python:destination.parent.mkdir(parents=True, exist_ok=True)', 1):
+        'Creates SDK source directories inside the test-owned temporary fixture.',
+    ('go/compiler_boundary_test.go', 'if relative, e := filepath.Rel(folder, receiptPath); e != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {', 1):
+        'Refuses any receipt path leaving the test-owned temporary directory.',
+    ('go/compiler_boundary_test.go', 'if e = os.MkdirAll(filepath.Dir(receiptPath), 0700); e != nil {', 1):
+        'Creates the parent of a receipt confined to testing.T.TempDir.',
+    ('go/recovery_encoding_test.go', 'if relative, e := filepath.Rel(folder, receiptPath); e != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {', 1):
+        'Refuses any receipt path leaving the test-owned temporary directory.',
+    ('go/session_bounds.go', 'if p == "" || p == "." || p == ".." {', 1):
+        'Rejects dot segments in a protocol path value; no filesystem access.',
+    ('go/session_bounds_test.go', 'for _, path := range []string{"", "relative", "/work/", "/work//x", "/work/.", "/work/../x", "/work\\\\x", "/work\\x00x", "/work\\nx", "/work\\x7fx", "/workspace", "C:/work"} {', 1):
+        'Protocol path-rejection test inputs; never read as filesystem paths.',
+    ('go/tools/detached_artifact_mutations.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches the Go SDK root.',
+    ('go/tools/detached_artifact_mutations.py', 'python:mutants.pop()', 1):
+        'Removes an in-memory mutation descriptor.',
+    ('go/tools/detached_artifact_mutations.py', 'python:mutants.pop()', 2):
+        'Removes an in-memory mutation descriptor.',
+    ('go/tools/detached_artifact_mutations.py', 'python:path.parent != MODULE', 1):
+        'Refuses any mutation source outside the SDK root.',
+    ('go/tools/detached_artifact_mutations.py', "python:records[-1].pop('_overlay_sources')", 1):
+        'Removes a retained source overlay from an in-memory receipt dictionary.',
+    ('go/tools/detached_artifact_mutations.py', "python:records[-1].pop('_overlay_sources')", 2):
+        'Removes a retained source overlay from an in-memory receipt dictionary.',
+    ('go/tools/detached_artifact_mutations.py', "python:records[-1].pop('_overlay_sources')", 3):
+        'Removes a retained source overlay from an in-memory receipt dictionary.',
+    ('go/tools/detached_artifact_mutations.py', "python:records[-1].pop('_overlay_sources')", 4):
+        'Removes a retained source overlay from an in-memory receipt dictionary.',
+    ('go/tools/sibling_mutations.py', 'python:Path(__file__).resolve().parents[1]', 1):
+        'File-anchored traversal reaches the Go SDK root.',
 }
 
 # Tokenize native strings before looking for APIs, so comments, URI text, Rust

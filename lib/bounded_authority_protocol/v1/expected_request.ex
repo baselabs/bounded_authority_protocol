@@ -50,7 +50,7 @@ defmodule BoundedAuthorityProtocol.V1.ExpectedRequest do
   ]
   defstruct @enforce_keys
 
-  @typedoc "Expected context for the façade's `check_envelope/2` (for example `BoundedAuthorityProtocol.V1.check_envelope/2`)."
+  @typedoc "Expected context for `check_envelope/2` (for example `BoundedAuthorityProtocol.V1.check_envelope/2`)."
   @type t :: %__MODULE__{
           trusted_issuer: TrustedIssuer.t(),
           issuer: binary(),

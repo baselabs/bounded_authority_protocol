@@ -407,7 +407,7 @@ func (Profile) decodeGrantPayload(p compactParts, b Bounds) (grantClaimsData, er
 			return out, ErrInvalid
 		}
 	}
-	if out.IssuedAt >= out.ExpiresAt || out.NotBefore >= out.ExpiresAt {
+	if !coherentGrantTimes(out.IssuedAt, out.NotBefore, out.ExpiresAt) {
 		return out, ErrInvalid // coherent signed times
 	}
 	return out, nil
@@ -416,20 +416,35 @@ func (Profile) decodeGrantPayload(p compactParts, b Bounds) (grantClaimsData, er
 // decodeProofPayload validates every proof claim: identical to the v1
 // standard-profile closed set with "v":2.
 func (Profile) decodeProofPayload(p compactParts, b Bounds) (proofClaimsData, error) {
+	return successor.decodeProofPayloadFor(p, b, proofProfileStandard)
+}
+
+func (Profile) decodeProofPayloadFor(p compactParts, b Bounds, profile proofProfile) (proofClaimsData, error) {
 	var out proofClaimsData
 	v, err := JsonDecode(p.Payload, &b)
 	if err != nil {
 		return out, ErrInvalid
 	}
 	obj, ok := v.(Obj)
-	if !ok || len(obj) < 9 || len(obj) > 10 {
+	minimum := 9
+	if profile == proofProfilePermissionAnswer {
+		minimum = 7
+	}
+	if !ok || len(obj) < minimum || len(obj) > minimum+1 {
 		return out, ErrInvalid
 	}
 	present := map[string]bool{}
 	for _, m := range obj {
 		present[m.Key] = true
 	}
-	for _, required := range []string{"v", "jti", "htm", "htu", "iat", "ba_inv", "ba_op", "ath", "ba_req"} {
+	requiredClaims := []string{"v", "jti", "htm", "htu", "iat", "ba_inv", "ba_op", "ath", "ba_req"}
+	if profile == proofProfileDetachedArtifact {
+		requiredClaims = []string{"v", "jti", "iat", "ba_inv", "ba_op", "ath", "ba_req", "ba_art", "ba_art_f"}
+	}
+	if profile == proofProfilePermissionAnswer {
+		requiredClaims = []string{"v", "jti", "iat", "ba_inv", "ba_op", "ath", "ba_req"}
+	}
+	for _, required := range requiredClaims {
 		if !present[required] {
 			return out, ErrInvalid // missing required claim
 		}
@@ -445,10 +460,16 @@ func (Profile) decodeProofPayload(p compactParts, b Bounds) (proofClaimsData, er
 				out.ProofID = string(s)
 			}
 		case "htm":
+			if profile == proofProfileDetachedArtifact || profile == proofProfilePermissionAnswer {
+				return out, ErrInvalid
+			}
 			if s, ok := m.Val.(Str); ok {
 				out.Method = string(s)
 			}
 		case "htu":
+			if profile == proofProfileDetachedArtifact || profile == proofProfilePermissionAnswer {
+				return out, ErrInvalid
+			}
 			if s, ok := m.Val.(Str); ok {
 				out.TargetURI = string(s)
 			}
@@ -493,13 +514,44 @@ func (Profile) decodeProofPayload(p compactParts, b Bounds) (proofClaimsData, er
 				return out, ErrInvalid
 			}
 			out.BaReqRaw = raw
+		case "ba_art":
+			if profile != proofProfileDetachedArtifact {
+				return out, ErrInvalid
+			}
+			v, ok := m.Val.(Str)
+			if !ok {
+				return out, ErrInvalid
+			}
+			digest, ok := canonicalDigestString(string(v))
+			if !ok || digest == [32]byte{} {
+				return out, ErrInvalid
+			}
+			out.ArtifactDigest = digest
+		case "ba_art_f":
+			if profile != proofProfileDetachedArtifact {
+				return out, ErrInvalid
+			}
+			v, ok := m.Val.(Str)
+			if !ok || !validOperationName(string(v), b.OperationBytes) {
+				return out, ErrInvalid
+			}
+			out.ArtifactFormat = string(v)
 		default:
 			return out, ErrInvalid // unlisted claim
 		}
 	}
-	if !validStringOrURI(out.ProofID, b.IdentifierBytes) || !validHTM(out.Method, b.MethodBytes) ||
+	if !validStringOrURI(out.ProofID, b.IdentifierBytes) || (profile != proofProfileDetachedArtifact && profile != proofProfilePermissionAnswer && !validHTM(out.Method, b.MethodBytes)) ||
 		!validUUID(out.Invocation) || !validOperationName(out.Operation, b.OperationBytes) {
 		return out, ErrInvalid
+	}
+	if profile == proofProfilePermissionAnswer {
+		if out.Operation != permissionApprovalOperation || out.AthRaw == [32]byte{} || out.BaReqRaw == [32]byte{} {
+			return out, ErrInvalid
+		}
+		return out, nil
+	}
+	if profile == proofProfileDetachedArtifact {
+		return out, nil
 	}
 	normalized, err := uriNormalized(out.TargetURI, b)
 	if err != nil || normalized != out.TargetURI {
@@ -526,20 +578,11 @@ func (Profile) requestDigestRaw(operation string, castArguments Value, bounds *B
 	if err != nil {
 		return [32]byte{}, ErrInvalid
 	}
-	if !validOperationName(operation, b.OperationBytes) {
-		return [32]byte{}, ErrInvalid
-	}
-	projected := typedProjection(castArguments)
-	body, err := JcsEncode(Arr{Str(operation), projected}, &b)
+	body, err := canonicalRequestBytes(operation, castArguments, b)
 	if err != nil {
 		return [32]byte{}, ErrInvalid
 	}
-	h := sha256.New()
-	h.Write(successorRequestPrefix)
-	h.Write(body)
-	var out [32]byte
-	copy(out[:], h.Sum(nil))
-	return out, nil
+	return requestDigestFromCanonical(body), nil
 }
 
 // ---- decode/verify facades ----
@@ -655,7 +698,14 @@ func (Profile) UntrustedKeyLocator(compact string, bounds *Bounds) (loc KeyLocat
 
 // verifyGrantCore is this major's shared pure raw-grant verification
 // primitive (CheckEnvelope re-verifies the raw grant through it).
-func (Profile) verifyGrantCore(compact string, issuer TrustedIssuer, exp ExpectedGrant, b Bounds) (grantClaimsData, GrantFacts, error) {
+func (Profile) verifyGrantCore(compact string, issuer TrustedIssuer, exp ExpectedGrant, b Bounds, offline ...bool) (grantClaimsData, GrantFacts, error) {
+	mode := "standard"
+	if len(offline) > 0 && offline[0] {
+		mode = "offline"
+	}
+	return successor.verifyGrantProfileCore(compact, issuer, exp, b, mode)
+}
+func (Profile) verifyGrantProfileCore(compact string, issuer TrustedIssuer, exp ExpectedGrant, b Bounds, mode string) (grantClaimsData, GrantFacts, error) {
 	if !validKid(issuer.KeyID, b.KidBytes) || len(issuer.PublicKey) != b.PublicKeyBytes {
 		return grantClaimsData{}, GrantFacts{}, ErrInvalid
 	}
@@ -672,11 +722,24 @@ func (Profile) verifyGrantCore(compact string, issuer TrustedIssuer, exp Expecte
 	if err != nil {
 		return grantClaimsData{}, GrantFacts{}, ErrInvalid
 	}
-	kid, err := decodeGrantHeader(parts, b)
+	decodeParts := parts
+	if mode == "offline" {
+		decodeParts, _, err = offlineGrantParts(parts, b)
+		if err != nil {
+			return grantClaimsData{}, GrantFacts{}, ErrInvalid
+		}
+	}
+	if mode == "delegated" {
+		decodeParts, _, err = delegatedGrantParts(parts, b)
+		if err != nil {
+			return grantClaimsData{}, GrantFacts{}, ErrInvalid
+		}
+	}
+	kid, err := decodeGrantHeader(decodeParts, b)
 	if err != nil || kid != issuer.KeyID {
 		return grantClaimsData{}, GrantFacts{}, ErrInvalid // exact key ID
 	}
-	claims, err := successor.decodeGrantPayload(parts, b)
+	claims, err := successor.decodeGrantPayload(decodeParts, b)
 	if err != nil {
 		return grantClaimsData{}, GrantFacts{}, ErrInvalid
 	}
@@ -741,17 +804,37 @@ func (Profile) VerifyGrant(compact string, issuer TrustedIssuer, expected Expect
 // BAP2-REQUEST digest, time window, nonce mode, and the selector algebra with
 // lte/gte admitted.
 func (Profile) CheckEnvelope(creds Credentials, expected ExpectedRequest) (f EnvelopeFacts, err error) {
+	return successor.checkEnvelopeFor(creds, expected, proofProfileStandard, nil)
+}
+
+func (Profile) checkEnvelopeFor(creds Credentials, expected ExpectedRequest, profile proofProfile, artifact *ExpectedArtifact, offline ...bool) (f EnvelopeFacts, err error) {
+	mode := "standard"
+	if len(offline) > 0 && offline[0] {
+		mode = "offline"
+	}
+	return successor.checkEnvelopeProfileFor(creds, expected, profile, artifact, mode)
+}
+func (Profile) checkEnvelopeProfileFor(creds Credentials, expected ExpectedRequest, profile proofProfile, artifact *ExpectedArtifact, mode string) (f EnvelopeFacts, err error) {
 	defer closedResult(&err)
 	b, err := resolveBounds(expected.Bounds)
 	if err != nil {
 		return EnvelopeFacts{}, ErrInvalid
 	}
 	// caller-context revalidation before any credential work
-	if !validHTM(expected.Method, b.MethodBytes) {
-		return EnvelopeFacts{}, ErrInvalid
+	if profile == proofProfileDetachedArtifact {
+		if validateArtifactContext(artifact, b) != nil {
+			return EnvelopeFacts{}, ErrInvalid
+		}
+	} else if profile != proofProfilePermissionAnswer {
+		if !validHTM(expected.Method, b.MethodBytes) {
+			return EnvelopeFacts{}, ErrInvalid
+		}
+		normalizedTarget, err := uriNormalized(expected.TargetURI, b)
+		if err != nil || normalizedTarget != expected.TargetURI {
+			return EnvelopeFacts{}, ErrInvalid
+		}
 	}
-	normalizedTarget, err := uriNormalized(expected.TargetURI, b)
-	if err != nil || normalizedTarget != expected.TargetURI {
+	if (profile == proofProfileDetachedArtifact || profile == proofProfilePermissionAnswer) && expected.Nonce.required && (len(expected.Nonce.nonce) == 0 || len(expected.Nonce.nonce) > b.NonceBytes) {
 		return EnvelopeFacts{}, ErrInvalid
 	}
 	if !validUUID(expected.InvocationID) || !validOperationName(expected.Operation, b.OperationBytes) {
@@ -767,13 +850,13 @@ func (Profile) CheckEnvelope(creds Credentials, expected ExpectedRequest) (f Env
 		return EnvelopeFacts{}, ErrInvalid // tagged, bounded cast arguments
 	}
 	// 1. re-verify the raw grant
-	claims, gfacts, err := successor.verifyGrantCore(creds.Grant, expected.TrustedIssuer, ExpectedGrant{
+	claims, gfacts, err := successor.verifyGrantProfileCore(creds.Grant, expected.TrustedIssuer, ExpectedGrant{
 		Issuer:         expected.Issuer,
 		Audience:       expected.Audience,
 		EvaluationTime: expected.EvaluationTime,
 		ClockSkew:      expected.ClockSkew,
 		Bounds:         &b,
-	}, b)
+	}, b, mode)
 	if err != nil {
 		return EnvelopeFacts{}, ErrInvalid
 	}
@@ -782,11 +865,11 @@ func (Profile) CheckEnvelope(creds Credentials, expected ExpectedRequest) (f Env
 	if err != nil {
 		return EnvelopeFacts{}, ErrInvalid
 	}
-	holderKey, err := decodeProofHeaderFor(parts, b, proofProfileStandard)
+	holderKey, err := decodeProofHeaderFor(parts, b, profile)
 	if err != nil {
 		return EnvelopeFacts{}, ErrInvalid
 	}
-	proof, err := successor.decodeProofPayload(parts, b)
+	proof, err := successor.decodeProofPayloadFor(parts, b, profile)
 	if err != nil {
 		return EnvelopeFacts{}, ErrInvalid
 	}
@@ -803,8 +886,14 @@ func (Profile) CheckEnvelope(creds Credentials, expected ExpectedRequest) (f Env
 	if athRaw != proof.AthRaw {
 		return EnvelopeFacts{}, ErrInvalid
 	}
-	if proof.Method != expected.Method || proof.TargetURI != expected.TargetURI ||
-		proof.Invocation != expected.InvocationID || proof.Operation != expected.Operation {
+	if profile == proofProfileDetachedArtifact {
+		if subtle.ConstantTimeCompare(proof.ArtifactDigest[:], artifact.ArtifactDigest[:]) != 1 || proof.ArtifactFormat != artifact.ArtifactFormat {
+			return EnvelopeFacts{}, ErrInvalid
+		}
+	} else if profile != proofProfilePermissionAnswer && (proof.Method != expected.Method || proof.TargetURI != expected.TargetURI) {
+		return EnvelopeFacts{}, ErrInvalid
+	}
+	if proof.Invocation != expected.InvocationID || proof.Operation != expected.Operation {
 		return EnvelopeFacts{}, ErrInvalid
 	}
 	baReqRaw, err := successor.requestDigestRaw(expected.Operation, expected.CastArguments, &b)
@@ -931,7 +1020,7 @@ func (Profile) GrantSigningInput(g Grant, bounds *Bounds) (si SigningInput, err 
 	if perr != nil {
 		return SigningInput{}, ErrInvalid
 	}
-	if g.IssuedAt >= g.ExpiresAt || g.NotBefore >= g.ExpiresAt {
+	if !coherentGrantTimes(g.IssuedAt, g.NotBefore, g.ExpiresAt) {
 		return SigningInput{}, ErrInvalid // coherent signed times
 	}
 	return SigningInput{Kind: KindGrant, Protected: protected, Payload: payload}, nil
@@ -940,21 +1029,35 @@ func (Profile) GrantSigningInput(g Grant, bounds *Bounds) (si SigningInput, err 
 // ProofSigningInput composes the deterministic canonical holder-proof signing
 // input ("v":2 payload; ba_req carries the BAP2-REQUEST digest).
 func (Profile) ProofSigningInput(p Proof, bounds *Bounds) (si SigningInput, err error) {
+	return successor.proofSigningInputFor(p, bounds, proofProfileStandard, [32]byte{}, "")
+}
+
+func (Profile) proofSigningInputFor(p Proof, bounds *Bounds, profile proofProfile, artifactDigest [32]byte, artifactFormat string) (si SigningInput, err error) {
 	defer closedResult(&err)
 	b, err := resolveBounds(bounds)
 	if err != nil {
 		return SigningInput{}, ErrInvalid
 	}
 	if !validStringOrURI(p.ProofID, b.IdentifierBytes) || !validUUID(p.InvocationID) ||
-		!validOperationName(p.Operation, b.OperationBytes) || !validHTM(p.Method, b.MethodBytes) {
+		!validOperationName(p.Operation, b.OperationBytes) {
 		return SigningInput{}, ErrInvalid
 	}
-	htu, err := uriNormalized(p.TargetURI, b)
-	if err != nil {
-		return SigningInput{}, ErrInvalid
-	}
-	if htu != p.TargetURI {
-		return SigningInput{}, ErrInvalid
+	htu := ""
+	if profile == proofProfileDetachedArtifact {
+		if artifactDigest == [32]byte{} || !validOperationName(artifactFormat, b.OperationBytes) {
+			return SigningInput{}, ErrInvalid
+		}
+		if p.IssuedAt > int64(b.IntegerMagnitude) || p.IssuedAt < -int64(b.IntegerMagnitude) {
+			return SigningInput{}, ErrInvalid
+		}
+	} else if profile != proofProfilePermissionAnswer {
+		if !validHTM(p.Method, b.MethodBytes) {
+			return SigningInput{}, ErrInvalid
+		}
+		htu, err = uriNormalized(p.TargetURI, b)
+		if err != nil || htu != p.TargetURI {
+			return SigningInput{}, ErrInvalid
+		}
 	}
 	if len(p.HolderPublicKey) != b.PublicKeyBytes {
 		return SigningInput{}, ErrInvalid
@@ -978,7 +1081,7 @@ func (Profile) ProofSigningInput(p Proof, bounds *Bounds) (si SigningInput, err 
 	if err != nil {
 		return SigningInput{}, ErrInvalid
 	}
-	protected, err := JcsEncode(Obj{{Key: "alg", Val: Str("EdDSA")}, {Key: "jwk", Val: jwkValue}, {Key: "typ", Val: Str(proofTyp(proofProfileStandard))}}, &b)
+	protected, err := JcsEncode(Obj{{Key: "alg", Val: Str("EdDSA")}, {Key: "jwk", Val: jwkValue}, {Key: "typ", Val: Str(proofTyp(profile))}}, &b)
 	if err != nil {
 		return SigningInput{}, ErrInvalid
 	}
@@ -987,11 +1090,14 @@ func (Profile) ProofSigningInput(p Proof, bounds *Bounds) (si SigningInput, err 
 		{Key: "ba_inv", Val: Str(p.InvocationID)},
 		{Key: "ba_op", Val: Str(p.Operation)},
 		{Key: "ba_req", Val: Str(Base64urlEncode(baReqRaw[:]))},
-		{Key: "htm", Val: Str(p.Method)},
-		{Key: "htu", Val: Str(htu)},
 		{Key: "iat", Val: Int(p.IssuedAt)},
 		{Key: "jti", Val: Str(p.ProofID)},
 		{Key: "v", Val: Int(2)},
+	}
+	if profile == proofProfileDetachedArtifact {
+		members = append(members, Member{Key: "ba_art", Val: Str(Base64urlEncode(artifactDigest[:]))}, Member{Key: "ba_art_f", Val: Str(artifactFormat)})
+	} else if profile != proofProfilePermissionAnswer {
+		members = append(members, Member{Key: "htm", Val: Str(p.Method)}, Member{Key: "htu", Val: Str(htu)})
 	}
 	if p.HasNonce {
 		if len(p.Nonce) == 0 || len(p.Nonce) > b.NonceBytes {
@@ -1004,7 +1110,14 @@ func (Profile) ProofSigningInput(p Proof, bounds *Bounds) (si SigningInput, err 
 	if err != nil {
 		return SigningInput{}, ErrInvalid
 	}
-	return SigningInput{Kind: KindProof, Protected: protected, Payload: payload}, nil
+	kind := KindProof
+	if profile == proofProfileDetachedArtifact {
+		kind = KindDetachedArtifactProof
+	}
+	if profile == proofProfilePermissionAnswer {
+		kind = KindPermissionAnswerProof
+	}
+	return SigningInput{Kind: kind, Protected: protected, Payload: payload}, nil
 }
 
 // BoundaryAnchorSigningInput composes the deterministic anchor signing input

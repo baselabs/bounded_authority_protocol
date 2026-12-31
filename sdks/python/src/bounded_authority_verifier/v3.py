@@ -86,11 +86,12 @@ from .json_alg import (
     str_utf8,
     utf8_str,
 )
+from .role_attestation import _is_string_or_uri as _shared_string_or_uri
 from .selector import Selector as _V1Selector
 from .selector import _integral_float_free
 from .selector import parse_selector as _parse_v1_selector
 from .selector import selector_matches as _v1_selector_matches
-from .uri import _valid_ipv6_literal, uri_normalize
+from .uri import uri_normalize
 
 # --- constants (the closed v3 profile header/claim literals; the §2 substitutions over v1) ---
 
@@ -174,6 +175,7 @@ def _canonical_signature(signature: bytes) -> bool:
 COORDINATE_BYTES = 32
 PUBLIC_KEY_BYTES = 65
 SIGNATURE_BYTES = 64
+
 
 @dataclass(frozen=True)
 class EcPublic:
@@ -991,7 +993,7 @@ def _require_kid(h: JObject, bounds: Bounds) -> str:
     if not (1 <= len(b) <= _unwrap(bounds_resolve(bounds, "kid_bytes"))):
         _fail("header: kid bytes")
     s = _unwrap(utf8_str(b))
-    if _KID_CHARSET.match(s) is None:
+    if _KID_CHARSET.fullmatch(s) is None:
         _fail("header: kid charset")
     return s
 
@@ -1021,46 +1023,7 @@ def _require_string_lit(obj: JObject, key: str, lit: str, ctx: str) -> None:
 # ':' is always valid; an opaque scheme `a:b` (no `//`) is valid; a `//` authority is structurally
 # validated.
 def _is_string_or_uri(s: str) -> bool:
-    if not _is_well_formed(s):
-        return False
-    colon = s.find(":")
-    if colon == -1:
-        return True  # bare string: always a StringOrURI
-    scheme = s[:colon]
-    if re.match(r"^[A-Za-z][A-Za-z0-9+\-.]*$", scheme) is None:
-        return False
-    # uri_bytes shape: unreserved + reserved punctuation, or a %HH escape.
-    if re.match(r"^(?:%[0-9A-Fa-f]{2}|[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=])*$", s) is None:
-        return False
-    rest = s[colon + 1 :]
-    if not rest.startswith("//"):
-        return True  # opaque / path-rootless: no authority to validate.
-    return _valid_uri_authority(rest[2:].split("/", 1)[0].split("?", 1)[0].split("#", 1)[0])
-
-
-def _valid_uri_authority(authority: str) -> bool:
-    at = authority.find("@")
-    hostport = authority if at == -1 else authority[at + 1 :]
-    if "@" in hostport:
-        return False  # a second @ lands in the host: invalid.
-    if hostport.startswith("["):
-        close = hostport.find("]")
-        if close == -1:
-            return False  # unterminated IPv6 literal.
-        if not _is_ipv6(hostport[1:close]):
-            return False
-        suffix = hostport[close + 1 :]
-        return suffix == "" or re.match(r"^:\d*$", suffix) is not None
-    if "[" in hostport or "]" in hostport:
-        return False  # stray bracket in host.
-    if hostport.count(":") > 1:
-        return False  # host/port ambiguity.
-    sep = hostport.rfind(":")
-    return sep == -1 or re.match(r"^\d*$", hostport[sep + 1 :]) is not None
-
-
-def _is_ipv6(literal: str) -> bool:
-    return _valid_ipv6_literal(literal.encode("ascii"))
+    return _shared_string_or_uri(s)
 
 
 def _is_well_formed(s: str) -> bool:
@@ -1098,7 +1061,7 @@ def _require_uuid(v: Tagged | None, key: str) -> str:
     if v is None or not isinstance(v, JString):
         _fail(f"claim: {key} uuid string")
     s = _unwrap(utf8_str(v.v))
-    if _UUID_RE.match(s) is None:
+    if _UUID_RE.fullmatch(s) is None:
         _fail(f"claim: {key} uuid")
     return s
 
@@ -1119,7 +1082,7 @@ def _require_operation(v: Tagged | None, key: str, bounds: Bounds = MAXIMUM_BOUN
     if not (1 <= len(b) <= _unwrap(bounds_resolve(bounds, "operation_bytes"))):
         _fail(f"claim: {key} operation bytes")
     s = _unwrap(utf8_str(b))
-    if _OPERATION_PRINTABLE.match(s) is None:
+    if _OPERATION_PRINTABLE.fullmatch(s) is None:
         _fail(f"claim: {key} operation printable ASCII")
     return s
 
@@ -1131,7 +1094,7 @@ def _require_method(v: Tagged | None, key: str, bounds: Bounds = MAXIMUM_BOUNDS)
     if not (1 <= len(b) <= _unwrap(bounds_resolve(bounds, "method_bytes"))):
         _fail(f"claim: {key} method bytes")
     s = _unwrap(utf8_str(b))
-    if _METHOD_TOKEN.match(s) is None:
+    if _METHOD_TOKEN.fullmatch(s) is None:
         _fail(f"claim: {key} method token")
     return s
 
@@ -1304,7 +1267,7 @@ def _validate_transition_payload(
     s = _unwrap(utf8_str(to_key_id.v))
     if not (1 <= len(s) <= _unwrap(bounds_resolve(bounds, "kid_bytes"))):
         _fail("transition: to_key_id bytes")
-    if _KID_CHARSET.match(s) is None:
+    if _KID_CHARSET.fullmatch(s) is None:
         _fail("transition: to_key_id charset")
     # Canonical form: the payload segment must be the exact JCS encoding (v1 §15 incorporated).
     if not _bytes_equal(_unwrap(jcs_encode(p, bounds)), payload_bytes):
@@ -1367,7 +1330,7 @@ def _walk_annotation(annotation: object) -> None:
     """Fail fast at decoration time on any annotation form the gate cannot validate exactly."""
     if annotation is Any or annotation is object or annotation is type(None):
         return
-    if isinstance(annotation, type):
+    if get_origin(annotation) is None and isinstance(annotation, type):
         if annotation in _OPAQUE_ANNOTATIONS or annotation in (str, bytes, int, float, bool):
             return
         if is_dataclass(annotation) or issubclass(annotation, _Facts):
@@ -1399,7 +1362,7 @@ def _shape_ok(value: object, annotation: object) -> bool:
         return True
     if annotation is type(None):
         return value is None
-    if isinstance(annotation, type):
+    if get_origin(annotation) is None and isinstance(annotation, type):
         if annotation in _OPAQUE_ANNOTATIONS:
             return isinstance(value, annotation)
         if annotation is str:
@@ -1522,7 +1485,7 @@ def _untrusted_key_locator_body(compact: bytes, bounds: Bounds | None) -> KeyLoc
     if not (1 <= len(kid_v.v) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("header: kid bytes")
     kid = _unwrap(utf8_str(kid_v.v))
-    if _KID_CHARSET.match(kid) is None:
+    if _KID_CHARSET.fullmatch(kid) is None:
         _fail("header: kid charset")
     return KeyLocator(key_id=kid)
 
@@ -1541,6 +1504,15 @@ def _decode_grant_body(compact: bytes, bounds: Bounds | None) -> GrantDecoded:
     kid = _parse_grant_header(seg, b)
     p = _unwrap(json_decode(seg.payload_bytes, b))
     _validate_grant_payload(p, b)
+    return _grant_claims(p, kid, b)
+
+
+def _approval_grant_payload(p: Tagged, b: Bounds) -> GrantDecoded:
+    _validate_grant_payload(p, b)
+    return _grant_claims(p, "", b)
+
+
+def _grant_claims(p: Tagged, kid: str, b: Bounds) -> GrantDecoded:
     if not isinstance(p, JObject):
         _fail("decode_grant: payload object")
     iss = _require_string_or_uri(p.v.get("iss"), "iss", b)
@@ -2165,7 +2137,7 @@ def _grant_signing_input_body(grant: GrantProducer, bounds: Bounds | None) -> Si
     key_id_bytes = _unwrap(str_utf8(grant.key_id))
     if not (1 <= len(key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("grant_signing_input: key_id bytes")
-    if _KID_CHARSET.match(grant.key_id) is None:
+    if _KID_CHARSET.fullmatch(grant.key_id) is None:
         _fail("grant_signing_input: key_id charset")
     if not _is_string_or_uri(grant.issuer):
         _fail("grant_signing_input: issuer")
@@ -2218,7 +2190,7 @@ def _build_grant_payload(grant: GrantProducer, b: Bounds) -> Tagged:
         name_bytes = _unwrap(str_utf8(op.name))
         if not (1 <= len(name_bytes) <= _unwrap(bounds_resolve(b, "operation_bytes"))):
             _fail("grant_signing_input: operation name bytes")
-        if _OPERATION_PRINTABLE.match(op.name) is None:
+        if _OPERATION_PRINTABLE.fullmatch(op.name) is None:
             _fail("grant_signing_input: operation name charset")
         if not (1 <= len(op.selectors) <= _unwrap(bounds_resolve(b, "selectors"))):
             _fail("grant_signing_input: selectors count")
@@ -2372,7 +2344,7 @@ def _proof_signing_input_body(proof: ProofProducer, bounds: Bounds | None) -> Si
     method_bytes = _unwrap(str_utf8(proof.method))
     if not (1 <= len(method_bytes) <= _unwrap(bounds_resolve(b, "method_bytes"))):
         _fail("proof_signing_input: method bytes")
-    if _METHOD_TOKEN.match(proof.method) is None:
+    if _METHOD_TOKEN.fullmatch(proof.method) is None:
         _fail("proof_signing_input: method token")
     htu_norm = uri_normalize(_unwrap(str_utf8(proof.target_uri)), b)
     if not isinstance(htu_norm, Ok):
@@ -2381,12 +2353,12 @@ def _proof_signing_input_body(proof: ProofProducer, bounds: Bounds | None) -> Si
         _fail("proof_signing_input: htu pre-normalized")
     if not isinstance(proof.issued_at, int) or isinstance(proof.issued_at, bool):
         _fail("proof_signing_input: integer iat")
-    if _UUID_RE.match(proof.invocation_id) is None:
+    if _UUID_RE.fullmatch(proof.invocation_id) is None:
         _fail("proof_signing_input: invocation_id")
     op_bytes = _unwrap(str_utf8(proof.operation))
     if not (1 <= len(op_bytes) <= _unwrap(bounds_resolve(b, "operation_bytes"))):
         _fail("proof_signing_input: operation bytes")
-    if _OPERATION_PRINTABLE.match(proof.operation) is None:
+    if _OPERATION_PRINTABLE.fullmatch(proof.operation) is None:
         _fail("proof_signing_input: operation charset")
     if proof.nonce is not None:
         if not _is_well_formed(proof.nonce):
@@ -2466,7 +2438,7 @@ def assemble_compact(
 
 
 def _assemble_compact_body(input_: SigningInput, signature: bytes, bounds: Bounds | None) -> bytes:
-    # spec/bap-v1.md §17 divergence closed (2026-08-18): apply caller-tightened segment
+    # spec/bap-v1.md §17: apply caller-tightened segment
     # and compact ceilings at assembly (spec/bap-v1.md §17,
     # REQ1-BOUNDS-tighten-only, REQ1-BOUNDS-ordering). Absent bounds use maxima.
     b = _unwrap(coerce_bounds(bounds if bounds is not None else MAXIMUM_BOUNDS))
@@ -2528,7 +2500,7 @@ def _boundary_anchor_signing_input_body(
     key_id_bytes = _unwrap(str_utf8(anchor.key_id))
     if not (1 <= len(key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("anchor_signing_input: key_id bytes")
-    if _KID_CHARSET.match(anchor.key_id) is None:
+    if _KID_CHARSET.fullmatch(anchor.key_id) is None:
         _fail("anchor_signing_input: key_id charset")
     if not _is_string_or_uri(anchor.anchor_id):
         _fail("anchor_signing_input: anchor_id")
@@ -2611,12 +2583,12 @@ def _key_transition_signing_input_body(
     current_key_id_bytes = _unwrap(str_utf8(t.current_key_id))
     if not (1 <= len(current_key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("transition_signing_input: current_key_id bytes")
-    if _KID_CHARSET.match(t.current_key_id) is None:
+    if _KID_CHARSET.fullmatch(t.current_key_id) is None:
         _fail("transition_signing_input: current_key_id charset")
     next_key_id_bytes = _unwrap(str_utf8(t.next_key_id))
     if not (1 <= len(next_key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("transition_signing_input: next_key_id bytes")
-    if _KID_CHARSET.match(t.next_key_id) is None:
+    if _KID_CHARSET.fullmatch(t.next_key_id) is None:
         _fail("transition_signing_input: next_key_id charset")
     if not _is_string_or_uri(t.transition_id):
         _fail("transition_signing_input: transition_id")
@@ -3205,7 +3177,7 @@ def _verify_anchored_export_body(
                 <= _utf8_bytes(_anch.key_id, f"verify_anchored_export: {_which} key_id")
                 <= _unwrap(bounds_resolve(_bpre, "kid_bytes"))
             )
-            or _KID_CHARSET.match(_anch.key_id) is None
+            or _KID_CHARSET.fullmatch(_anch.key_id) is None
         ):
             _fail(f"verify_anchored_export: {_which} key_id")
         if len(_anch.chain_hash) != 32 or len(_anch.key_fingerprint) != 32:
@@ -3228,7 +3200,7 @@ def _verify_anchored_export_body(
                     <= _utf8_bytes(_kid, f"verify_anchored_export: transition {_ti} key_id")
                     <= _unwrap(bounds_resolve(_bpre, "kid_bytes"))
                 )
-                or _KID_CHARSET.match(_kid) is None
+                or _KID_CHARSET.fullmatch(_kid) is None
             ):
                 _fail(f"verify_anchored_export: transition {_ti} key_id")
         if (

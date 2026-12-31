@@ -4,10 +4,10 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
   @moduledoc """
   Integrity, applicability, tamper, determinism, and decoder-loadability gates for the
   portable conformance corpus. The private-material sweep closes the census window live from
-  the moment corpus data exists (Task 2).
+  the moment corpus data exists.
 
   These tests run the PURE core (`Corpus`/`Runner`/`Report`) against synthetic in-memory
-  corpora (`%{path => binary}`). The escript integration (Task 3) drives the same core
+  corpora (`%{path => binary}`). The escript integration drives the same core
   out-of-VM.
   """
 
@@ -51,11 +51,6 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
 
   defp corpus_index_path do
     Path.expand("../../priv/conformance/v1/corpus/index.json", __DIR__)
-  end
-
-  defp decode!(bytes) do
-    {:ok, value} = Json.decode(bytes, Bounds.maximum())
-    value
   end
 
   # A minimal valid signed compact grant for the official facade, built from a
@@ -469,10 +464,10 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     build_index(%{"cases/json/oversize.json" => case_bytes}) |> to_object() |> jcs()
   end
 
-  # --- per-file SHA-256 (V3) -----------------------------------------------
+  # --- per-file SHA-256 -----------------------------------------------
 
   test "a tampered case byte (hash mismatch) is rejected at corpus load" do
-    # Isolate the hash check (V3): keep the case file valid JSON (decodeable), but make its
+    # Isolate the hash check: keep the case file valid JSON (decodeable), but make its
     # declared SHA-256 in the index wrong. A midpoint byte-flip on JCS bytes can land in a
     # structural byte and break JSON validity, so rejection would fire at decode, not the hash.
     # Here the case bytes stay byte-identical and decodeable; only the index hash is stale.
@@ -489,7 +484,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     assert {:error, :invalid} = Corpus.load(map_with_stale_index)
   end
 
-  # --- file-set equality both directions (V1) ------------------------------
+  # --- file-set equality both directions ------------------------------
 
   test "a missing case file (declared in index, absent from corpus) is rejected" do
     corpus = synthetic_corpus() |> full_corpus_map([])
@@ -606,7 +601,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     assert {:error, :invalid} = Corpus.load(map)
   end
 
-  # --- counts (V1) ---------------------------------------------------------
+  # --- counts ---------------------------------------------------------
 
   test "an index total_cases that disagrees with the files is rejected" do
     cases_map = synthetic_corpus()
@@ -697,7 +692,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     assert {:error, :invalid} = Corpus.load(map)
   end
 
-  # --- tamper self-check (Q25 / V5) ----------------------------------------
+  # --- tamper self-check ----------------------------------------
 
   test "a tamper case whose verbatim artifact disagrees with the derived bytes is rejected" do
     base_case_id = "json-decode-valid-001"
@@ -782,7 +777,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     assert {:ok, _corpus} = Corpus.load(map)
   end
 
-  # --- tamper target resolution (Task 2: compact / grant / proof / rows[i] / chunks[i]) ------
+  # --- tamper target resolution (compact / grant / proof / rows[i] / chunks[i]) ------
 
   test "a compact-target tamper re-derives against input.compact (not input.text) and loads" do
     {grant_compact, _pub} = signed_grant_compact(holder_thumbprint())
@@ -1352,10 +1347,11 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     assert report.exit_status == 1
   end
 
-  # --- shipped corpus: official-side agreement gate (Task 2 deliverable) ---
+  # --- shipped corpus: official-side agreement gate ---
 
   @shipped_corpus "priv/conformance/v1/corpus"
   @content_assertion_corpus "priv/conformance/attestation-profiles/content-assertion/v1"
+  @signed_response_corpus "priv/conformance/attestation-profiles/signed-response-http/v1"
 
   test "the shipped corpus loads and the official side agrees on every case (exit 0)" do
     map = shipped_corpus_map()
@@ -1392,7 +1388,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     end
   end
 
-  # --- corpus-expansion pins (V5 subsumption, Q29 n_a reasons, Q31 bounds pinning) ---
+  # --- corpus-expansion pins (subsumption, n_a reasons, bounds pinning) ---
 
   # The total is pinned so a dropped class cannot retreat into code silently (V1/V2): removing
   # any case changes the total and this pin goes red.
@@ -1404,7 +1400,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
   end
 
   test "the crypto verifying surfaces carry the mandated invalid classes (vacuity closed)" do
-    # BAP-05 hardening: the review found the corpus was vacuous on the security-critical surfaces
+    # An earlier corpus was vacuous on the security-critical surfaces
     # (zero algorithm-confusion cases, no meaningful-byte tampers on signed surfaces,
     # verify_anchored_export with zero invalid cases). This pin asserts those cells are now
     # populated so a regression that empties them turns red.
@@ -1453,12 +1449,12 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
              "check_envelope/#{class} must be populated"
     end
 
-    # invalid_selector is now POPULATED (BAP-05 selector remediation): the former escalation
+    # invalid_selector is now POPULATED: the former escalation
     # candidate was closed by re-signing a non-trivial-selector grant + a selector-rejecting proof,
     # so the cell carries a real count, not an n_a label.
     assert required?.("check_envelope", "invalid_selector")
 
-    # invalid_claim is now POPULATED (BAP-05 selector closeout). Its n_a reason had ended in
+    # invalid_claim is now POPULATED. Its n_a reason had ended in
     # "re-signing, out of scope" (the same constraint the selector remediation lifted) while the
     # holder (cnf.jkt), grant (ath), and request-argument (ba_req) bindings it covers had no case
     # isolating them: neutralizing any one of the three left the whole corpus green. The cell now
@@ -1544,7 +1540,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     assert {:error, :invalid} = Corpus.load(map)
   end
 
-  # Legacy-depth subsumption (V5): the 18 legacy URI byte-values from
+  # Legacy-depth subsumption: the 18 legacy URI byte-values from
   # conformance/grant_proof_independent.mjs:22-41 appear as corpus data. The 6 VALID (idempotent)
   # + 5 normalizable-but-non-idempotent appear as valid uri.normalize cases; the 6 rejected
   # by both implementations appear as invalid_uri. https://[:::]/ is implementation-divergent
@@ -1601,12 +1597,15 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     assert MapSet.member?(dup_inputs, "{\"alg\":\"EdDSA\",\"alg\":\"none\"}")
   end
 
-  # bounds.new constant-pinning (Q31): every legacy maxima-table key has a
+  # bounds.new constant-pinning: every legacy maxima-table key has a
   # tighten-to-exact-max (valid) pin; every key EXCEPT
   # integer_magnitude/float_magnitude has a tighten-to-max-plus-one (invalid)
   # pin. The independently versioned content-assertion corpus owns the later
   # content_bytes maximum and pins its exact and maximum-plus-one byte cases.
-  test "bounds.new pins legacy maxima and the content profile pins content_bytes" do
+  # Detached artifact owns artifact_bytes; its profile tests pin 1, the exact maximum,
+  # zero, maximum-plus-one, and generated whole/incremental maximum-byte inputs.
+  # Ingestion owns retention_location_bytes and pins 0, 1, 8,192, and 8,193 in its profile tests.
+  test "bounds.new pins legacy maxima while sibling profiles pin their additive byte ceilings" do
     map = shipped_corpus_map()
     {:ok, corpus} = Corpus.load(map)
 
@@ -1617,6 +1616,9 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
       |> Map.from_struct()
       |> Map.keys()
       |> List.delete(:content_bytes)
+      |> List.delete(:response_body_bytes)
+      |> List.delete(:artifact_bytes)
+      |> List.delete(:retention_location_bytes)
 
     bounds_cases =
       corpus.cases
@@ -1677,6 +1679,30 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
              &(&1["surface"] == "json.decode" and &1["class"] == "maximum_plus_one")
            )
 
+    # response_body_bytes was added by the signed-response profile. Pin the Bounds contract and
+    # both byte-boundary cases (the generated 16 MiB maximum and one more byte) in that
+    # profile's independently indexed corpus.
+    response_body_bytes = maximum.response_body_bytes
+
+    assert {:ok, %Bounds{response_body_bytes: ^response_body_bytes}} =
+             Bounds.new(%{response_body_bytes: response_body_bytes})
+
+    assert {:error, :invalid} = Bounds.new(%{response_body_bytes: response_body_bytes + 1})
+
+    response_cases =
+      @signed_response_corpus
+      |> Path.join("body-digest-cases.json")
+      |> File.read!()
+      |> Jason.decode!()
+      |> Map.new(&{&1["id"], &1})
+
+    response_exact = Map.fetch!(response_cases, "content-generated-maximum")
+    assert response_exact["expected"]["verdict"] == "valid"
+    assert response_exact["input"]["content_generator"]["length"] == response_body_bytes
+    response_over = Map.fetch!(response_cases, "content-generated-maximum-plus-one")
+    assert response_over["expected"]["verdict"] == "invalid"
+    assert response_over["input"]["content_generator"]["length"] == response_body_bytes + 1
+
     # content_bytes was added by the content-assertion profile after the
     # legacy corpus was frozen. Pin the Bounds contract and both byte-boundary
     # cases in that profile's independently indexed corpus.
@@ -1736,7 +1762,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     end
   end
 
-  # tamper_meaningful_byte (Q25): the class is exercised on the byte-bearing surfaces whose
+  # tamper_meaningful_byte: the class is exercised on the byte-bearing surfaces whose
   # dispatch input IS input.text (JSON/text). The byte-bearing compact/segment/structured-input
   # surfaces are n_a (the tamper loader reads input.text/base64url, which they do not expose).
   test "tamper_meaningful_byte is exercised on text-input surfaces and n_a elsewhere" do
@@ -1777,9 +1803,24 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     |> Map.new()
   end
 
-  # --- private-material sweep (closes census window until Task 4) ----------
+  # --- private-material sweep ----------
 
   test "no shipped corpus JSON carries private key or seed material" do
+    # A corpus manifest is metadata and can exceed one protocol message.
+    padding = String.duplicate("x", Bounds.maximum().json_bytes + 1)
+    large_clean = :json.encode(%{"padding" => padding}) |> IO.iodata_to_binary()
+
+    large_private =
+      :json.encode(%{"padding" => padding, "jwk" => %{"d" => "secret"}}) |> IO.iodata_to_binary()
+
+    duplicate_private =
+      ~s({"same":{"jwk":{"d":"secret"}},"same":{},"padding":) <>
+        IO.iodata_to_binary(:json.encode(padding)) <> "}"
+
+    assert private_material_findings(large_clean) == []
+    assert private_material_findings(large_private) == ["d"]
+    assert private_material_findings(duplicate_private) == ["d"]
+
     for corpus_dir <- [
           "priv/conformance/v1/corpus",
           "priv/conformance/application-profiles"
@@ -2152,7 +2193,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
   end
 
   defp private_material_findings(bytes) do
-    decoded = decode!(bytes)
+    decoded = private_material_tree(bytes)
     keys = collect_keys(decoded)
 
     []
@@ -2170,6 +2211,31 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusTest do
     |> maybe_finding("private_der", contains_ed25519_private_der?(decoded))
     |> Enum.reverse()
   end
+
+  # Scan repository metadata without applying protocol-message limits. Keep every
+  # duplicate member so a later public value cannot hide earlier private material.
+  defp private_material_tree(bytes) do
+    {decoded, :ok, rest} =
+      :json.decode(bytes, :ok, %{
+        object_finish: fn members, acc -> {{:object, Enum.reverse(members)}, acc} end,
+        array_finish: fn items, acc -> {{:array, Enum.reverse(items)}, acc} end
+      })
+
+    true = Enum.all?(:binary.bin_to_list(rest), &(&1 in [9, 10, 13, 32]))
+    private_material_node(decoded)
+  end
+
+  defp private_material_node({:object, members}),
+    do: {:object, Enum.map(members, fn {key, value} -> {key, private_material_node(value)} end)}
+
+  defp private_material_node({:array, items}),
+    do: {:array, Enum.map(items, &private_material_node/1)}
+
+  defp private_material_node(value) when is_binary(value), do: {:string, value}
+  defp private_material_node(value) when is_boolean(value), do: {:boolean, value}
+  defp private_material_node(value) when is_integer(value), do: {:integer, value}
+  defp private_material_node(value) when is_float(value), do: {:float, value}
+  defp private_material_node(:null), do: :null
 
   defp private_label?(key) do
     normalized = String.downcase(key)

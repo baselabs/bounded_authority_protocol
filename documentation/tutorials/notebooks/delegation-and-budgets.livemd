@@ -1,0 +1,325 @@
+<!-- livebook:{"persist_outputs":true} -->
+
+# Offline grants, delegation and budgets
+
+Use this notebook to give a device a limited grant, let it pass part of that grant to another
+device, count each use and check a signed budget.
+
+```elixir
+Mix.install([{:bounded_authority_protocol, "== 2.1.0"}])
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+:ok
+```
+
+## Before you run
+
+Download this `.livemd` file, open it in [Livebook](https://livebook.dev), and choose
+**Open → Import from file**, then **Run all**. Use a [supported Elixir and Erlang/OTP toolchain](../../topics/reference/compatibility.md)
+with access to Hex. The notebook makes its own temporary keys and needs no secrets or services.
+
+[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.1.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Fdelegation-and-budgets.livemd).
+
+Run the [core walkthrough](bap-walkthrough.livemd) first if grants and holder proofs are new to you.
+
+## 1. Issue an offline grant
+
+A parts depot lets a field tablet order parts while it has no connection. The issuer signs the
+limits: three orders of at most 50.00 USD each, during the next eight hours.
+
+```elixir
+alias BoundedAuthorityProtocol.{BudgetAssertion, Delegation, OfflineGrant, V1, V2}
+alias BoundedAuthorityProtocol.ContentAssertion.V1, as: Content
+
+{issuer_public, issuer_private} = :crypto.generate_key(:eddsa, :ed25519)
+{tablet_public, tablet_private} = :crypto.generate_key(:eddsa, :ed25519)
+{scanner_public, scanner_private} = :crypto.generate_key(:eddsa, :ed25519)
+{:ok, tablet_thumbprint} = V1.Jwk.public_key_thumbprint_raw(tablet_public, %{})
+{:ok, scanner_thumbprint} = V1.Jwk.public_key_thumbprint_raw(scanner_public, %{})
+
+now = 1_800_000_000
+sign = fn input, key -> :crypto.sign(:eddsa, :none, input.message, [key, :ed25519]) end
+
+limits = %OfflineGrant.Limits{
+  count: 3,
+  value: 5_000,
+  currency: "USD",
+  window_end: now + 28_800,
+  freshness: 3_600
+}
+
+root = %OfflineGrant.Grant{
+  key_id: "issuer-1",
+  issuer: "https://issuer.example",
+  grant_id: "urn:example:grant:tablet",
+  audiences: ["https://parts.example"],
+  issued_at: now,
+  not_before: now,
+  expires_at: now + 86_400,
+  holder_thumbprint: tablet_thumbprint,
+  operations: [%V2.Operation{name: "order_part", selectors: [:all]}],
+  limits: limits
+}
+
+{:ok, root_input} = OfflineGrant.grant_signing_input(root, %{})
+
+{:ok, root_compact} =
+  OfflineGrant.assemble_compact(root_input, sign.(root_input, issuer_private), %{})
+
+{:ok, decoded} = OfflineGrant.decode_grant(root_compact, %{})
+{decoded.limits.count, V2.decode_grant(root_compact, %{})}
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+{3, {:error, :invalid}}
+```
+
+The ordinary major-2 decoder refuses the offline grant. A service accepts one only when it calls
+`OfflineGrant`.
+
+## 2. Pass on part of the grant
+
+The tablet lets a scanner make two of the three orders, and at most 20.00 USD each. The tablet signs
+this link with its own key.
+
+```elixir
+link = %Delegation.Grant{
+  parent_compact: root_compact,
+  signer_public_key: tablet_public,
+  issuer: root.issuer,
+  grant_id: "urn:example:grant:scanner",
+  audiences: root.audiences,
+  issued_at: now,
+  not_before: now,
+  expires_at: now + 3_600,
+  holder_thumbprint: scanner_thumbprint,
+  operations: root.operations,
+  depth: 0,
+  offline: %{limits | count: 2, value: 2_000, window_end: now + 3_600}
+}
+
+{:ok, link_input} = Delegation.grant_signing_input(link, %{})
+
+{:ok, link_compact} =
+  Delegation.assemble_compact(link_input, sign.(link_input, tablet_private), %{})
+
+root_digest = :crypto.hash(:sha256, root_compact)
+{:ok, withdrawal_content} = Delegation.withdrawal_content(root_digest, [], %{})
+{:ok, content_digest} = Content.content_digest(withdrawal_content, %{})
+format = "io.bounded-authority/withdrawal-list"
+
+list = %Content.ContentAssertion{
+  attestor_key_id: "issuer-1",
+  jti: "urn:example:withdrawal:1",
+  iss: root.issuer,
+  aud: "https://parts.example",
+  sub: Base.url_encode64(root_digest, padding: false),
+  profile: format,
+  profile_digest: :crypto.hash(:sha256, format),
+  content_digest: content_digest,
+  gen: 1,
+  prev: <<0::256>>,
+  iat: now,
+  nbf: now,
+  exp: now + 7_200
+}
+
+{:ok, list_input} = Content.assertion_signing_input(list, %{})
+
+{:ok, withdrawal_assertion} =
+  Content.assemble_compact(list_input, sign.(list_input, issuer_private), %{})
+
+chain = %Delegation.Chain{
+  grants: [root_compact, link_compact],
+  withdrawal_assertion: withdrawal_assertion,
+  withdrawal_content: withdrawal_content
+}
+
+expected_chain = %Delegation.Expected{
+  root_keys: [
+    %V1.HistoricalPublicKey{
+      key_id: "issuer-1",
+      public_key: issuer_public,
+      valid_from: now - 86_400,
+      valid_before: :unbounded
+    }
+  ],
+  issuer: root.issuer,
+  audience: "https://parts.example",
+  max_depth: 2,
+  max_withdrawal_age: 86_400,
+  evaluation_time: now + 60,
+  clock_skew: 0,
+  bounds: %{}
+}
+
+{:ok, chain_facts} = Delegation.check_chain(chain, expected_chain)
+late = Delegation.check_chain(chain, %{expected_chain | evaluation_time: now + 3_600})
+{Enum.map(chain_facts.offline_path, &{&1.count, &1.value}), late}
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+{[{3, 5000}, {2, 2000}], {:error, :invalid}}
+```
+
+The facts have one entry for each grant, the issuer's first. The second check fails because the
+link has expired. The signed list of withdrawn grants is empty, so nothing is withdrawn.
+
+## 3. Check a request from the scanner
+
+The scanner signs an ordinary major-2 holder proof over the last grant in the chain.
+
+```elixir
+arguments = {:object, [{"amount", {:integer, 1_900}}, {"part", {:string, "valve-7"}}]}
+
+proof = %V2.Proof{
+  holder_public_key: scanner_public,
+  proof_id: "urn:example:proof:1",
+  method: "POST",
+  target_uri: "https://parts.example/orders",
+  issued_at: now + 60,
+  nonce: nil,
+  invocation_id: "123e4567-e89b-42d3-a456-426614174000",
+  operation: "order_part",
+  grant_compact: link_compact,
+  cast_arguments: arguments
+}
+
+{:ok, proof_input} = V2.proof_signing_input(proof, %{})
+
+{:ok, proof_compact} =
+  V2.assemble_compact(proof_input, sign.(proof_input, scanner_private), %{})
+
+expected_leaf = %Delegation.ExpectedLeaf{
+  method: "POST",
+  target_uri: "https://parts.example/orders",
+  invocation_id: "123e4567-e89b-42d3-a456-426614174000",
+  operation: "order_part",
+  cast_arguments: arguments,
+  proof_max_age: 60,
+  nonce: :not_required
+}
+
+{:ok, facts} = Delegation.check_envelope(chain, proof_compact, expected_chain, expected_leaf)
+
+other_part = {:object, [{"amount", {:integer, 1_900}}, {"part", {:string, "valve-8"}}]}
+changed = %{expected_leaf | cast_arguments: other_part}
+
+{facts.envelope.operation, facts.chain.authorization,
+ Delegation.check_envelope(chain, proof_compact, expected_chain, changed)}
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+{"order_part", :not_evaluated, {:error, :invalid}}
+```
+
+The proof covers the exact arguments, so a different part number is refused.
+
+## 4. Count each use
+
+The package keeps no state. Your host reserves one use at every entry of `offline_path`. If any entry
+is full, it refuses the request and changes nothing. This cell uses a map to show the rule. A real
+host uses one transaction in durable storage.
+
+```elixir
+reserve = fn used, path, audience ->
+  keys = Enum.map(path, &{&1.digest, audience})
+
+  if Enum.any?(path, &(Map.get(used, {&1.digest, audience}, 0) >= &1.count)) do
+    {:refused, used}
+  else
+    {:reserved, Enum.reduce(keys, used, &Map.update(&2, &1, 1, fn n -> n + 1 end))}
+  end
+end
+
+audience = "https://parts.example"
+scanner_path = facts.chain.offline_path
+tablet_path = [hd(scanner_path)]
+
+{results, _used} =
+  Enum.map_reduce(
+    [scanner_path, scanner_path, scanner_path, tablet_path, tablet_path],
+    %{},
+    fn path, used -> reserve.(used, path, audience) end
+  )
+
+results
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+[:reserved, :reserved, :refused, :reserved, :refused]
+```
+
+The scanner gets two orders. The tablet then gets one, because the scanner's orders also count
+against the issuer's limit of three.
+
+## 5. Check a signed budget
+
+A budget assertion states the ceiling and the total spent for one grant. It names an ordinary or
+offline grant by its digest. Here the issuer has already counted 142.00 USD of 150.00 USD.
+
+```elixir
+assertion = %BudgetAssertion.Assertion{
+  key_id: "issuer-1",
+  jti: "urn:example:budget:4",
+  iss: root.issuer,
+  aud: "https://parts.example",
+  grant_digest: root_digest,
+  currency: "USD",
+  cap: 15_000,
+  spent: 14_200,
+  seq: 4,
+  window_start: now,
+  window_end: now + 3_600,
+  iat: now
+}
+
+{:ok, budget_input} = BudgetAssertion.signing_input(assertion, %{})
+
+{:ok, budget} =
+  BudgetAssertion.assemble_compact(budget_input, sign.(budget_input, issuer_private), %{})
+
+expected_budget = %BudgetAssertion.Expected{
+  root_keys: expected_chain.root_keys,
+  issuer: root.issuer,
+  audience: "https://parts.example",
+  min_seq: 4,
+  now: now + 60,
+  bounds: %{}
+}
+
+{:ok, budget_facts} = BudgetAssertion.verify(budget, root_compact, expected_budget)
+
+{BudgetAssertion.headroom(budget, budget_facts, 500),
+ BudgetAssertion.headroom(budget, budget_facts, 1_900),
+ BudgetAssertion.verify(budget, root_compact, %{expected_budget | min_seq: 5})}
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+{{:ok, 300}, {:error, :exceeded}, {:error, :invalid}}
+```
+
+A 5.00 USD order fits and leaves 3.00 USD. A 19.00 USD order does not fit. The last check fails
+because the host has already accepted a statement with a higher sequence number.
+
+## Next steps
+
+- [Accept a grant while offline](../../how-to/offline-grant.md): the checks a device makes before it acts.
+- [Delegate part of a grant](../../how-to/delegation.md): what a link can narrow and how to withdraw it.
+- [Check a signed budget](../../how-to/budget-assertion.md): budget windows and budgets with delegation.
+- [Record and count offline use](../../how-to/offline-chain.md): evidence of what was accepted offline.
+
+A verified result does not authorize an action. Your host's own policy does.

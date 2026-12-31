@@ -65,7 +65,7 @@ SRC_DIR = SDK_DIR / "src" / "bounded_authority_verifier"
 # Split and escaped literals keep this checker inside its own scan boundary.
 DERIVATION_PATTERNS = [
     ("reference source citation", re.compile(
-        rb"lib[/\\]" rb"bounded_authority_protocol|\b[A-Za-z0-9_][A-Za-z0-9_./\\-]*[.]exs?\b",
+        rb"lib[/\\]" rb"bounded_authority_protocol|\b[A-Za-z0-9_][A-Za-z0-9_./\\-]*[.]exs?(?![A-Za-z0-9_.-])",
         re.IGNORECASE,
     )),
     ("reference function citation", re.compile(

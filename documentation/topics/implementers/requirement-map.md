@@ -2,7 +2,7 @@
 
 This is the requirement traceability map: it maps every normative requirement identifier
 (`REQ1-<SURFACE>-<tag>` for the [normative profile](../../../spec/bap-v1.md) and `REQ1-EVO-*` for the
-[evolution contract](standards-track.md)) to the conformance corpus cells that prove it.
+[evolution contract](../project/protocol-versions.md)) to the conformance corpus cells that prove it.
 
 The acceptance bar: *every MUST maps to at least one conformance applicability cell (surface × class) or a named falsifiable
 gap, with the mapping published.* A cell satisfies the bar only when it is **populated** (the `(surface, class)` pair has at
@@ -11,11 +11,14 @@ they are recorded with a falsifiable reason and are reviewed against the [confor
 `n_a` criterion: the reason must be an input-algebra impossibility, not a process or deployment constraint. A
 process-constraint reason contradicts that criterion and is a blocking finding.
 
+The [sandboxed verifier requirements](sandbox-verifier-requirement-map.md) cover its fixed ABI,
+engine boundary, source/artifact identity, reproducibility, and package distribution.
+
 ## Schema
 
 | Column | Meaning |
 |---|---|
-| REQ-id | The stable identifier from the profile/charter (`REQ1-*` / `REQ1-EVO-*`). |
+| REQ-id | The stable identifier from the profile or evolution contract (`REQ1-*` / `REQ1-EVO-*`). |
 | Requirement | One-line restatement of the normative requirement. |
 | Surface(s) | Corpus surface name(s) (one of the 28 in `index.json`). |
 | Cell class(es) | The conformance class(es) on that surface proving the requirement. |
@@ -24,7 +27,7 @@ process-constraint reason contradicts that criterion and is a blocking finding.
 | Corpus rev | The corpus revision integer (`revision.json` sidecar) this row was validated against. |
 
 **Corpus revision for every row:** `1`.
-A successor-corpus slice that changes the applicability matrix MUST re-walk this map and bump
+A corpus that changes the applicability matrix MUST re-walk this map and bump
 the cited integer; the revision qualifier makes a stale mapping a detectable drift rather than a
 silent false claim (the `format` string this column once cited is constant across revisions and
 could detect nothing, so the sidecar's monotone integer replaced it). See § Maintenance.
@@ -166,24 +169,24 @@ least one executed case in that corpus; the v1 corpus and its cells are unchange
 | REQ1-EXPORT-input-shape; REQ1-EXPORT-complete-scan | Export accepts only `%ArchivedObject{}` + ordered historical key chain + complete expected context; scans/hashes complete archive, exact EOF, authenticates both boundaries + every transition, checks every row | verify_anchored_export | valid, invalid_encoding, invalid_claim, invalid_key, invalid_time, tamper_meaningful_byte | populated | verify_anchored_export.valid=1, invalid_encoding=1, invalid_claim=1, invalid_key=1, invalid_time=1, tamper_meaningful_byte=1 |
 | REQ1-EXPORT-version-exact; REQ1-EXPORT-preimage-private | Stored-object version is exact out-of-band context; commitment preimages opaque/private | verify_anchored_export | invalid_claim | populated | verify_anchored_export.invalid_claim=1 |
 
-## EVO: evolution contract (`standards-track.md`)
+## EVO: evolution contract (`protocol-versions.md`)
 
 These requirements govern the evolution mechanism above the wire format. They are not exercised by the v1 conformance
 corpus (the corpus verifies the *current* closed profile, not successor-major behavior, which does not yet exist). Each
 is recorded as a `gap` with a falsifiable input-algebra reason (per the gap gate and the conformance contract's `n_a`
 criterion): the current corpus's input algebra cannot express a successor contract-major, a deprecation window, or an
 erratum, because none of those artifacts exist yet in v1. They become mappable when a successor-major corpus ships; the
-corpus-revision qualifier + re-walk obligation (§ Maintenance) makes that the successor slice's job.
+corpus-revision qualifier + re-walk obligation (§ Maintenance) covers that case.
 
 | REQ-id | Requirement | Cell-type | Falsifiable reason (input-algebra impossibility) |
 |---|---|---|---|
 | REQ1-EVO-closed-format-permanent | Closed-rejection posture permanent | `gap` | Input-algebra impossibility: "the closed-rejection posture is permanent across all future time" is a cross-release governance commitment; a v1 corpus case is a fixed `(compact bytes, bounds)→verdict` pair that cannot express a property over future releases. The posture *as implemented in v1* is exercised by the per-surface closed-set cells (verify_grant invalid_algorithm, etc.); the "permanent" commitment is the governance invariant over those cells. |
 | REQ1-EVO-evolution-above-wire | Evolution via parallel majors, never in-place extension | `gap` | The v1 corpus contains only standard v1 artifacts; its input algebra cannot express an in-place extension to reject because the closed standard profile already rejects every unlisted member. The requirement is proven structurally by REQ1-CORE-reject-unlisted + the per-surface closed-set cells. A separately identified byte-distinct application profile is not an in-place evolution of standard v1: it carries a separate spec, identifier, API, and corpus and does not alter this map's standard-profile verdicts. |
-| REQ1-EVO-proof-major-equals-grant | Proof major MUST equal grant major | `populated` | See REQ1-CORE-proof-major-equals-grant: `check_envelope.invalid_request=3` proves mixed-major rejection. (Mirrors REQ1-CORE row; listed under EVO because the charter states it as an evolution-contract invariant.) |
+| REQ1-EVO-proof-major-equals-grant | Proof major MUST equal grant major | `populated` | See REQ1-CORE-proof-major-equals-grant: `check_envelope.invalid_request=3` proves mixed-major rejection. (Mirrors REQ1-CORE row; listed under EVO because it is also an evolution-contract invariant.) |
 | REQ1-EVO-mixed-major-invalid | Mixed-major envelopes invalid by construction | `populated` | check_envelope.invalid_request=3 (same cell family). |
 | REQ1-EVO-no-downgrade | No cross-major fallback/downgrade/best-effort parsing | `gap` | Input-algebra impossibility: "no fallback/downgrade path exists" is the absence of a code path, and a v1 corpus case is a single `(artifact, bounds)→verdict` pair that cannot express the non-existence of an alternative resolution path. The closed rejection any other major hits is exercised by `verify_grant.invalid_algorithm=1` (the mechanism no-downgrade relies on); the "no fallback path" governance invariant is over the codebase's structure, not a v1 input. |
 | REQ1-EVO-deprecation-prerequisites | Deprecation requires successor profile + corpus + 2 independent passing implementations | `gap` | Input-algebra impossibility: the v1 corpus input algebra is `(compact bytes, bounds)` and has no axis for "a successor contract-major exists, with a published corpus and two independent passing implementations." That is an industry-adoption state, not a v1 input→verdict pair, so no v1 corpus case can express it. |
-| REQ1-EVO-deprecation-window-minimum | Deprecation window never shorter than 12 months (except for a security contract-major, per charter § Security policy) | `gap` | Input-algebra impossibility: the v1 corpus input algebra has no temporal/policy axis; a 12-month minimum duration cannot be expressed as a v1 `(compact bytes, bounds)` input (the v1 verifier has no wall-clock input to test a duration against). |
+| REQ1-EVO-deprecation-window-minimum | Deprecation window never shorter than 12 months (except for a security contract-major, per governance § Security policy) | `gap` | Input-algebra impossibility: the v1 corpus input algebra has no temporal/policy axis; a 12-month minimum duration cannot be expressed as a v1 `(compact bytes, bounds)` input (the v1 verifier has no wall-clock input to test a duration against). |
 | REQ1-EVO-parallel-support-during-window | Conforming deployments support both majors during the window | `gap` | Input-algebra impossibility: a v1 corpus case is a single `(artifact, bounds)→verdict` pair against the v1 closed profile; "a deployment accepts both v1 and a successor major in parallel" is a multi-artifact, multi-major deployment state with no successor major in scope to express. |
 | REQ1-EVO-sunset-is-deployment-decision | Sunset is a deployment decision after the window, never a silent library change; a soundness repair is not a sunset (governance § Soundness repairs) | `gap` | Input-algebra impossibility: "sunset is a deployment decision, never a silent library change" is a cross-release governance property over the library's version history; a v1 corpus case is a fixed `(compact bytes, bounds)→verdict` pair that cannot express a property spanning releases. |
 | REQ1-EVO-no-verdict-flip | No erratum may flip a verdict of an existing certified corpus; a soundness repair adds its cases in a new corpus and flips none (governance § Soundness repairs) | `gap` | Input-algebra impossibility: "no future erratum flips a corpus verdict" is a governance invariant over the errata process across releases; a v1 corpus case is a fixed `(compact bytes, bounds)→verdict` pair that cannot express a property over future errata. Verdict stability *within v1* is exercised by the mutation battery (conformance mutation gate, 55 mutations); the no-verdict-flip invariant is over the errata process, not a v1 input. |
@@ -192,10 +195,9 @@ corpus-revision qualifier + re-walk obligation (§ Maintenance) makes that the s
 
 The v2 profile activates the `lte` /`gte` range selector kinds ([`spec/bap-v2.md` §
 4](../../../spec/bap-v2.md#selectors)). Its requirement ids carry the `REQ2-*` range; cells cite the v2
-index (`bounded-authority-protocol-v2-conformance-corpus-index`, 268 cases). The six new v2 gates' red
-proofs were executed against the mutation battery (`scripts/check_conformance_mutations.exs`, entries
-`v2-*`) on 2026-09-13. Each mutation was applied, the shipped contract-major 2 corpus agreement test
-in `test/conformance/cli_test.exs` observed failing, and the source restored byte-identical.
+index (`bounded-authority-protocol-v2-conformance-corpus-index`, 268 cases). Each v2 check has a mutation test:
+`scripts/check_conformance_mutations.exs`, entries `v2-*`, removes the check and requires the corpus
+agreement test to fail.
 
 | REQ-id | Requirement | Surface(s) | Cell class(es) | Cell-type | Evidence / reason + red proof |
 |---|---|---|---|---|---|
@@ -211,7 +213,7 @@ in `test/conformance/cli_test.exs` observed failing, and the source restored byt
 | REQ2-SELECTOR-range-signed-zero | −0.0 = 0.0 by numeric comparison; a float-tagged zero bound (reachable through non-JCS bytes, which verifiers accept) stays valid and compares numerically | decode_grant, check_envelope | valid | populated | Corrected by erratum 6: the earlier claim that the wire cannot carry a float-tagged zero was false, because verification accepts non-JCS payload bytes. selector float-zero corpus (`bap-selector-float-zero/1`, revision 1, index SHA-256 `97fd7a99cdbf3acc0a78f5ba1c6556e23a63e0ad66f533e31fd69f82dc5f3003`), `major: 2` grant-decode valid=6 (`lte`/`gte` bounds `0.0`, `-0.0`, `-0e0`) and envelope valid=4 (`lte`/`gte` zero bounds against host `0.0`/`-0.0`) |
 | REQ2-SELECTOR-float-zero | v1 § 12 float-zero rule bound to contract-major 2 (`equals`/`one_of` only) (erratum 6) | decode_grant, check_envelope | invalid_selector, valid | populated | selector float-zero corpus (`bap-selector-float-zero/1`, revision 1, index SHA-256 `97fd7a99cdbf3acc0a78f5ba1c6556e23a63e0ad66f533e31fd69f82dc5f3003`), `major: 2` grant-decode invalid_selector=14, valid=14; envelope invalid_selector=8, valid=5. RED PROOF: with the decode check removed the corpus disagrees on 14 grant-decode and 3 envelope cases |
 | REQ2-SIGNING-integral-float-selector | `grant_signing_input` refuses a float-tagged integral number in any selector value, `lte`/`gte` bounds included (erratum 6) | grant_signing_input | invalid_selector, valid | populated | selector float-zero corpus (`bap-selector-float-zero/1`, revision 1, index SHA-256 `97fd7a99cdbf3acc0a78f5ba1c6556e23a63e0ad66f533e31fd69f82dc5f3003`), `major: 2` grant-signing-input invalid_selector=12, valid=6. RED PROOF: with the producer check removed all 12 refusals disagree |
-| REQ2-SELECTOR-attenuation-unchanged | Attenuation (when a successor major activates delegation) composes conjunctively over selector tuples, never inspects kind, and never widens; a cross-tag conjunct is unsatisfiable | (no v2 surface) | None | `gap` | Delegation is not active in contract-major 2 (successor-major charter scope), so no corpus surface exists to populate. The invariant is carried normatively by spec/bap-v2.md §4, and becomes cell-populatable at the activating major. |
+| REQ2-SELECTOR-attenuation-unchanged | Attenuation (when a successor major activates delegation) composes conjunctively over selector tuples, never inspects kind, and never widens; a cross-tag conjunct is unsatisfiable | (no v2 surface) | None | `gap` | Contract-major 2 has no delegation, so no corpus surface exists to populate. spec/bap-v2.md §4 states the rule. |
 | REQ2-SELECTOR-range-path-required; REQ2-SELECTOR-path-shape; REQ2-SELECTOR-range-interval; REQ2-SELECTOR-no-strict-kinds; REQ2-SELECTOR-count | Missing path fails closed; path/selector maxima bind range kinds; intervals are conjunctive; crossed endpoints unsatisfiable-not-error; strict kinds excluded | verify_grant, check_envelope | invalid_selector, valid, exact_bound | populated | verify_grant.invalid_selector=4 (empty path, over-maxima 65 selectors); check_envelope valid interval cases (endpoints exact_bound) and the equals-mix valid case; `lt` unknown-kind reject |
 | REQ2-SELECTOR-not-authorization; REQ2-SELECTOR-verdict-internal | No selector grants authorization; standalone grant verification never evaluates selectors | verify_grant, check_envelope | valid | populated | verify_grant.valid=1, check_envelope.valid=6 (facts carry `authorization: :not_evaluated`; range-bearing grants verify standalone without selector evaluation) |
 | REQ2-BOUNDS-inherited | Every v1 bound carries over unchanged; no new bound (range-selector bounds review) | bounds.new | exact_bound, maximum_plus_one, invalid_limit | populated | bounds.new.exact_bound=38, maximum_plus_one=33, invalid_limit=6 (byte-carried v1 cells; the bounds module is shared) |
@@ -228,9 +230,9 @@ in `test/conformance/cli_test.exs` observed failing, and the source restored byt
 The v3 profile activates the `BAP3-ES256-SHA256` suite ([`spec/bap-v3.md`](../../../spec/bap-v3.md)): `alg: "ES256"` over EC P-256, the RFC 7518 §3.4 raw `r || s`
 signature form with the low-S canonicality rule, EC JWKs and RFC 7638 EC thumbprints, uncompressed-SEC1 raw keys, and `BAP3-*` domain separators, under the five-kind
 selector algebra inherited from v2. Its requirement ids carry the `REQ3-*` range; cells cite the v3 index (`bounded-authority-protocol-v3-conformance-corpus-index`,
-292 cases). The v3 mutation gates' red proofs were executed against the battery (`scripts/check_conformance_mutations.exs`, entries `v3-*`) on 2026-09-21. Each
-mutation was applied, `mix test test/conformance/cli_test.exs` (the shipped-v3-corpus CLI agreement test) observed failing, and the source restored byte-identical; the
-one entry the battery itself adjudicated as not verdict-provable is disclosed in its row below.
+292 cases). Each v3 check has a mutation test:
+`scripts/check_conformance_mutations.exs`, entries `v3-*`, removes the check and requires the corpus
+agreement test to fail. The one check that no verdict can isolate is noted in its row.
 
 | REQ-id | Requirement | Surface(s) | Cell class(es) | Cell-type | Evidence / reason + red proof |
 |---|---|---|---|---|---|
@@ -286,14 +288,14 @@ proof. Three categories a standards reader must distinguish:
 a real input exercising the requirement's subject; it is `gap` when no cell exercises the requirement on any surface. The
 category-2 disclosure ("partial coverage") is honesty about the *breadth* of the existing corpus's coverage of a multi-trigger
 requirement, not an acceptance of non-proving evidence. The named cells DO prove what they exercise, and what they do not
-exercise is disclosed so a successor-corpus slice can close it. Gaps (rows where no cell exercises the requirement on any
+exercise is disclosed so a later corpus can close it. Gaps (rows where no cell exercises the requirement on any
 surface) are recorded as `gap` with their input-algebra reason, never silently overstated as `populated`.
 
 ## Coverage summary
 
 - **152 requirement ids** across all three contract-majors: 95 for contract-major 1,
   30 for contract-major 2, and 27 for contract-major 3, counted from the requirement columns above.
-- **Contract-major 1:** 85 `REQ1-*` (spec/bap-v1.md) + 10 `REQ1-EVO-*` (standards-track.md).
+- **Contract-major 1:** 85 `REQ1-*` (spec/bap-v1.md) + 10 `REQ1-EVO-*` (protocol-versions.md).
   Six of the 85 (the four strict-Ed25519 `SIGNING` rows, `REQ1-KEY-ed25519-acceptable`, and
   `REQ1-HOST-ed25519-torsion-free`) were added by erratum 2
   and map to populated cells of the additive strict-Ed25519 corpus; one
@@ -303,7 +305,7 @@ surface) are recorded as `gap` with their input-algebra reason, never silently o
 - **v2:** 30 `REQ2-*` ids over `spec/bap-v2.md` (22 at activation plus the
   five strict-Ed25519 ids of erratum 2, which map to the strict corpus's `major: 2` cells, and the
   producer-canonicality id of erratum 3, and two new ids from erratum 6). The selector float-zero
-  corpus also supplies the previously missing signed-zero range controls. The attenuation row
+  corpus also supplies the signed-zero range controls. The attenuation row
   remains a gap because delegation is not active in major 2; every other row has populated
   corpus cells. Base corpus: `bounded-authority-protocol-v2-conformance-corpus-index` (268 cases, 28
   surfaces, 16 classes).
@@ -312,8 +314,8 @@ surface) are recorded as `gap` with their input-algebra reason, never silently o
   corpus. Erratum 6 adds three ids for float-zero decode rejection, signed-zero range
   comparison, and integral-float producer refusal, all mapped to the selector float-zero corpus.
 
-  The earlier `REQ3-SIGNING-range` red-proof adjudication is withdrawn: its clauses are
-  backend-coincident at verify, and the producer surfaces now isolate each of them, so
+  A signature backend also enforces the `REQ3-SIGNING-range` clauses at verification. The producer
+  surfaces isolate each clause, so
   `v3-signature-range-removed`, `-r-positive-removed`, and `-s-positive-removed` run red. Corpus:
   `bounded-authority-protocol-v3-conformance-corpus-index` (292 cases, 28 surfaces,
   16 classes).
@@ -329,14 +331,12 @@ surface) are recorded as `gap` with their input-algebra reason, never silently o
 
 ## Maintenance
 
-This map is a living artifact. It was validated against the corpus revision named above. Obligations:
+Update this map in the same change as a corpus:
 
-- A successor-corpus slice that adds surfaces or classes, or changes a cell from `n/a` to populated
-  (or vice versa), MUST re-walk this map and update the affected rows + the corpus-revision qualifier.
-- A `gap` row may become `populated` when a future corpus (e.g., a successor-major corpus) can express
-  the requirement; that promotion is the owning slice's job.
-- The corpus-revision qualifier on each row is the drift detector: a row whose qualifier no longer
-  matches `index.json`'s `format` field is stale and must be re-validated before the map is cited.
+- A corpus that adds a surface or class, or changes a cell between `n/a` and populated, updates the
+  affected rows and the corpus-revision qualifier.
+- A `gap` row becomes `populated` when a corpus can express its requirement.
+- A row whose corpus-revision qualifier does not match the `format` field of `index.json` is stale.
 
 ## ES256 content assertion, holder custody, and action approval
 

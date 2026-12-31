@@ -391,7 +391,7 @@ func verifyAnchorCompact(compact string, key HistoricalPublicKey, expected Expec
 		return anchorClaims{}, ErrInvalid
 	}
 	// the genesis rule binds EVERY anchor validation (standalone included),
-	// not only the export path (cross-vendor F3); the gate precedes the
+	// not only the export path; the gate precedes the
 	// signature check, which would otherwise subsume its verdict
 	if err := enforceAnchorGenesis(claims); err != nil {
 		return anchorClaims{}, ErrInvalid

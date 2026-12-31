@@ -1,0 +1,205 @@
+; BAP evidence archive inventory and record page (INFORMATIVE)
+;
+; The specification and corpus own the contract. CDDL does not express canonical bytes, duplicate
+; names, reference order, numeric ceilings, nonzero digests, or the rules between members.
+
+evidence-inventory = {
+  v: 1,
+  profile: "io.bounded-authority/evidence-archive",
+  subject: evidence-identifier,
+  schedule: evidence-identifier,
+  run: evidence-identifier,
+  captured_at_us: int,
+  more: bool,
+  amends: evidence-digest / null,
+  parts: [0*256 evidence-part]
+}
+
+evidence-part = {
+  ref: evidence-identifier,
+  kind: evidence-record-kind / "segment" / "statement",
+  digest: evidence-digest,
+  length: uint,
+  records: uint
+}
+
+evidence-record-kind = "decision" / "outcome" / "revocation" / "consumption" / "segment_context" /
+                       "anchor" / "key_transition" / "key_epoch" / "removal" / "witness" /
+                       "witness_obligation"
+
+evidence-record-page =
+  { evidence-page-head, kind: "decision", records: [1*256 evidence-decision] } /
+  { evidence-page-head, kind: "outcome", records: [1*256 evidence-outcome] } /
+  { evidence-page-head, kind: "revocation", records: [1*256 evidence-revocation] } /
+  { evidence-page-head, kind: "consumption", records: [1*256 evidence-consumption] } /
+  { evidence-page-head, kind: "segment_context", records: [1*256 evidence-segment-context] } /
+  { evidence-page-head, kind: "anchor", records: [1*256 evidence-anchor] } /
+  { evidence-page-head, kind: "key_transition", records: [1*256 evidence-key-transition] } /
+  { evidence-page-head, kind: "key_epoch", records: [1*256 evidence-key-epoch] } /
+  { evidence-page-head, kind: "removal", records: [1*256 evidence-removal] } /
+  { evidence-page-head, kind: "witness", records: [1*256 evidence-witness] } /
+  { evidence-page-head, kind: "witness_obligation", records: [1*256 evidence-witness-obligation] }
+
+evidence-page-head = (
+  v: 1,
+  profile: "io.bounded-authority/evidence-archive"
+)
+
+evidence-decision = {
+  ref: evidence-identifier,
+  at_us: int,
+  verdict: "allow" / "deny",
+  reason: evidence-code / null,
+  execution: evidence-code,
+  verification: evidence-code,
+  grant: evidence-identifier / null,
+  invocation: evidence-identifier / null,
+  request: evidence-digest / null,
+  binding: evidence-digest / null,
+  binding_kind: evidence-code / null,
+  proof: evidence-digest / null,
+  verifier: evidence-verifier / null,
+  artifact_format: evidence-identifier / null
+}
+
+evidence-verifier = {
+  package: evidence-identifier,
+  profile: evidence-identifier,
+  corpus: evidence-identifier,
+  build: evidence-identifier,
+  at_us: int
+}
+
+evidence-outcome = {
+  ref: evidence-identifier,
+  decision: evidence-identifier,
+  state: "completed" / "failed" / "indeterminate",
+  effect: "confirmed" / "not_executed" / "unknown",
+  at_us: int
+}
+
+evidence-revocation = {
+  ref: evidence-identifier,
+  target_kind: "grant" / "issuer_key",
+  target: evidence-identifier,
+  at_us: int,
+  effective_at_us: int / null,
+  key_fingerprint: evidence-digest / null
+}
+
+evidence-consumption = {
+  ref: evidence-identifier,
+  decision: evidence-identifier,
+  chain: evidence-identifier,
+  sequence: uint,
+  segment: evidence-identifier / null,
+  commitment: evidence-digest / null
+}
+
+evidence-segment-context = {
+  ref: evidence-identifier,
+  segment: evidence-identifier,
+  major: 1 / 2 / 3,
+  unit: evidence-unit,
+  object_version: tstr,
+  chain: evidence-expected-chain,
+  start_anchor: evidence-expected-anchor,
+  end_anchor: evidence-expected-anchor,
+  transitions: [0*256 evidence-expected-transition],
+  keys: [1*257 evidence-key]
+}
+
+evidence-expected-chain = {
+  chain_id: evidence-identifier,
+  first_sequence: uint,
+  last_sequence: uint,
+  row_count: uint,
+  previous_hash: evidence-digest,
+  last_hash: evidence-digest
+}
+
+evidence-expected-anchor = {
+  anchor_id: evidence-identifier,
+  anchored_at: int,
+  chain_id: evidence-identifier,
+  sequence: uint,
+  chain_hash: evidence-digest,
+  key_id: evidence-identifier,
+  key_fingerprint: evidence-digest
+}
+
+evidence-expected-transition = {
+  transition_id: evidence-identifier,
+  chain_id: evidence-identifier,
+  effective_at: int,
+  current_key_id: evidence-identifier,
+  current_key_fingerprint: evidence-digest,
+  next_key_id: evidence-identifier,
+  next_key_fingerprint: evidence-digest
+}
+
+evidence-key = {
+  key_id: evidence-identifier,
+  public_key: tstr .regexp "[A-Za-z0-9_-]{43}([A-Za-z0-9_-]{44})?",
+  valid_from: int,
+  valid_before: int / null
+}
+
+evidence-anchor = {
+  ref: evidence-identifier,
+  major: 1 / 2 / 3,
+  unit: evidence-unit,
+  compact: tstr
+}
+
+evidence-key-transition = {
+  ref: evidence-identifier,
+  major: 1 / 2 / 3,
+  unit: evidence-unit,
+  compact: tstr,
+  next_key: evidence-key
+}
+
+evidence-key-epoch = {
+  ref: evidence-identifier,
+  chain: evidence-identifier,
+  effective_at_us: int,
+  previous_key: evidence-identifier,
+  next_key: evidence-identifier
+}
+
+evidence-removal = {
+  ref: evidence-identifier,
+  segment: evidence-identifier,
+  chain: evidence-identifier,
+  first_sequence: uint,
+  last_sequence: uint,
+  row_count: uint,
+  previous_hash: evidence-digest,
+  last_hash: evidence-digest,
+  digest: evidence-digest,
+  at_us: int
+}
+
+evidence-witness = {
+  ref: evidence-identifier,
+  part: evidence-identifier,
+  digest: evidence-digest,
+  witnessed_at_us: int,
+  signature: tstr .regexp "[A-Za-z0-9_-]{86}",
+  key_fingerprint: evidence-digest,
+  class: "operator" / "independent"
+}
+
+evidence-witness-obligation = {
+  ref: evidence-identifier,
+  part: evidence-identifier,
+  digest: evidence-digest,
+  state: "pending" / "failed",
+  at_us: int
+}
+
+evidence-unit = "seconds" / "microseconds"
+evidence-identifier = tstr .size (1..512)
+evidence-code = tstr .regexp "[a-z][a-z0-9_]{0,63}"
+evidence-digest = tstr .regexp "[A-Za-z0-9_-]{43}"

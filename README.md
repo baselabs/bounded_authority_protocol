@@ -35,7 +35,7 @@ revocation, prevents replay, and decides whether to act.
 
 ## Install
 
-Add `{:bounded_authority_protocol, "~> 2.0"}` to `deps/0` in `mix.exs`, then run:
+Add `{:bounded_authority_protocol, "~> 2.1"}` to `deps/0` in `mix.exs`, then run:
 
 ```sh
 mix deps.get
@@ -118,6 +118,13 @@ credentials = %Credentials{grant: grant_compact, proof: proof_compact}
 ```
 
 The final value is `{"publish_article", :not_evaluated}`. Dispatch only after host admission.
+
+## What else you can verify
+
+- [Files, messages, tool calls and queries](documentation/how-to/detached-artifact.md)
+- [Delegated](documentation/how-to/delegation.md) and [offline](documentation/how-to/offline-grant.md) grants, and [signed budgets](documentation/how-to/budget-assertion.md)
+- [Permission answers](documentation/how-to/permission-answer.md) and [session limits](documentation/how-to/session-bounds.md) for agents
+- [Passkey approvals](documentation/how-to/approve-a-grant-with-a-passkey.md) and [evidence archives](documentation/how-to/verify-an-evidence-archive.md)
 
 ## Tutorials
 

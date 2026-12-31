@@ -1,4 +1,4 @@
-// Independent second-implementation conformance corpus verifier (BAP-05 Task 4).
+// Independent second-implementation conformance corpus verifier.
 //
 // Recomputes the v1 conformance corpus from scratch using only node:* primitives.
 // Imports NO project code. Re-verifies corpus integrity (per-file SHA-256, exact
@@ -75,7 +75,7 @@ const FIXED_WIDTH_KEYS = new Set(["digest_bytes", "public_key_bytes", "signature
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const importedPublicKeyFingerprints = new Set();
-// Two-boundary census (design C2): `importedPublicKeyFingerprints` is the discovery-membership set
+// Two-boundary census: `importedPublicKeyFingerprints` is the discovery-membership set
 // (every key the fixtures carry). `verificationImportedFingerprints` is the SEPARATE truth set:
 // only keys the runner actually fed to node:crypto createPublicKey on a verification surface. The
 // verification-import assertion (main) proves the runner genuinely imported the verification keys,
@@ -1233,7 +1233,7 @@ function loadCorpus(corpusDir) {
     const executed = observedMatrix[surface] ?? {};
     for (const [cls, declared] of Object.entries(classes)) {
       // An applicability leaf may be a bare "n_a" string OR an object {"n_a": "<reason>"}. The
-      // object form carries a falsifiable reason (Q29 obligation) for human review; both are
+      // object form carries a falsifiable reason for human review; both are
       // treated identically by the machine check (not-applicable: zero executed cases).
       const isNotApplicable = declared === "n_a" || (declared && typeof declared === "object" && typeof declared.n_a === "string");
       if (isNotApplicable) {
@@ -1350,7 +1350,7 @@ function byteList(input, key, context) {
   });
 }
 
-// --- tamper verbatim-vs-derived audit (Q25) --------------------------------
+// --- tamper verbatim-vs-derived audit --------------------------------
 // The independent second implementation of Corpus.verify_tampers: re-derive base-with-one-flip
 // on the addressed target and require byte-equality with the tampered case's stored verbatim
 // artifact, so a tamper case that labels a flip it did not actually perform is rejected at load.
@@ -1363,7 +1363,7 @@ function tamperB64(encoded, context) {
   // Canonical/strict check: the loose decode silently drops non-alphabet bytes and tolerates
   // non-canonical pad bits, whereas the official Elixir loader's Base.url_decode64(padding: false)
   // rejects both. Require an exact canonical roundtrip so the tamper audit is a genuine independent
-  // MIRROR of the strict loader on the rows[i]/chunks[i]/base64url targets (cross-vendor GLM note).
+  // MIRROR of the strict loader on the rows[i]/chunks[i]/base64url targets.
   if (decoded.toString("base64url") !== encoded) fail(`${context}: non-canonical base64url`);
   return decoded;
 }
@@ -2986,6 +2986,7 @@ function parseArguments(argv) {
   let scanPath = null;
   let strict = false;
   let floatZero = false;
+  let producerCanonicality = false;
   let i = 0;
   while (i < argv.length) {
     const arg = argv[i];
@@ -2999,6 +3000,9 @@ function parseArguments(argv) {
     } else if (arg === "--selector-float-zero") {
       floatZero = true;
       i += 1;
+    } else if (arg === "--producer-canonicality") {
+      producerCanonicality = true;
+      i += 1;
     } else if (arg === "--scan") {
       if (i + 1 >= argv.length) throw new Error("usage");
       scanPath = argv[i + 1];
@@ -3010,8 +3014,176 @@ function parseArguments(argv) {
       i += 1;
     }
   }
-  if (positional.length !== 1 || (strict && floatZero)) throw new Error("usage");
-  return { corpusDir: positional[0], manifestPath, scanPath, strict, floatZero };
+  if (positional.length !== 1) throw new Error("usage");
+  const modes = [strict, floatZero, producerCanonicality].filter(Boolean).length;
+  if (modes > 1 || (modes === 1 && (manifestPath || scanPath))) {
+    throw new Error("usage: corpus modes are exclusive");
+  }
+  return { corpusDir: positional[0], manifestPath, scanPath, strict, floatZero, producerCanonicality };
+}
+
+// ===========================================================================
+// Producer mode (--producer-canonicality): bap-producer-canonicality/1, erratum 3
+// ===========================================================================
+// All four families are keyless: these are signature-encoding predicates, not verification.
+// The pinned corpus supplies certified structural templates. This mode implements only their
+// producer clauses (BAP v1 §16, v2 §7, v3 §3.2/§7 and the sibling assembly requirements); it does
+// not extend the v1 verification dispatch to other majors or profiles. No generator code is used.
+// In particular, exact-bound signatures need not verify. R is NOT required to decode on-curve;
+// decoding here only detects [8]R = O, independently of the literal small-order table.
+
+const PRODUCER_INDEX_SHA256 = "99ee6fbbf32758b03d4630647f721d8d4e349f0628d860493d667fe6e762c601";
+const PRODUCER_FAMILIES = {
+  "ed25519-assemble": 44,
+  "ed25519-export-encode": 4,
+  "es256-assemble": 24,
+  "es256-export-encode": 3,
+};
+const PRODUCER_SIBLINGS = {
+  "bap-application-proof/local-loopback-http/1": "REQ-LLH1-API-assembly-revalidate",
+  "bap-role-attestation/1": "REQ-RA1-API-assembly-revalidate",
+  "bap-content-assertion/1": "REQ-CA1-API-assembly",
+};
+const PRODUCER_ES256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+
+function producerSignatureCanonical(signature, major) {
+  if (signature.length !== 64) return false;
+  if (major === 3) {
+    const r = BigInt(`0x${signature.subarray(0, 32).toString("hex")}`);
+    const s = BigInt(`0x${signature.subarray(32).toString("hex")}`);
+    return r > 0n && r < PRODUCER_ES256_ORDER && s > 0n && s <= PRODUCER_ES256_ORDER / 2n;
+  }
+  const r = signature.subarray(0, 32);
+  if (!s1Canonical(r)) return false;
+  const point = s1Decode(r);
+  if (point !== null && s1SmallOrder(point)) return false;
+  return s1LittleEndian(signature.subarray(32)) < S1_L;
+}
+
+function validateProducerCase(c, family) {
+  const sibling = Object.hasOwn(c, "profile");
+  exactKeys(c, ["id", "rule", "surface", "class", "input", "expected", "construction", sibling ? "profile" : "major"], "producer case");
+  assert(typeof c.id === "string" && c.id.length > 0, "producer case id");
+  exactKeys(c.construction, ["signature", "template"], `${c.id}: construction`);
+  assert(Object.values(c.construction).every((v) => typeof v === "string"), `${c.id}: construction values`);
+  assert(["invalid_encoding", "exact_bound"].includes(c.class), `${c.id}: class`);
+  assert(["invalid", "valid"].includes(c.expected?.verdict), `${c.id}: verdict`);
+  assert((c.class === "exact_bound") === (c.expected.verdict === "valid"), `${c.id}: class verdict`);
+  const assembly = family.endsWith("-assemble");
+  assert(c.surface === (assembly ? "assemble_compact" : "encode_anchored_export"), `${c.id}: surface`);
+  if (sibling) {
+    assert(assembly && Object.hasOwn(PRODUCER_SIBLINGS, c.profile), `${c.id}: sibling profile`);
+    assert(c.rule === PRODUCER_SIBLINGS[c.profile], `${c.id}: sibling rule`);
+  } else {
+    assert([1, 2, 3].includes(c.major), `${c.id}: major`);
+    const rule = c.major === 3 ? "REQ3-SIGNING-producer-canonical" : `REQ${c.major}-SIGNING-ed25519-producer-canonical`;
+    assert(c.rule === rule, `${c.id}: rule`);
+  }
+  assert(family.startsWith(c.major === 3 ? "es256-" : "ed25519-"), `${c.id}: family algorithm`);
+  exactKeys(c.expected, c.expected.verdict === "valid" ? ["verdict", "compact"] : ["verdict"], `${c.id}: expected`);
+  if (assembly) {
+    exactKeys(c.input, ["protected_segment", "payload_segment", "signature", ...(sibling ? [] : ["kind"])], `${c.id}: input`);
+    if (!sibling) assert(["grant", "proof", "boundary_anchor", "key_transition"].includes(c.input.kind), `${c.id}: kind`);
+    assert(Object.values(c.input).every((v) => typeof v === "string"), `${c.id}: input strings`);
+    if (c.expected.verdict === "valid") assert(typeof c.expected.compact === "string", `${c.id}: expected compact`);
+  } else {
+    exactKeys(c.input, ["start_anchor", "end_anchor", "transitions", "rows", "expected"], `${c.id}: input`);
+    assert(typeof c.input.start_anchor === "string" && typeof c.input.end_anchor === "string", `${c.id}: anchors`);
+    assert(Array.isArray(c.input.transitions) && c.input.transitions.every((v) => typeof v === "string"), `${c.id}: transitions`);
+    assert(Array.isArray(c.input.rows) && c.input.rows.every((v) => typeof v === "string"), `${c.id}: rows`);
+  }
+}
+
+function loadProducerCorpus(corpusDir) {
+  const indexBytes = readFileSync(join(corpusDir, "index.json"));
+  const index = parseJsonNoDuplicates(indexBytes.toString("utf8"), "producer index");
+  exactKeys(index, ["format", "profile", "revision", "private_material_tracked", "total_cases", "families", "files"], "producer index");
+  assert(index.format === "bounded-authority-protocol-producer-canonicality-conformance-corpus-index" && index.profile === "bap-producer-canonicality/1", "producer index identity");
+  assert(index.revision === 1 && index.private_material_tracked === false && index.total_cases === 75, "producer index constants");
+  assert(canonical(index.families) === canonical(PRODUCER_FAMILIES), "producer family counts");
+  const expectedPaths = ["profile.json", "revision.json", ...Object.keys(PRODUCER_FAMILIES).map((family) => `cases/${family}/${family.endsWith("-assemble") ? "assemble" : "encode"}.json`)];
+  assert(Array.isArray(index.files) && index.files.length === expectedPaths.length, "producer index files");
+  for (const file of index.files) {
+    exactKeys(file, ["path", "sha256", "cases"], "producer file entry");
+    assert(expectedPaths.includes(file.path) && /^[0-9a-f]{64}$/.test(file.sha256), "producer file identity");
+    assert(file.cases === (PRODUCER_FAMILIES[file.path.split("/")[1]] ?? 0), "producer file count");
+  }
+  assert(new Set(index.files.map((f) => f.path)).size === expectedPaths.length, "producer duplicate path");
+  const onDisk = listCorpusFiles(corpusDir).map((p) => relative(corpusDir, p).split("\\").join("/"));
+  assert(canonical(onDisk.sort()) === canonical(["index.json", ...expectedPaths].sort()), "producer file set");
+  const indexSha256 = sha256(indexBytes).toString("hex");
+  assert(indexSha256 === PRODUCER_INDEX_SHA256, "producer index sha256 pin");
+  const cases = [];
+  const ids = new Set();
+  const families = {};
+  for (const file of index.files) {
+    const bytes = readFileSync(join(corpusDir, file.path));
+    assert(sha256(bytes).toString("hex") === file.sha256, `${file.path}: sha256`);
+    const doc = parseJsonNoDuplicates(bytes.toString("utf8"), file.path);
+    if (file.path === "profile.json") {
+      exactKeys(doc, ["format", "profile", "revision", "families", "case_envelope", "class_mapping", "requirement_ids", "rule", "valid_case_note", "verdict_source"], "producer profile");
+      assert(doc.format === "bounded-authority-protocol-producer-canonicality-conformance-profile" && doc.profile === index.profile && doc.revision === 1, "producer profile identity");
+      assert(canonical(doc.families) === canonical(Object.keys(PRODUCER_FAMILIES)), "producer profile families");
+    } else if (file.path === "revision.json") {
+      exactKeys(doc, ["format", "revision", "generated_from"], "producer revision");
+      assert(doc.format === "bounded-authority-protocol-producer-canonicality-conformance-corpus-revision" && doc.revision === 1, "producer revision identity");
+    } else {
+      exactKeys(doc, ["format", "family", "provenance", "cases"], file.path);
+      assert(doc.format === "bounded-authority-protocol-producer-canonicality-conformance-cases" && doc.family === file.path.split("/")[1], `${file.path}: identity`);
+      exactKeys(doc.provenance, ["generator", "private_material_tracked", "verdict_source"], `${file.path}: provenance`);
+      assert(doc.provenance.private_material_tracked === false, `${file.path}: private material`);
+      assert(Array.isArray(doc.cases) && doc.cases.length === file.cases, `${file.path}: count`);
+      for (const c of doc.cases) {
+        // Unknown metadata must abort before the protocol-rejection catch below.
+        validateProducerCase(c, doc.family);
+        assert(!ids.has(c.id), `${c.id}: duplicate id`);
+        ids.add(c.id);
+        cases.push(c);
+      }
+      families[doc.family] = doc.cases.length;
+    }
+  }
+  assert(canonical(families) === canonical(PRODUCER_FAMILIES) && cases.length === 75, "producer census");
+  return { cases, families, indexSha256 };
+}
+
+function dispatchProducer(c) {
+  const input = c.input;
+  if (c.surface === "assemble_compact") {
+    strictB64(input.protected_segment);
+    strictB64(input.payload_segment);
+    assert(producerSignatureCanonical(strictB64(input.signature), c.major), `${c.id}: signature canonicality`);
+    return { compact: `${input.protected_segment}.${input.payload_segment}.${input.signature}` };
+  }
+  // Every signature framed by an archive is checked, including each transition. Parsing keeps
+  // strict base64url spellings; the producer neither verifies nor normalizes a signature.
+  for (const compact of [input.start_anchor, input.end_anchor, ...input.transitions]) {
+    const jws = parseCompactJws(compact, c.id);
+    assert(producerSignatureCanonical(jws.signature, c.major), `${c.id}: archive signature canonicality`);
+  }
+  // This revision has only refusal cases for exports. Reaching this return is an acceptance,
+  // hence a disagreement, never a skipped case or an assumed invalid result.
+  return { accepted: true };
+}
+
+function runProducer(corpusDir) {
+  const { cases, families, indexSha256 } = loadProducerCorpus(corpusDir);
+  const disagreements = [];
+  for (const c of cases) {
+    let actual;
+    try {
+      actual = dispatchProducer(c);
+    } catch (error) {
+      if (!(error instanceof InvalidError)) throw error;
+      actual = INVALID;
+    }
+    if (!agree(c.expected, actual)) disagreements.push(c.id);
+  }
+  process.stdout.write(`corpus_independent: producer-canonicality agreed=${cases.length - disagreements.length} disagreed=${disagreements.length} total=${cases.length} not_covered=0 families=${canonical(families)} index_sha256=${indexSha256}\n`);
+  if (disagreements.length > 0) {
+    process.stderr.write(`corpus_independent: disagreements: ${disagreements.join(", ")}\n`);
+    process.exitCode = 1;
+  }
 }
 
 // ===========================================================================
@@ -3280,6 +3452,7 @@ function main() {
   const corpusDir = resolve(args.corpusDir);
   if (args.strict) return runStrict(corpusDir);
   if (args.floatZero) return runFloatZero(corpusDir);
+  if (args.producerCanonicality) return runProducer(corpusDir);
 
   const { index, cases, raws } = loadCorpus(corpusDir);
 
@@ -3306,7 +3479,7 @@ function main() {
     }
   }
 
-  // Verification-import assertion (two-boundary census, design C2 / finding 4b): every key a VALID
+  // Verification-import assertion (two-boundary census): every key a VALID
   // verification-surface case declares must have been genuinely imported at node:crypto
   // createPublicKey during the run. This defeats a discovery-only census that stays green even if
   // the runner imports nothing. Producer-only keys (raw-thumbprint signing-input surfaces) never

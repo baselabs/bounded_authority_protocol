@@ -1,4 +1,8 @@
 {
+  "artifact-workflows.livemd": {
+    "outputs": 6,
+    "release_launch": "artifact-workflows.livemd"
+  },
   "bap-walkthrough.livemd": {
     "outputs": 10,
     "release_launch": "bap-walkthrough.livemd"
@@ -11,9 +15,17 @@
     "outputs": 10,
     "release_launch": "content-lineage.livemd"
   },
+  "delegation-and-budgets.livemd": {
+    "outputs": 6,
+    "release_launch": "delegation-and-budgets.livemd"
+  },
   "es256-signing.livemd": {
     "outputs": 9,
     "release_launch": "es256-signing.livemd"
+  },
+  "evidence-archives.livemd": {
+    "outputs": 10,
+    "release_launch": "evidence-archives.livemd"
   },
   "local-loopback.livemd": {
     "outputs": 7,

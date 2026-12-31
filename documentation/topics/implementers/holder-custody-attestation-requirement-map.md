@@ -29,11 +29,11 @@ case and produces the signed bytes and expected facts.
 | `VERIFY-now-window` | `now-before-nbf`, `now-at-nbf`, `now-before-exp`, `now-at-exp` |
 | `VERIFY-facts`, `VERIFY-facts-non-authorizing` | Exact fact projection from both valid class cases and the rendering test |
 | `VERIFY-policy-caller-side` | Both class cases use the same caller context. Host obligations are in §5. |
-| `API-complete`, `API-namespace`, `API-return-shape` | Façade export pin, exact signing and assembly answer, decode and verify vectors, closed-failure API test |
+| `API-complete`, `API-namespace`, `API-return-shape` | Public export check, exact signing and assembly answer, decode and verify vectors, closed-failure API test |
 | `API-no-signer` | Architecture gate checks the pure producer and verifier surfaces |
 | `API-assembly-revalidate`, `API-symmetry` | Assembly acceptance and refusals over the pinned bytes |
 | `SECURITY-custody-semantics`, `SECURITY-not-authority`, `SECURITY-holder-semantics` | The closed class set and exact facts in `valid-standard` and `valid-hosted`. Per-grant holder standing remains in the grant. |
 | `SECURITY-trust-scope`, `SECURITY-runtime-private` | `attestor-id-mismatch`, `outlives-attestor` and `unbounded-attestor`. Caller obligations are in §5. |
 | `CONFORMANCE-complete`, `CONFORMANCE-certified-pin` | The packaged CLI checks the index pin and computes the verdict digest over all 76 cases. |
-| `CONFORMANCE-sdks`, `RELEASE-immutable` | Package 1.5.0 corpus inventory and governance release evidence for the shipped SDK |
+| `CONFORMANCE-sdks`, `RELEASE-immutable` | The Elixir package ships and runs the corpus. No other SDK implements this profile yet. Each release is qualified as one exact commit and package checksum. |
 | `IANA-template` | Active registry row and the media type template comparison in `mix spec.facts` |

@@ -6,8 +6,8 @@ defmodule BoundedAuthorityProtocol.V2 do
   The v2 profile is byte-distinct from v1: grant and proof payloads carry `v: 2`,
   domain separators are `BAP2-*`, and the selector algebra admits the two
   inclusive range kinds `lte`/`gte` (`spec/bap-v2.md` § 4).
-  Each major verifies under its own complete closed profile; the v1 façade
-  rejects v2 bytes and this façade rejects v1 bytes.
+  Each major verifies under its own complete closed profile; the v1 module
+  rejects v2 bytes and this module rejects v1 bytes.
 
   Every function here has the contract documented on its `BoundedAuthorityProtocol.V1`
   namespace counterpart (same arguments, same `{:ok, value}` or exactly `{:error, :invalid}`
@@ -16,6 +16,7 @@ defmodule BoundedAuthorityProtocol.V2 do
   which have their own modules under this namespace.
   """
 
+  alias BoundedAuthorityProtocol.HolderAdmission
   alias BoundedAuthorityProtocol.V1, as: V1Facade
   alias BoundedAuthorityProtocol.V1.AnchoredExportInput
   alias BoundedAuthorityProtocol.V1.ArchivedObject
@@ -31,6 +32,8 @@ defmodule BoundedAuthorityProtocol.V2 do
   alias BoundedAuthorityProtocol.V1.ExpectedChain
   alias BoundedAuthorityProtocol.V1.ExpectedExport
   alias BoundedAuthorityProtocol.V1.ExpectedGrant
+  alias BoundedAuthorityProtocol.V1.ExpectedHolder
+  alias BoundedAuthorityProtocol.V1.ExpectedInvocation
   alias BoundedAuthorityProtocol.V1.ExpectedKeyTransition
   alias BoundedAuthorityProtocol.V1.ExpectedRequest
   alias BoundedAuthorityProtocol.V1.HistoricalKeyChain
@@ -49,6 +52,7 @@ defmodule BoundedAuthorityProtocol.V2 do
   alias BoundedAuthorityProtocol.V2.Grant
   alias BoundedAuthorityProtocol.V2.GrantFacts
   alias BoundedAuthorityProtocol.V2.KeyTransitionFacts
+  alias BoundedAuthorityProtocol.V2.OutsideFacts
   alias BoundedAuthorityProtocol.V2.Proof
   alias BoundedAuthorityProtocol.V2.RequestDigest
   alias BoundedAuthorityProtocol.V2.Runtime
@@ -292,6 +296,64 @@ defmodule BoundedAuthorityProtocol.V2 do
   @spec check_envelope(Credentials.t(), ExpectedRequest.t()) ::
           {:ok, EnvelopeFacts.t()} | {:error, :invalid}
   defdelegate check_envelope(credentials, expected_request), to: Runtime
+
+  @doc """
+  Verifies a grant and HTTP holder proof before the host casts the operation's arguments.
+
+  ## Examples
+
+      iex> BoundedAuthorityProtocol.V2.verify_holder(nil, nil)
+      {:error, :invalid}
+  """
+  @spec verify_holder(Credentials.t(), ExpectedHolder.t()) ::
+          {:ok, HolderAdmission.t()} | {:error, :invalid}
+  defdelegate verify_holder(credentials, expected), to: Runtime
+
+  @doc """
+  Binds the host's typed invocation against an HTTP holder admission from this major.
+
+  ## Examples
+
+      iex> BoundedAuthorityProtocol.V2.check_request(nil, nil)
+      {:error, :invalid}
+  """
+  @spec check_request(HolderAdmission.t(), ExpectedInvocation.t()) ::
+          {:ok, EnvelopeFacts.t()} | {:error, :invalid}
+  defdelegate check_request(admission, expected), to: Runtime
+
+  @doc """
+  Classifies the host's typed invocation against an HTTP holder admission from this major.
+
+  It decides one thing: whether the grant covers a request that the proof is bound to.
+
+  - `{:ok, facts}`: the proof is bound to this request and the grant covers it. This is exactly
+    when `check_request/2` succeeds, with equal facts.
+  - `{:outside, facts}`: the proof is bound to this request, but the grant has no operation of that
+    name or one of the operation's selectors does not match.
+  - `{:error, :invalid}`: any other refusal, including a proof for another request.
+
+  Neither facts value is an authorization.
+
+  ## Examples
+
+      iex> path = Application.app_dir(:bounded_authority_protocol, "priv/conformance/application-profiles/holder-admission/cases.json")
+      iex> row = path |> File.read!() |> :json.decode() |> Enum.find(&(&1["major"] == 2 and &1["binding"] == "http" and &1["id"] == "ungranted-operation"))
+      iex> alias BoundedAuthorityProtocol.V1
+      iex> input = row["holder"]
+      iex> credentials = %V1.Credentials{grant: Enum.join(row["grant"], "."), proof: Enum.join(row["proof"], ".")}
+      iex> expected = %V1.ExpectedHolder{trusted_issuer: %V1.TrustedIssuer{key_id: input["kid"], public_key: :erlang.list_to_binary(row["keys"]["issuer_raw"])}, issuer: input["issuer"], audience: input["audience"], method: input["method"], target_uri: input["target_uri"], evaluation_time: input["evaluation_time"], clock_skew: input["clock_skew"], proof_max_age: input["proof_max_age"], nonce: :not_required, bounds: %{}}
+      iex> {:ok, admission} = BoundedAuthorityProtocol.V2.verify_holder(credentials, expected); :ok
+      :ok
+      iex> invocation = %V1.ExpectedInvocation{invocation_id: row["invocation"]["invocation_id"], operation: "remove", cast_arguments: {:object, [{"quantity", {:integer, 3}}]}}
+      iex> {:outside, facts} = BoundedAuthorityProtocol.V2.classify_request(admission, invocation)
+      iex> {facts.operation, facts.authorization}
+      {"remove", :not_evaluated}
+      iex> BoundedAuthorityProtocol.V2.check_request(admission, invocation)
+      {:error, :invalid}
+  """
+  @spec classify_request(HolderAdmission.t(), ExpectedInvocation.t()) ::
+          {:ok, EnvelopeFacts.t()} | {:outside, OutsideFacts.t()} | {:error, :invalid}
+  defdelegate classify_request(admission, expected), to: Runtime
 
   @doc """
   Returns the canonical type-preserving request digest.

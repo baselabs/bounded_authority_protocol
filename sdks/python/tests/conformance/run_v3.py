@@ -28,8 +28,6 @@ import sys
 from pathlib import Path
 from typing import Any, NoReturn
 
-from bounded_authority_verifier.error import _unwrap
-
 # Locate the package and corpus inside the SDK root, three parents above this file.
 _HERE = Path(__file__).resolve()
 _CORPUS_ROOT = _HERE.parents[2] / "conformance"
@@ -40,7 +38,10 @@ sys.path.insert(0, str(_HERE.parents[1]))
 from bounded_authority_verifier import v3  # noqa: E402
 from bounded_authority_verifier.base64url import base64url_decode, base64url_encode  # noqa: E402
 from bounded_authority_verifier.ed25519 import sha256  # noqa: E402
-from bounded_authority_verifier.error import InvalidError  # noqa: E402
+from bounded_authority_verifier.error import (  # noqa: E402
+    InvalidError,  # noqa: E402
+    _unwrap,  # noqa: E402
+)
 from bounded_authority_verifier.jcs import jcs_encode  # noqa: E402
 from bounded_authority_verifier.json_alg import (  # noqa: E402
     JArray,

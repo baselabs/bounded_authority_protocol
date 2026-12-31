@@ -49,6 +49,22 @@ defmodule BoundedAuthorityProtocol.V1.EnvelopeTest do
     assert inspect(facts) == "#BoundedAuthorityProtocol.V1.EnvelopeFacts<redacted>"
   end
 
+  test "holder admission precedes typed binding and returns the same envelope facts" do
+    fixture = fixture!()
+    credentials = credentials(fixture)
+    expected = expected_request(fixture)
+    invocation_fields = [:invocation_id, :operation, :cast_arguments]
+    holder = struct!(V1.ExpectedHolder, Map.drop(Map.from_struct(expected), invocation_fields))
+
+    invocation =
+      struct!(V1.ExpectedInvocation, Map.take(Map.from_struct(expected), invocation_fields))
+
+    assert {:ok, admission} = V1.verify_holder(credentials, holder)
+    assert {:ok, facts} = V1.check_envelope(credentials, expected)
+    assert {:ok, ^facts} = V1.check_request(admission, invocation)
+    assert {:error, :invalid} = V1.check_request(admission, %{invocation | cast_arguments: :null})
+  end
+
   test "meaningful protected, payload, and signature byte tampering fails closed" do
     fixture = fixture!()
     credentials = credentials(fixture)

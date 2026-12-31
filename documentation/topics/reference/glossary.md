@@ -2,6 +2,10 @@
 
 Use this glossary to look up terms in the BAP specifications and Elixir API.
 
+**Action approval.** A content profile that binds a canonical record of an exact action and
+resource set to a request and its immutable revision, using a configured EdDSA or ES256
+assertion carrier. See the [profile](../../../spec/bap-action-approval-v1.md).
+
 **All selector** (`:all`). A selector that places no restriction on the arguments. An operation
 whose only selector is `:all` accepts any arguments.
 
@@ -12,6 +16,10 @@ its digest, and an out-of-band object version. See [Evidence](../concepts/eviden
 **Archive key.** A key that signs boundary anchors and key transitions. It has a validity window
 and is passed to the verifier as a `HistoricalPublicKey`. The window uses the signer's time unit,
 seconds or microseconds.
+
+**Artifact proof** (`typ: "ba+artifact-proof"`). A holder's signature over the exact bytes of a file,
+message or local payload, used in place of an HTTP proof. See
+[Detached artifacts](../../how-to/detached-artifact.md).
 
 **Assemble.** Combine a signing input and a signature into the compact JWS (`assemble_compact/2`).
 Assembly checks the signature's form and refuses one no conforming signer emits; it never
@@ -26,6 +34,11 @@ sequence and head at a given time.
 **Bounds.** The resource limits applied while decoding and verifying (`BoundedAuthorityProtocol.V1.Bounds`).
 Each has a protocol maximum; a caller may only tighten them.
 
+**Budget assertion.** An issuer's signed ceiling on the total use of one grant, with the total spent so
+far. See [Budgets](../../how-to/budget-assertion.md).
+
+**Budget window.** An issuer's signed amount for one service and one time window, tied to one grant.
+
 **Cast arguments.** The operation's arguments after the service has parsed and cast them to the
 operation's declared types, in the tagged JSON form. The proof binds a digest of the operation
 and the cast arguments.
@@ -39,12 +52,24 @@ in which grants, proofs, anchors, transitions, attestations, and assertions trav
 **Consumption chain.** Hash-linked rows, one per accepted invocation, each carrying a 32-byte
 commitment the host computes.
 
+**Consumption record.** A holder's signed statement of what one request used.
+
 **Content assertion.** A sibling attestation profile (`typ: "ba+content-assertion"`) that binds
 the digest of exact content bytes to a context and a lineage.
 
 **Contract-major.** A complete, closed wire profile, numbered 1, 2, and 3 so far, with its own
 namespace (`V1`, `V2`, `V3`), suite, specification, and corpus. Not a package version: one
 package release carries several contract-majors.
+
+**Delegated grant** (`typ: "ba+cap-delegated"`). A narrower grant that a holder signs for another
+holder. See [Delegation](../../how-to/delegation.md).
+
+**ES256 content assertion.** A P-256 signed statement over an exact content digest, context,
+lineage and validity window. It has its own protected type and API. See the
+[profile](../../../spec/bap-content-assertion-es256-v1.md).
+
+**Evidence archive.** A lineage of signed inventories and the evidence files they name, which a
+recipient checks offline. See [Produce and verify an evidence archive](../../how-to/verify-an-evidence-archive.md).
 
 **Facts.** The redacted result of a successful verification, such as `GrantFacts` or
 `EnvelopeFacts`. Facts carry identifiers, digests, and times, never raw keys, signatures,
@@ -55,6 +80,10 @@ nonces, or arguments, and they are never an authorization: `authorization: :not_
 audiences, a validity window, and the operations the holder may invoke, each with selectors.
 
 **Holder.** The party that holds the key a grant names and signs a proof for each request.
+
+**Holder custody attestation.** A sibling attestation profile
+(`typ: "ba+holder-custody-attestation"`) that describes how a holder key is held during a
+bounded window. See the [profile](../../../spec/bap-holder-custody-attestation-v1.md).
 
 **Holder thumbprint** (`cnf.jkt`). The RFC 7638 SHA-256 thumbprint of the holder's public key.
 The package handles it as raw 32 bytes.
@@ -80,22 +109,27 @@ key authenticates its successor.
 **Nonce.** An optional server-issued challenge the proof must carry when the service requires
 one. The local-loopback profile always requires it.
 
+**Offline chain.** A consumption chain whose rows can mark requests accepted offline. See
+[Offline chains](../../how-to/offline-chain.md).
+
+**Offline grant** (`typ: "ba+cap-offline"`). A grant with limits that let a device accept requests
+without reaching the issuer. See [Offline grants](../../how-to/offline-grant.md).
+
 **Operation.** A named action a grant permits, with its selectors. The service maps its own route
 to the operation name; the client never chooses it.
 
-**Package 1.x.** A release line of the Hex package. The [API stability](api-stability.md) page
-lists what it promises.
+**Package release line.** The Hex package's own version, separate from the contract-majors it carries.
+The [API stability](api-stability.md) page lists what a release line promises.
 
-**Proof** (proof of possession). A per-request signature by the holder (`typ: "dpop+jwt"`) that
-binds the grant, the method, the target URI, the invocation id, the operation, the argument
-digest, and the time.
+**Permission answer.** A person's signed choice of one option in a pending agent permission request.
+See [Permission answers](../../how-to/permission-answer.md).
 
 **Profile.** A closed wire format with its own `typ` or `v` value, specification, and corpus: a
 contract-major or a sibling profile.
 
-**Holder custody attestation.** A sibling attestation profile
-(`typ: "ba+holder-custody-attestation"`) that describes how a holder key is held during a
-bounded window. See the [profile](../../../spec/bap-holder-custody-attestation-v1.md).
+**Proof** (proof of possession). A per-request signature by the holder (`typ: "dpop+jwt"`) that
+binds the grant, the method, the target URI, the invocation id, the operation, the argument
+digest, and the time.
 
 **Role attestation.** A sibling attestation profile (`typ: "ba+role-attestation"`) in which an
 attestor key binds a subject key to the `issuer` or `holder` role.
@@ -103,9 +137,14 @@ attestor key binds a subject key to the `issuer` or `holder` role.
 **Selector.** A restriction on one argument path: `equals`, `one_of`, `all`, and, from
 contract-major 2, `lte` and `gte`.
 
-**Sibling profile.** A byte-distinct profile beside the contract-majors, with its own protected
-`typ` and API: local-loopback HTTP proofs, role attestations, holder custody attestations,
-and content assertions.
+**Session bounds.** An issuer's signed limits on an agent session. See
+[Session bounds](../../how-to/session-bounds.md).
+
+**Sibling profile.** A byte-distinct profile beside the contract-majors, with its own protected `typ`,
+API and specification. [Choosing a profile](../profiles/choosing-a-profile.md) lists them.
+
+**Signed response** (`typ: "ba+signed-response"`). A responder's signature that binds an HTTP status and
+content to the request it answers.
 
 **Signing input.** The exact bytes to sign for a protocol object (`message`), returned by the
 `*_signing_input/2` producers.
@@ -129,10 +168,4 @@ preserves member order: `:null`, `{:boolean, b}`, `{:integer, i}`, `{:float, f}`
 **Untrusted key locator.** `untrusted_key_locator/2`: reads only the `kid` from a compact's
 protected header, as a lookup hint with `trust: :not_evaluated`.
 
-**Action approval.** A content profile that binds a canonical record of an exact action and
-resource set to a request and its immutable revision, using a configured EdDSA or ES256
-assertion carrier. See the [profile](../../../spec/bap-action-approval-v1.md).
-
-**ES256 content assertion.** A P-256 signed statement over an exact content digest, context,
-lineage and validity window. It has its own protected type and API. See the
-[profile](../../../spec/bap-content-assertion-es256-v1.md).
+**Withdrawal list.** A root issuer's signed list of delegated grants that are no longer valid.

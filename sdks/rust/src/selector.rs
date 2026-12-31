@@ -30,7 +30,7 @@
 //! spec/bap-v1.md §12.
 
 // `evaluate` / `semantic_identity` are `pub(crate)` and are wired by the v1
-// facade: `evaluate` is called by `check_envelope` (Task 12) for every selector
+// facade: `evaluate` is called by `check_envelope` for every selector
 // in the matched grant operation, and `semantic_identity` is reachable through
 // that call chain. The crate-level `#![forbid(unsafe_code)]` is unaffected.
 

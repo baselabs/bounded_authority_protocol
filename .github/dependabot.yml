@@ -6,6 +6,12 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
 
+  - package-ecosystem: mix
+    directory: /integration/query_projection_engine
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -14,6 +20,18 @@ updates:
 
   - package-ecosystem: cargo
     directory: /sdks/rust
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: cargo
+    directory: /sdks/rust/wasm/host
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: npm
+    directory: /sdks/typescript-browser
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

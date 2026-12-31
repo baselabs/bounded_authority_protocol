@@ -5,7 +5,7 @@ modules, result families, and the changes a release can make.
 
 ## Two version numbers
 
-- **Package versions** (`0.9.1`, `1.0.0`, `2.0.0`) are Hex releases of this library, following
+- **Package versions** (`1.0.0`, `2.0.0`, `2.1.0`) are Hex releases of this library, following
   [Semantic Versioning](https://semver.org). "Package 2.x" means every release from 2.0.0 before
   3.0.0.
 - **Contract-majors** (1, 2, 3) are closed wire profiles, each with its own namespace
@@ -162,8 +162,134 @@ Sibling profiles:
 - `BoundedAuthorityProtocol.ActionApproval.V1.Record`
 - `BoundedAuthorityProtocol.ActionApproval.V1.VerifiedApprovalFacts`
 
+Files, messages and tool calls:
+
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ExpectedArtifactHolder`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ArtifactDigestState`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ArtifactFacts`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.OutsideFacts`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ConsumptionRecord`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ConsumptionRecord.Expected`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.DecodedProof`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ExpectedArtifact`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.IngestionRecord`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.Proof`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.RecoveryContext`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.RecoveryMembers`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.RetainedPointer`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ToolCall`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ToolCall.PreparedToolCall`
+- `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ToolCall.ToolCallContext`
+
+Queries and host arguments:
+
+- `BoundedAuthorityProtocol.HostProjection`
+- `BoundedAuthorityProtocol.HostProjection.Declaration`
+- `BoundedAuthorityProtocol.QueryProjection`
+- `BoundedAuthorityProtocol.QueryProjection.NormalizedQuery`
+
+Agent sessions and permission requests:
+
+- `BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer`
+- `BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer.DecodedProof`
+- `BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer.Envelope`
+- `BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer.ExpectedAnswer`
+- `BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer.PermissionAnswerFacts`
+- `BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer.Proof`
+- `BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer.Request`
+- `BoundedAuthorityProtocol.SessionBounds`
+- `BoundedAuthorityProtocol.SessionBounds.BoundsStatement`
+- `BoundedAuthorityProtocol.SessionBounds.BoundsStatementFacts`
+- `BoundedAuthorityProtocol.SessionBounds.DecodedBoundsStatement`
+- `BoundedAuthorityProtocol.SessionBounds.DecodedEnforcementAcknowledgment`
+- `BoundedAuthorityProtocol.SessionBounds.EnforcementAcknowledgment`
+- `BoundedAuthorityProtocol.SessionBounds.EnforcementAcknowledgmentFacts`
+- `BoundedAuthorityProtocol.SessionBounds.ExpectedAcknowledgment`
+- `BoundedAuthorityProtocol.SessionBounds.ExpectedBoundsStatement`
+- `BoundedAuthorityProtocol.SessionBounds.ExpectedSession`
+- `BoundedAuthorityProtocol.SessionBounds.SandboxBounds`
+- `BoundedAuthorityProtocol.SessionBounds.SessionContext`
+- `BoundedAuthorityProtocol.SessionBounds.SessionIntent`
+- `BoundedAuthorityProtocol.SessionBounds.SessionProof`
+
+Delegation and offline grants:
+
+- `BoundedAuthorityProtocol.Delegation`
+- `BoundedAuthorityProtocol.Delegation.Chain`
+- `BoundedAuthorityProtocol.Delegation.ChainFacts`
+- `BoundedAuthorityProtocol.Delegation.DecodedGrant`
+- `BoundedAuthorityProtocol.Delegation.EnvelopeFacts`
+- `BoundedAuthorityProtocol.Delegation.Expected`
+- `BoundedAuthorityProtocol.Delegation.ExpectedLeaf`
+- `BoundedAuthorityProtocol.Delegation.Grant`
+- `BoundedAuthorityProtocol.OfflineGrant`
+- `BoundedAuthorityProtocol.OfflineGrant.DecodedGrant`
+- `BoundedAuthorityProtocol.OfflineGrant.EnvelopeFacts`
+- `BoundedAuthorityProtocol.OfflineGrant.Facts`
+- `BoundedAuthorityProtocol.OfflineGrant.Grant`
+- `BoundedAuthorityProtocol.OfflineGrant.Limits`
+
+Signed budgets:
+
+- `BoundedAuthorityProtocol.BudgetAssertion`
+- `BoundedAuthorityProtocol.BudgetAssertion.Assertion`
+- `BoundedAuthorityProtocol.BudgetAssertion.Decoded`
+- `BoundedAuthorityProtocol.BudgetAssertion.Expected`
+- `BoundedAuthorityProtocol.BudgetAssertion.ExpectedLink`
+- `BoundedAuthorityProtocol.BudgetAssertion.Facts`
+- `BoundedAuthorityProtocol.BudgetAssertion.Link`
+- `BoundedAuthorityProtocol.BudgetWindow.V1`
+- `BoundedAuthorityProtocol.BudgetWindow.V1.BudgetWindow`
+- `BoundedAuthorityProtocol.BudgetWindow.V1.BudgetWindowFacts`
+- `BoundedAuthorityProtocol.BudgetWindow.V1.DecodedBudgetWindow`
+- `BoundedAuthorityProtocol.BudgetWindow.V1.ExpectedBudgetWindow`
+
+Signed responses:
+
+- `BoundedAuthorityProtocol.SignedResponse.V1`
+- `BoundedAuthorityProtocol.SignedResponse.V1.DecodedSignedResponse`
+- `BoundedAuthorityProtocol.SignedResponse.V1.ExpectedSignedResponse`
+- `BoundedAuthorityProtocol.SignedResponse.V1.SignedResponse`
+- `BoundedAuthorityProtocol.SignedResponse.V1.SignedResponseFacts`
+
+Approvals and evidence:
+
+- `BoundedAuthorityProtocol.ApprovalDocument.Answer`
+- `BoundedAuthorityProtocol.ApprovalDocument.AnswerFacts`
+- `BoundedAuthorityProtocol.ApprovalDocument.Cap`
+- `BoundedAuthorityProtocol.ApprovalDocument.Challenge`
+- `BoundedAuthorityProtocol.ApprovalDocument.Context`
+- `BoundedAuthorityProtocol.ApprovalDocument.Credential`
+- `BoundedAuthorityProtocol.ApprovalDocument.Document`
+- `BoundedAuthorityProtocol.ApprovalDocument.ExpectedAnswer`
+- `BoundedAuthorityProtocol.ApprovalDocument.GrantTerms`
+- `BoundedAuthorityProtocol.ApprovalDocument`
+- `BoundedAuthorityProtocol.EffectStatement.Expected`
+- `BoundedAuthorityProtocol.EffectStatement.Facts`
+- `BoundedAuthorityProtocol.EffectStatement.Statement`
+- `BoundedAuthorityProtocol.EffectStatement`
+- `BoundedAuthorityProtocol.EvidenceArchive.ChainPin`
+- `BoundedAuthorityProtocol.EvidenceArchive.ExpectedGeneration`
+- `BoundedAuthorityProtocol.EvidenceArchive.GenerationFacts`
+- `BoundedAuthorityProtocol.EvidenceArchive.Inventory`
+- `BoundedAuthorityProtocol.EvidenceArchive.Part`
+- `BoundedAuthorityProtocol.EvidenceArchive.Record`
+- `BoundedAuthorityProtocol.EvidenceArchive.SegmentFacts`
+- `BoundedAuthorityProtocol.EvidenceArchive`
+
+Holder admission and requests outside a grant:
+
+- `BoundedAuthorityProtocol.HolderAdmission`
+- `BoundedAuthorityProtocol.V1.ExpectedHolder`
+- `BoundedAuthorityProtocol.V1.ExpectedInvocation`
+- `BoundedAuthorityProtocol.V1.OutsideFacts`
+- `BoundedAuthorityProtocol.V2.OutsideFacts`
+- `BoundedAuthorityProtocol.V3.OutsideFacts`
+
 Conformance:
 
+- `BoundedAuthorityProtocol.Conformance`: the set of published test keys that a service must refuse.
 - `BoundedAuthorityProtocol.Conformance.Cli`: `run/1` and the `bounded_authority_conformance`
   command. Its flags (`--corpus DIR`, required; `--report PATH`; `--help`; `--version`), its exit statuses
   (`0` complete agreement, `1` any disagreement, integrity, completeness, or I/O failure, `2` a
@@ -205,13 +331,14 @@ change in any release:
   `BoundedAuthorityProtocol.V1.Jcs.escaped_string_bytes/2`;
 - the signature gate helpers `BoundedAuthorityProtocol.Ed25519.signature_gate?/1` and
   `BoundedAuthorityProtocol.Ed25519.strict_gate?/2`;
+- `BoundedAuthorityProtocol.HolderAdmission.new/7` and `BoundedAuthorityProtocol.HolderAdmission.context/3`, which the verifiers use to build and read an admission;
 - the selector helpers that verification and the producers share, in each of `BoundedAuthorityProtocol.V1.Selector`, `BoundedAuthorityProtocol.V2.Selector`, and `BoundedAuthorityProtocol.V3.Selector`:
   - `BoundedAuthorityProtocol.V1.Selector.float_zero_free?/1`, `BoundedAuthorityProtocol.V1.Selector.integral_float_free?/1`,
-    `BoundedAuthorityProtocol.V1.Selector.semantic_equal?/2`;
+    `BoundedAuthorityProtocol.V1.Selector.semantic_equal?/2`, `BoundedAuthorityProtocol.V1.Selector.classify/3`;
   - `BoundedAuthorityProtocol.V2.Selector.float_zero_free?/1`, `BoundedAuthorityProtocol.V2.Selector.integral_float_free?/1`,
-    `BoundedAuthorityProtocol.V2.Selector.semantic_equal?/2`;
+    `BoundedAuthorityProtocol.V2.Selector.semantic_equal?/2`, `BoundedAuthorityProtocol.V2.Selector.classify/3`;
   - `BoundedAuthorityProtocol.V3.Selector.float_zero_free?/1`, `BoundedAuthorityProtocol.V3.Selector.integral_float_free?/1`,
-    `BoundedAuthorityProtocol.V3.Selector.semantic_equal?/2`;
+    `BoundedAuthorityProtocol.V3.Selector.semantic_equal?/2`, `BoundedAuthorityProtocol.V3.Selector.classify/3`;
 - every function or module marked `@doc false` or `@moduledoc false`.
 
 Decoded diagnostics and fully redacted facts follow the
@@ -240,7 +367,12 @@ Whatever the package version:
 | Family | Success | Refusal | Boundary |
 |---|---|---|---|
 | Contract-major producers, assembly, decoders, credential and evidence verifiers | `{:ok, value}` | `{:error, :invalid}` | contract-major 1, contract-major 2, contract-major 3 |
-| Sibling-profile producers, assembly, decoders and verifiers | `{:ok, value}` | `{:error, :invalid}` | Local loopback, role and holder custody attestations, content assertions |
+| Sibling-profile producers, assembly, decoders and verifiers | `{:ok, value}` | `{:error, :invalid}` | Every profile listed above, except the functions in the next four rows |
+| `classify_request/2` in contract-majors 1, 2 and 3 and in the detached artifact profile | `{:ok, facts}`, or `{:outside, facts}` for a request the grant does not cover | `{:error, :invalid}` | The caller decides what to do with a verified request outside the grant |
+| `ConsumptionRecord.check/3` | `{:ok, facts}` | `{:error, :invalid}` or `{:error, :delegated_record_unsupported}` | A delegated grant cannot sign this record |
+| `BudgetAssertion.headroom/3`, `BudgetWindow.V1.allotment_headroom/2` | `{:ok, remaining}` | `{:error, :exceeded}` | Arithmetic over verified facts, not a reservation |
+| `BudgetWindow.V1.verify_successor/3` | `:ok` | `{:error, :invalid}` | Two verified windows from the same budget |
+| `SessionBounds.within_bounds?/2`, `BudgetWindow.V1.equivocation?/2` | `true` | `false` | Comparisons with no trust decision |
 | Content digests and assertion digests | `{:ok, digest}` | `{:error, :invalid}` | No content interpretation or trust selection |
 | Content assertion `verify_successor/4` in both suites | `{:ok, %Succession{}}` | `{:error, :invalid}` | Independent compact verification and pairwise lineage |
 | `Selector.match_all/3` in contract-majors 1, 2, and 3 | `:ok` | `{:error, :invalid}` | Tagged arguments match the selected operation's selectors |

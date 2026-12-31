@@ -1,6 +1,6 @@
 Code.require_file("../tools/build_path.exs", __DIR__)
 
-# Release-candidate reproducibility gate (BAP-06).
+# Release-candidate reproducibility gate.
 #
 # Builds the unpublished candidate archive TWICE, each in a fresh COPY of the source
 # tree under a temp dir, and asserts the two archives are byte-identical (SHA-256
@@ -11,7 +11,7 @@ Code.require_file("../tools/build_path.exs", __DIR__)
 # Isolation strategy: each copy gets its own `deps.get` + `hex.build`, so the two
 # builds share no compiled artifacts and no fetched deps, the cache isolation that
 # makes the gate meaningful. The developer's `_build`/`deps` are NEVER mutated (the
-# earlier purge-in-place approach was redesigned after the closeout correctness lens
+# earlier purge-in-place approach was replaced after a review
 # found it left the tree degraded and depended on a best-effort restore that could
 # fail silently); building in copies sidesteps both.
 #
@@ -47,7 +47,7 @@ defmodule BoundedAuthorityProtocol.ReleaseCandidateCheck do
     tmp = unique_tmp_root!()
 
     try do
-      # Isolation strategy (reconciled closeout F1+F2): build in two fresh COPIES of the
+      # Isolation strategy: build in two fresh COPIES of the
       # source tree, so the developer's _build/deps are never mutated and no restore is
       # needed. Each copy gets its own deps.get + hex.build, so the two builds share no
       # compiled artifacts and no fetched deps, the cache isolation that makes the gate
@@ -189,7 +189,7 @@ defmodule BoundedAuthorityProtocol.ReleaseCandidateCheck do
   defp sha256_file(path) do
     # In-process SHA-256 (matches the repo's established pattern: scripts/check_chain_archive_performance.exs,
     # check_dependency_licenses.exs use :crypto.hash(:sha256, ...)). Avoids a dependency on an external
-    # `shasum` binary that may be absent on a minimal build host/CI image (cross-vendor finding).
+    # `shasum` binary that may be absent on a minimal build host/CI image.
     data = File.read!(path)
 
     Base.encode16(:crypto.hash(:sha256, data), case: :lower)

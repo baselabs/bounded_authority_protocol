@@ -128,7 +128,12 @@ func TestRequestDigest(t *testing.T) {
 		t.Fatal("integer and integral-float digests must differ (typed projection)")
 	}
 	// operation is validated
-	for _, bad := range []string{"", "bad op", "op\x01"} {
+	for _, operation := range []string{"bad op", " leading", "trailing ", " "} {
+		if _, err := RequestDigest(operation, Null{}, nil); err != nil {
+			t.Fatalf("RequestDigest(%q) must accept printable ASCII", operation)
+		}
+	}
+	for _, bad := range []string{"", "bad\top", "op\x01"} {
 		if _, err := RequestDigest(bad, Null{}, nil); err == nil {
 			t.Fatalf("RequestDigest(%q) must reject", bad)
 		}

@@ -78,7 +78,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusIndependentTest do
   test "exit 1 when a tamper case's verbatim disagrees with the re-derived bytes (tamper audit)" do
     # Corrupt an existing tamper case's verbatim so it no longer equals base-with-one-flip, and
     # re-sync the index hash so the per-file SHA-256 check passes and the tamper audit is what
-    # reds. This is the independent (Node) second implementation of the Q25 verbatim-vs-derived
+    # reds. This is the independent (Node) second implementation of the verbatim-vs-derived
     # check DISAGREEING on a known-bad input.
     dir = corpus_copy([&corrupt_tamper_verbatim/1])
     on_exit(fn -> File.rm_rf!(dir) end)
@@ -175,6 +175,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusIndependentTest do
       )
 
     File.cp_r!(@strict_corpus, dir)
+    on_exit(fn -> File.rm_rf!(dir) end)
     path = Path.join(dir, "cases/taming/speccheck.json")
     bytes = File.read!(path)
     [{offset, _}] = :binary.matches(bytes, ~s("taming-speccheck-00"))
@@ -187,6 +188,128 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusIndependentTest do
 
     {output, 1} = run_node(["--strict", dir])
     assert output =~ "speccheck.json: sha256"
+  end
+
+  # --- producer signature canonicality (erratum 3) --------------------------
+
+  @producer_corpus Path.join(@root, "priv/conformance/producer-canonicality")
+  @producer_index_sha256 "99ee6fbbf32758b03d4630647f721d8d4e349f0628d860493d667fe6e762c601"
+
+  test "independent runner agrees on every producer-canonicality case" do
+    {output, 0} = run_node(["--producer-canonicality", @producer_corpus])
+
+    assert output =~ "producer-canonicality agreed=75 disagreed=0 total=75 not_covered=0"
+    assert output =~ ~s(families={"ed25519-assemble":44,"ed25519-export-encode":4)
+    assert output =~ ~s("es256-assemble":24,"es256-export-encode":3})
+    assert output =~ "index_sha256=#{@producer_index_sha256}"
+  end
+
+  test "producer mode rejects a case byte flip" do
+    {dir, script} = producer_copy()
+    path = Path.join(dir, "cases/ed25519-assemble/assemble.json")
+    File.write!(path, String.replace(File.read!(path), "S = L", "S = M", global: false))
+
+    {output, 1} = run_node_script(script, ["--producer-canonicality", dir])
+    assert output =~ "cases/ed25519-assemble/assemble.json: sha256"
+  end
+
+  test "producer mode rejects a changed index digest" do
+    {dir, script} = producer_copy()
+    path = Path.join(dir, "index.json")
+    index = :json.decode(File.read!(path))
+    [first | rest] = index["files"]
+    # Reordering entries preserves the closed index, file set and every count. Only the pin
+    # rejects this otherwise internally consistent index (not a malformed-JSON failure).
+    write_canonical_json(path, Map.put(index, "files", rest ++ [first]))
+
+    {output, 1} = run_node_script(script, ["--producer-canonicality", dir])
+    assert output =~ "producer index sha256 pin"
+  end
+
+  test "producer mode rejects an unknown index member" do
+    {dir, script} = producer_copy()
+    path = Path.join(dir, "index.json")
+    write_canonical_json(path, Map.put(:json.decode(File.read!(path)), "unknown", true))
+    repin_producer(script, dir)
+
+    {output, 1} = run_node_script(script, ["--producer-canonicality", dir])
+    assert output =~ "producer index: closed members"
+  end
+
+  test "producer mode rejects an extra corpus file" do
+    {dir, script} = producer_copy()
+    File.write!(Path.join(dir, "extra.json"), "{}")
+
+    {output, 1} = run_node_script(script, ["--producer-canonicality", dir])
+    assert output =~ "producer file set"
+  end
+
+  test "producer mode rejects changed family counts" do
+    {dir, script} = producer_copy()
+    path = Path.join(dir, "index.json")
+    index = :json.decode(File.read!(path))
+    families = Map.put(index["families"], "ed25519-assemble", 43)
+    write_canonical_json(path, Map.put(index, "families", families))
+    repin_producer(script, dir)
+
+    {output, 1} = run_node_script(script, ["--producer-canonicality", dir])
+    assert output =~ "producer family counts"
+  end
+
+  test "producer mode independently rejects flipped expectations after integrity is rebound" do
+    {dir, script} = producer_copy()
+
+    change_producer_case(dir, fn first ->
+      # The first case has S = L. Mark it as an accepted boundary case and supply the exact
+      # would-be output; the signature predicate must still disagree after all hashes match.
+      input = first["input"]
+
+      first
+      |> Map.put("class", "exact_bound")
+      |> Map.put("expected", %{
+        "verdict" => "valid",
+        "compact" =>
+          "#{input["protected_segment"]}.#{input["payload_segment"]}.#{input["signature"]}"
+      })
+    end)
+
+    repin_producer(script, dir)
+    {output, 1} = run_node_script(script, ["--producer-canonicality", dir])
+    assert output =~ "producer-canonicality agreed=74 disagreed=1 total=75"
+    assert output =~ "disagreements: assemble-v1-grant-s-equals-l"
+  end
+
+  test "producer mode refuses an unknown surface before interpreting its invalid verdict" do
+    {dir, script} = producer_copy()
+    change_producer_case(dir, &Map.put(&1, "surface", "unknown"))
+    repin_producer(script, dir)
+
+    {output, 1} = run_node_script(script, ["--producer-canonicality", dir])
+    assert output =~ "assemble-v1-grant-s-equals-l: surface"
+    refute output =~ "agreed="
+  end
+
+  test "producer mode refuses a runner bug instead of counting a protocol rejection" do
+    {dir, script} = producer_copy()
+    source = File.read!(script)
+    anchor = "function producerSignatureCanonical(signature, major) {"
+    assert length(:binary.matches(source, anchor)) == 1
+
+    File.write!(
+      script,
+      String.replace(source, anchor, anchor <> "\n  throw new Error(\"producer bug\");")
+    )
+
+    {output, 1} = run_node_script(script, ["--producer-canonicality", dir])
+    assert output =~ "corpus_independent: error: producer bug"
+    refute output =~ "agreed="
+  end
+
+  test "producer mode refuses mixed corpus arguments" do
+    for extra <- [["--strict"], ["--manifest", @manifest], ["--scan", @manifest]] do
+      {output, 1} = run_node(["--producer-canonicality", @producer_corpus | extra])
+      assert output =~ "usage: corpus modes are exclusive"
+    end
   end
 
   test "every independent runner carries the same S1 block and gates its verify site" do
@@ -233,8 +356,74 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusIndependentTest do
   # --- helpers --------------------------------------------------------------
 
   defp run_node(arguments) do
-    System.cmd("node", [@script | arguments], stderr_to_stdout: true)
+    run_node_script(@script, arguments)
   end
+
+  defp run_node_script(script, arguments) do
+    System.cmd("node", [script | arguments], stderr_to_stdout: true)
+  end
+
+  defp producer_copy do
+    root =
+      Path.join(
+        System.tmp_dir!(),
+        "bap-producer-ind-#{System.unique_integer([:positive, :monotonic])}"
+      )
+
+    on_exit(fn -> File.rm_rf!(root) end)
+    File.mkdir_p!(root)
+    dir = Path.join(root, "corpus")
+    script = Path.join(root, "runner.mjs")
+    File.cp_r!(@producer_corpus, dir)
+    File.cp!(@script, script)
+    {dir, script}
+  end
+
+  defp repin_producer(script, dir) do
+    digest =
+      :crypto.hash(:sha256, File.read!(Path.join(dir, "index.json")))
+      |> Base.encode16(case: :lower)
+
+    File.write!(script, String.replace(File.read!(script), @producer_index_sha256, digest))
+  end
+
+  defp change_producer_case(dir, change) do
+    relative = "cases/ed25519-assemble/assemble.json"
+    path = Path.join(dir, relative)
+    doc = :json.decode(File.read!(path))
+    [first | rest] = doc["cases"]
+    write_canonical_json(path, Map.put(doc, "cases", [change.(first) | rest]))
+    digest = :crypto.hash(:sha256, File.read!(path)) |> Base.encode16(case: :lower)
+    index_path = Path.join(dir, "index.json")
+    index = :json.decode(File.read!(index_path))
+
+    files =
+      Enum.map(index["files"], fn file ->
+        if file["path"] == relative, do: Map.put(file, "sha256", digest), else: file
+      end)
+
+    write_canonical_json(index_path, Map.put(index, "files", files))
+  end
+
+  defp write_canonical_json(path, value) do
+    File.write!(path, canonical_json(value))
+  end
+
+  # Fixture metadata uses ASCII strings and integer counts. Keep test-copy hash rebinding
+  # independent of the runtime JCS implementation that the Node runner must never import.
+  defp canonical_json(value) when is_map(value) do
+    members =
+      value
+      |> Enum.sort_by(&elem(&1, 0))
+      |> Enum.map(fn {k, v} -> [canonical_json(k), ":", canonical_json(v)] end)
+
+    ["{", Enum.intersperse(members, ","), "}"]
+  end
+
+  defp canonical_json(value) when is_list(value),
+    do: ["[", Enum.intersperse(Enum.map(value, &canonical_json/1), ","), "]"]
+
+  defp canonical_json(value), do: :json.encode(value)
 
   defp corpus_copy(tampers) do
     dir =

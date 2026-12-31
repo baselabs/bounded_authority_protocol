@@ -35,7 +35,8 @@ defmodule BoundedAuthorityProtocol.V1.CompactJws do
   Assembly is a producer surface (erratum 3): it verifies no signature, and it refuses one that
   fails the keyless part of rule S1 (`BoundedAuthorityProtocol.Ed25519`), emitting accepted
   signature bytes unchanged. Every Ed25519 assembler (contract-majors 1 and 2, local loopback,
-  role attestation, holder custody attestation, content assertion) assembles through this function.
+  role attestation, holder custody attestation, content assertion, signed response, budget window)
+  assembles through this function.
   """
   @spec assemble(SigningInput.t(), binary(), Bounds.t() | map()) ::
           {:ok, binary()} | {:error, :invalid}
@@ -102,11 +103,20 @@ defmodule BoundedAuthorityProtocol.V1.CompactJws do
       :grant,
       :proof,
       :local_loopback_http_proof,
+      :detached_artifact_proof,
+      :permission_answer_proof,
       :boundary_anchor,
       :key_transition,
       :role_attestation,
       :holder_custody_attestation,
-      :content_assertion
+      :content_assertion,
+      :signed_response,
+      :session_bounds,
+      :enforcement_acknowledgment,
+      :budget_window,
+      :offline_grant,
+      :delegated_grant,
+      :budget_assertion
     ] and
       is_binary(input.protected_segment) and
       is_binary(input.payload_segment) and is_binary(input.message) and
@@ -160,6 +170,25 @@ defmodule BoundedAuthorityProtocol.V1.CompactJws do
     end
   end
 
+  defp exact_signing_header?(:delegated_grant, members, bounds) when length(members) == 3 do
+    case Map.new(members) do
+      %{
+        "alg" => {:string, "EdDSA"},
+        "jwk" => jwk,
+        "typ" => {:string, "ba+cap-delegated"}
+      } ->
+        with {:ok, encoded_jwk} <- Jcs.encode(jwk, bounds),
+             {:ok, _public_key} <- Jwk.decode_public(encoded_jwk, bounds) do
+          true
+        else
+          _invalid -> false
+        end
+
+      _invalid ->
+        false
+    end
+  end
+
   defp exact_signing_header?(:local_loopback_http_proof, members, bounds)
        when length(members) == 3 do
     case Map.new(members) do
@@ -176,6 +205,44 @@ defmodule BoundedAuthorityProtocol.V1.CompactJws do
         end
 
       _invalid ->
+        false
+    end
+  end
+
+  defp exact_signing_header?(:detached_artifact_proof, members, bounds)
+       when length(members) == 3 do
+    case Map.new(members) do
+      %{
+        "alg" => {:string, "EdDSA"},
+        "jwk" => jwk,
+        "typ" => {:string, "ba+artifact-proof"}
+      } ->
+        with {:ok, encoded_jwk} <- Jcs.encode(jwk, bounds),
+             {:ok, _public_key} <- Jwk.decode_public(encoded_jwk, bounds) do
+          true
+        else
+          _invalid -> false
+        end
+
+      _invalid ->
+        false
+    end
+  end
+
+  defp exact_signing_header?(:permission_answer_proof, members, bounds)
+       when length(members) == 3 do
+    case Map.new(members) do
+      %{
+        "alg" => {:string, "EdDSA"},
+        "jwk" => jwk,
+        "typ" => {:string, "ba+permission-answer-proof"}
+      } ->
+        with {:ok, encoded} <- Jcs.encode(jwk, bounds),
+             {:ok, _} <- Jwk.decode_public(encoded, bounds),
+             do: true,
+             else: (_ -> false)
+
+      _ ->
         false
     end
   end
@@ -232,6 +299,76 @@ defmodule BoundedAuthorityProtocol.V1.CompactJws do
         byte_size(kid) > 0 and byte_size(kid) <= bounds.kid_bytes
 
       _invalid ->
+        false
+    end
+  end
+
+  defp exact_signing_header?(:signed_response, members, bounds) when length(members) == 3 do
+    case Map.new(members) do
+      %{
+        "alg" => {:string, "EdDSA"},
+        "kid" => {:string, kid},
+        "typ" => {:string, "ba+signed-response"}
+      } ->
+        byte_size(kid) > 0 and byte_size(kid) <= bounds.kid_bytes
+
+      _invalid ->
+        false
+    end
+  end
+
+  defp exact_signing_header?(:budget_window, members, bounds) when length(members) == 3 do
+    case Map.new(members) do
+      %{
+        "alg" => {:string, "EdDSA"},
+        "kid" => {:string, kid},
+        "typ" => {:string, "ba+budget-window"}
+      } ->
+        byte_size(kid) > 0 and byte_size(kid) <= bounds.kid_bytes
+
+      _invalid ->
+        false
+    end
+  end
+
+  defp exact_signing_header?(kind, members, bounds)
+       when kind in [:session_bounds, :enforcement_acknowledgment] and length(members) == 3 do
+    typ =
+      if kind == :session_bounds, do: "ba+session-bounds", else: "ba+enforcement-acknowledgment"
+
+    case Map.new(members) do
+      %{"alg" => {:string, "EdDSA"}, "kid" => {:string, kid}, "typ" => {:string, ^typ}} ->
+        byte_size(kid) > 0 and byte_size(kid) <= bounds.kid_bytes
+
+      _ ->
+        false
+    end
+  end
+
+  defp exact_signing_header?(:offline_grant, members, bounds) when length(members) == 3 do
+    case Map.new(members) do
+      %{
+        "alg" => {:string, "EdDSA"},
+        "kid" => {:string, kid},
+        "typ" => {:string, "ba+cap-offline"}
+      } ->
+        byte_size(kid) > 0 and byte_size(kid) <= bounds.kid_bytes
+
+      _ ->
+        false
+    end
+  end
+
+  defp exact_signing_header?(:budget_assertion, members, bounds) when length(members) == 3 do
+    case Map.new(members) do
+      %{
+        "alg" => {:string, "EdDSA"},
+        "kid" => {:string, kid},
+        "typ" => {:string, "ba+budget-assertion"}
+      } ->
+        byte_size(kid) > 0 and byte_size(kid) <= bounds.kid_bytes
+
+      _ ->
         false
     end
   end

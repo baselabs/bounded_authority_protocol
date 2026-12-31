@@ -125,7 +125,7 @@ func es256LoadJwkInput(t *testing.T, id, field string) string {
 
 // ---- (a) low-S malleability gate (REQ3-SIGNING-low-s) ----
 //
-// RED OBSERVATION (2026-09-21, Go 1.25.14): deleting the
+// RED OBSERVATION: deleting the
 // `s.Cmp(p256HalfOrder) > 0` clause from validateRawRS in v3.go reddens exactly
 // this leg: the high-S corpus compact then VERIFIES (Go's crypto/ecdsa
 // backend accepts the malleable (r, n-s) counterpart, so the profile gate is
@@ -156,7 +156,7 @@ func TestEcdsaPermissiveLowS(t *testing.T) {
 // per-clause red-capable form is this direct unit leg on the profile's pure
 // validator, exactly the subsumption pattern of TestCanonicalGateUnit.
 //
-// RED OBSERVATION (2026-09-21, Go 1.25.14): deleting the zero and
+// RED OBSERVATION: deleting the zero and
 // `Cmp(p256Params.N) >= 0` clauses from validateRawRS in v3.go reddens exactly
 // the zero/at-n assertions of this leg (validateRawRS returns nil for them)
 // while the corpus r-at-n/s-at-n/zero cases stay rejected through backend
@@ -198,7 +198,7 @@ func TestEcdsaPermissiveRawRS(t *testing.T) {
 // check each independently close the corpus fixtures: so no single-layer
 // removal reddens the extra-member/missing-y assertions.
 //
-// RED OBSERVATIONS (2026-09-21, Go 1.25.14):
+// RED OBSERVATIONS:
 //   - break 1: replacing the `*crv != "P-256" || *kty != "EC"` rejection
 //     with `false` reddened exactly the wrong-crv assertion first,
 //     `go test -run TestEcdsaPermissiveJwkMemberSet ./...` failed with
@@ -234,7 +234,7 @@ func TestEcdsaPermissiveJwkMemberSet(t *testing.T) {
 
 // ---- (d) coordinate and raw-key width + canonicality ----
 //
-// RED OBSERVATION (2026-09-21, Go 1.25.14): replacing the
+// RED OBSERVATION: replacing the
 // `len(key) != es256PublicKeyBytes || key[0] != 0x04` gate in
 // (EcdsaProfile).JwkEncodePublic and (EcdsaProfile).PublicKeyThumbprintRaw with
 // `false` reddens exactly the raw-key assertions below (the 64-byte, short,
@@ -290,7 +290,7 @@ func TestEcdsaPermissiveWidths(t *testing.T) {
 
 // ---- (e) pure-arithmetic point validation (REQ3-KEY-point-on-curve) ----
 //
-// RED OBSERVATION (2026-09-21, Go 1.25.14): replacing p256OnCurve's body
+// RED OBSERVATION: replacing p256OnCurve's body
 // with `return true` reddens exactly this leg: the off-curve and
 // at-field-prime corpus JWKs then decode, and the off-curve 65-byte key then
 // passes verifyECDSA's point gate (the corpus off-curve case and this leg
@@ -323,7 +323,7 @@ func TestEcdsaPermissiveOnCurve(t *testing.T) {
 
 // ---- (f) cross-major v acceptance (REQ3-CORE-cross-major-reject) ----
 //
-// RED OBSERVATION (2026-09-21, Go 1.25.14): widening the payload v-check in
+// RED OBSERVATION: widening the payload v-check in
 // (EcdsaProfile).decodeGrantPayload and decodeProofPayload (replacing
 // `i != 3` with a tautology) reddens exactly the forged-v assertions below,
 // the v:1 and v:2 spellings of an otherwise-valid ES256 artifact then

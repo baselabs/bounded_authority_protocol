@@ -1,4 +1,4 @@
-//! Erratum 6 (selector float-zero soundness repair), through the public façades of all three
+//! Erratum 6 (selector float-zero soundness repair), through the public modules of all three
 //! contract-majors: grant decode rejects a float-tagged zero anywhere inside an `equals` value or
 //! a `one_of` member and leaves range bounds and inert `all` members alone; the grant
 //! signing-input producer refuses every float-tagged integral selector value, range bounds

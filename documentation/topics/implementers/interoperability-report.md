@@ -1,42 +1,14 @@
-# BAP conformance cross-validation report
+# Interoperability results
 
-This report provides the corpus identities, independent runner results, and certification
-evidence for implementers comparing verifier behavior.
+This page records how each verifier implementation performs on the certified corpora. Use it to
+compare your own runner's output with the reference results.
 
-**Status:** current for corpus revision 1, certified index digest
-`TLUHKrQP_UsRFlnm1KsgIJICOAUF8fhCS5bSLlM8uRs` (base64url SHA-256 of `index.json`;
-hex `4cb5072ab40ffd4b111659e6d4ab20209202380505f1f8424b96d22e533cb91b`).
-Certified digests, corpus revisions, and case counts come from the corpus artifacts;
-per-implementation verdicts record each implementation's runner against the identical corpus.
-
-The docs-currency tests check the contract-major 1 digest, revision, case/surface/key counts,
-and local-loopback corpus identity and counts. They do not validate execution dates,
-implementation commit identities, toolchains, or current registry versions.
-
-The historical cross-validation results below were regenerated November 9, 2026, at these
-identities:
-
-| Implementation | Identity | Toolchain |
-|---|---|---|
-| Elixir reference | protocol commit `205d1b598f6fc01de4e412798ed1e81578ccc69e` (pre-release source of 1.0.0) | Elixir 1.20.2, Erlang/OTP 29 |
-| TypeScript verifier | `bounded_authority_protocol_typescript` commit `88e86762e908e483ca054e14e6abbd18f3e65e8f` (package version 1.0.0 plus the unreleased erratum 6) | Node 22.23.1, pnpm 10.20.0 |
-| Python SDK | `sdks/python` 0.1.0 at the protocol commit above | CPython 3.13.13, `cryptography` 50.0.2 |
-| Rust SDK | `sdks/rust` 0.1.0 at the protocol commit above | Rust 1.88.0, the crate's declared minimum |
-| Go SDK | `sdks/go` at the protocol commit above | Go 1.25.14, the module's declared floor |
-| Independent Node runners | `conformance/*.mjs` at the protocol commit above | Node 22.23.1 |
-
-## Framing: test vectors + independent cross-validation
-
-This is NOT an implementer's-list document. The evidence norm used here is the
-test-vectors-plus-independent-cross-validation model: the contract-major 1 conformance corpus is a
-set of 283 published test vectors across 28 verification surfaces, and interoperability is
-demonstrated by independent implementations agreeing on every vector's verdict, including the
-two-boundary public-key census. Listing organizations proves nothing. An implementation appears here only
-with its independently re-executed result against the certified corpus snapshot named above.
+The contract-major 1 results apply to corpus revision 1, which has 283 cases across 28 surfaces. Its index
+digest is `TLUHKrQP_UsRFlnm1KsgIJICOAUF8fhCS5bSLlM8uRs` (base64url SHA-256 of `index.json`; hex
+`4cb5072ab40ffd4b111659e6d4ab20209202380505f1f8424b96d22e533cb91b`). An implementation appears here
+only with a result it produced by running a certified corpus.
 
 ## Summary
-
-Agreed cases out of the certified total, per implementation and corpus:
 
 | Corpus | Cases | Elixir | TypeScript | Python | Rust | Go |
 |---|---|---|---|---|---|---|
@@ -64,16 +36,14 @@ disagreed on any case.
 
 ### Cross-language verifier SDKs (independent reimplementations)
 
-Each SDK's behavior is defined by the [specifications](../../../spec/bap-v1.md) and the certified
-conformance corpora, not by the Elixir code; the Python, Rust, and Go sources carry comments that
-cross-reference the Elixir reference implementation by file for traceability. Each carries its own
-per-language permissiveness mutation gate proving its closures red-capable.
+Each SDK is defined by the [specifications](../../../spec/bap-v1.md) and the certified corpora, not
+by the Elixir code. Each one also has mutation tests for the parser traps of its own language.
 
 | SDK | Language surface | Corpus binding | Contract-major 1 result |
 |---|---|---|---|
-| `@bounded-authority-protocol/verifier` | TypeScript, Node >= 22, `node:crypto` only | graduated repository ([baselabs/bounded_authority_protocol_typescript](https://github.com/baselabs/bounded_authority_protocol_typescript)), vendored snapshot, startup digest assertion | **283/283 agreed + census (11 keys)** |
+| `@bounded-authority-protocol/verifier` | TypeScript, Node >= 22, `node:crypto` only | its own repository ([baselabs/bounded_authority_protocol_typescript](https://github.com/baselabs/bounded_authority_protocol_typescript)), vendored snapshot, startup digest assertion | **283/283 agreed + census (11 keys)** |
 | `bounded-authority-protocol-verifier` | Python >= 3.11, `cryptography` | standalone vendored corpus snapshot, file hashes and verdict digest | **283/283 agreed + census (11 keys)** |
-| `bounded-authority-protocol` | Rust, MSRV 1.88, `ed25519-dalek`+`p256`+`sha2` | vendored self-contained snapshot, startup digest assertion | **283/283 agreed + census (11 keys)** |
+| `bounded-authority-protocol` | Rust, 1.88 or later, `ed25519-dalek`+`p256`+`sha2` | vendored self-contained snapshot, startup digest assertion | **283/283 agreed + census (11 keys)** |
 | `bounded_authority_protocol_go` | Go 1.25, stdlib only | vendored self-contained snapshot, startup digest assertion | **283/283 agreed + census (11 keys)** |
 
 The TypeScript verifier is published to npm; the Python, Rust, and Go SDKs are not yet published
@@ -152,13 +122,43 @@ files: 131 assertion cases, 9 content-digest cases, and 14 successor cases.
 | Rust | certified-corpus and successor tests pass; case counts equal the pinned index |
 | Go | certified-corpus and successor tests pass; asserts 131, 9, and 14 cases |
 
+### Signed-response sibling profile
+
+The byte-distinct `bap-signed-response/http/1` profile is certified by its revision-1 corpus at
+`priv/conformance/attestation-profiles/signed-response-http/v1`, index SHA-256
+`5617eebddecd01ac1959f77d74b5fd7732164f599da6092d14dc46b94aac42cc`. The index binds seven files:
+193 response cases and 13 body-digest cases. Each response case declares how many body hashes a
+verifier performs.
+
+| Implementation | Result |
+|---|---|
+| Elixir reference (`mix signed_response.verify`) | every case agrees; the traced body-hash count equals each case's declared count; 55 producer and assembly byte checks |
+| Python | every case agrees; 55 producer checks; body-hash counts observed by a profiler hook |
+| Go | every case agrees; 55 producer checks; body-hash counts checked through the hasher parameter |
+| Rust | every case agrees; 55 producer checks; body-hash counts checked through the hasher parameter |
+
+### Budget-window sibling profile
+
+The byte-distinct `bap-budget-window/1` profile is certified by its revision-1 corpus at
+`priv/conformance/attestation-profiles/budget-window/v1`, index SHA-256
+`f0e2d393964a66a768e81b13ed07de0fa98e342de6be6d35630461ace6e6c143`. The index binds eight files:
+150 attestation cases, 18 headroom cases, 8 equivocation cases, 10 grant-digest cases, and
+19 successor cases.
+
+| Implementation | Result |
+|---|---|
+| Elixir reference (`mix budget_window.verify`) | every case agrees; 44 producer and assembly byte checks; the grant digest of each contract-major's certified grant equals its proof's raw `ath` |
+| Python | every case agrees; 44 producer checks; the grant digests equal each contract-major's proof `ath` |
+| Go | every case agrees; 44 producer checks; the grant digests equal each contract-major's proof `ath` |
+| Rust | every case agrees; 44 producer checks; the grant digests equal each contract-major's proof `ath` |
+
 ### Strict-Ed25519 corpus
 
 The additive `bap-strict-ed25519/1` corpus ([erratum 2](../project/errata.md)) is certified by its
 revision-1 index at `priv/conformance/strict-ed25519`, SHA-256
 `732117dfe1881b553998126a9524a95bfb1171257e388d5430a0a099f2287cb9`: 2,410 cases in 14 families,
 with expected verdicts from an independent arithmetic generator and the 12 published
-"Taming the many EdDSAs" vectors. It changes no figure above.
+"Taming the many EdDSAs" vectors.
 
 | Implementation | Result |
 |---|---|
@@ -174,8 +174,7 @@ with expected verdicts from an independent arithmetic generator and the 12 publi
 The additive `bap-producer-canonicality/1` corpus ([erratum 3](../project/errata.md)) is certified by its
 revision-1 index at `priv/conformance/producer-canonicality`, SHA-256
 `99ee6fbbf32758b03d4630647f721d8d4e349f0628d860493d667fe6e762c601`: 75 cases in 4 families (60
-refused, 15 accepted at the rule's bound), generated keylessly from certified signatures. It
-changes no figure above.
+refused, 15 accepted at the rule's bound), generated keylessly from certified signatures.
 
 | Implementation | Result |
 |---|---|
@@ -191,7 +190,7 @@ The additive `bap-selector-float-zero/1` corpus ([erratum 6](../project/errata.m
 revision-1 index at `priv/conformance/selector-float-zero`, SHA-256
 `97fd7a99cdbf3acc0a78f5ba1c6556e23a63e0ad66f533e31fd69f82dc5f3003`: 161 cases (98 rejected, 63
 accepted) covering grant decode, envelope verification, and grant signing input on every
-contract-major. It changes no figure above.
+contract-major.
 
 | Implementation | Result |
 |---|---|
@@ -238,7 +237,7 @@ oracle for their verdicts):
 Any implementation can reproduce this report: obtain the corpus (it ships in the package and
 the repository), verify the certified digest above, run all 283 cases, and check the census.
 
-The repository's `mix quality` runs the reference CLI on every contract-major and additive corpus,
+In this repository, `mix quality` runs the reference CLI on every contract-major and additive corpus,
 the three independent Node runners, the corpus-identity gates, and the real IPv4/IPv6
 local-profile transport drill on every change. The Elixir suite and the three in-repository SDKs
 execute the sibling-profile corpora through their native APIs; the TypeScript runs live in its own
@@ -246,25 +245,20 @@ repository.
 
 ## Certification coverage limits
 
-- The Python, Rust, and Go SDKs are not published to registries; each moves
-  to its own repository on first publication. Their cross-validation above is
-  repository-executed, not registry-distributed. The TypeScript verifier is published from its
-  own repository.
-- The TypeScript row records the November 9 source identity above, not a new execution of a
-  registry package. The repair shipped in npm verifier 2.0.0 on November 10, 2026, alongside
-  protocol 1.0.0; npm 1.0.0 predates erratum 6, as the [errata registry](../project/errata.md) records.
+- The Python, Rust, and Go SDKs are not published to a registry. Their results come from this
+  repository.
 - Rows marked "pass" report the implementation's certified-corpus test (which asserts the pinned
   index and the exact case counts and fails on any disagreement), not a printed agreement count.
 - The independent Node runner implements contract-major 1 only, so it reports the strict-Ed25519
   and selector float-zero cases of other majors and sibling profiles as not covered; the
   reference and the four SDKs run all of them.
-- The local-profile real-socket drill is implemented in the Elixir release gate. The other SDK
+- Only the Elixir implementation runs the local-loopback profile over real sockets. The other SDK
   results certify bytes and verdicts against the shared corpus, not live transport composition.
 
 ## ES256 content assertion, holder custody, and action approval certification
 
-This table lists release qualification inputs. The dated execution evidence above covers
-the earlier shared corpora.
+The summary table above does not include these corpora. Each count is the number of cases the
+implementation executes.
 
 | Corpus | Elixir CLI cases | In-tree Python, Rust, and Go coverage |
 |---|---:|---|
@@ -273,7 +267,6 @@ the earlier shared corpora.
 | Holder custody attestation | 76 | No runner |
 | Action approval | 202 of 331 | Source-checkout jobs, 331 each, including 129 SDK-owned cases |
 
-The release gate for the separately published TypeScript verifier requires implementation and
-certification of the three new profiles against the exact indexes. Its published release
-identity and results belong to the [TypeScript verifier repository](https://github.com/baselabs/bounded_authority_protocol_typescript).
+The [TypeScript verifier repository](https://github.com/baselabs/bounded_authority_protocol_typescript)
+reports its own results for these profiles.
 See the [distribution and digest contract](corpus-verdict-digests.md).

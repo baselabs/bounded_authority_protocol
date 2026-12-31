@@ -8,13 +8,13 @@ Schema (checked by scripts/run_formal.sh; an entry violating it fails CI):
 - class: model | spec
 - analysis: <what was investigated>
 - disposition: refuted | documented | escalated
-- resolution: <what closed it; for escalated: owner-routing via SECURITY.md; BLOCKS the
-  program done-claim until the owner rules>
+- resolution: <what closed it; for escalated: reported via SECURITY.md; BLOCKS the
+  release until the maintainers resolve it>
 ```
 
 Exactly one terminal disposition per finding. `refuted` = a modeling error, closed by model
-correction. `documented` = a spec edit citing the REQ id in the same slice (Doc-Revision bump).
-`escalated` = a potential wire flaw: under zero-wire-change there is no in-program fix.
+correction. `documented` = a spec edit citing the REQ id in the same change (Doc-Revision bump).
+`escalated` = a potential wire flaw: under zero-wire-change no fix is possible within the frozen major.
 
 ## Ledger
 

@@ -9,11 +9,9 @@ import (
 	"testing"
 )
 
-// Cross-vendor review regression legs (2026-08-24, codex + claude peers over
-// ed44b18..4619fe3). Each leg pins a confirmed finding; authored RED against
-// the committed state, then greened by the fix pass.
+// Regression tests. Each pins one input that an earlier version accepted or handled wrongly.
 
-// F1 (BLOCKING, both peers): required proof claims can be omitted when a
+// F1: required proof claims can be omitted when a
 // nonce (or any optional member) preserves the member count.
 func TestReviewProofClaimPresence(t *testing.T) {
 	seg := strings.Split(corpusEnvelopeProof(t), ".")
@@ -71,7 +69,7 @@ func TestReviewAllSelectorRecognizedMemberSets(t *testing.T) {
 	}
 }
 
-// F3 (BLOCKING, both peers): the genesis zero-hash rule binds the standalone
+// The genesis zero-hash rule binds the standalone
 // anchor codec too, not only the export path.
 func TestReviewStandaloneGenesisZeroHash(t *testing.T) {
 	// A sequence-zero anchor with a NONZERO chain hash is invalid even when
@@ -98,7 +96,7 @@ func TestReviewStandaloneGenesisZeroHash(t *testing.T) {
 	}
 }
 
-// F2 (BLOCKING, both peers): the export expected context must cross-bind the
+// The export expected context must cross-bind the
 // anchors to the chain boundaries.
 func TestReviewAnchorChainCrossBinding(t *testing.T) {
 	obj, keys, expected := loadExportCase(t)
@@ -116,7 +114,7 @@ func TestReviewAnchorChainCrossBinding(t *testing.T) {
 	}
 }
 
-// F4 (BLOCKING, codex): oversized ports must not overflow into valid ones.
+// Oversized ports must not overflow into valid ones.
 func TestReviewPortOverflow(t *testing.T) {
 	long := strings.Repeat("9", 40)
 	if _, err := UriNormalize("https://example.test:"+long+"/x", nil); err == nil {
@@ -128,7 +126,7 @@ func TestReviewPortOverflow(t *testing.T) {
 	}
 }
 
-// F5 (BLOCKING, both peers): an embedded IPv4 tail counts as TWO groups.
+// An embedded IPv4 tail counts as TWO groups.
 func TestReviewIPv6EmbeddedCount(t *testing.T) {
 	// 7 hextets + IPv4 = 9 groups: invalid
 	if _, err := UriNormalize("https://[::1:2:3:4:5:6:1.2.3.4]/x", nil); err == nil {
@@ -140,7 +138,7 @@ func TestReviewIPv6EmbeddedCount(t *testing.T) {
 	}
 }
 
-// F6 (BLOCKING, codex + claude): host classification happens AFTER percent
+// Host classification happens AFTER percent
 // decoding, and decoded unreserved bytes are lowercased like literal ones.
 func TestReviewHostDecodeThenClassify(t *testing.T) {
 	// %30%31 decodes to "01": the decoded host is numeric-dotted and must
@@ -168,7 +166,7 @@ func TestReviewHostDecodeThenClassify(t *testing.T) {
 	}
 }
 
-// F9 (should-fix, both peers): tightened integer_magnitude is enforced at
+// Tightened integer_magnitude is enforced at
 // integer decode.
 func TestReviewTightenedIntegerMagnitude(t *testing.T) {
 	tight, err := BoundsNew(map[string]int{"integer_magnitude": 10})
@@ -228,7 +226,7 @@ func TestReviewVersionUTF8AndChunkBounds(t *testing.T) {
 	}
 }
 
-// F13 (should-fix, claude): the proof producer can emit the nonce claim.
+// The proof producer can emit the nonce claim.
 func TestReviewProofProducerNonce(t *testing.T) {
 	// A real generated holder key: the all-zero placeholder this test used is a small-order point, which
 	// strict key acceptance now refuses at the producer, so a placeholder would stop exercising the
@@ -276,7 +274,7 @@ func TestReviewProofProducerNonce(t *testing.T) {
 	}
 }
 
-// F12 (should-fix, both peers): the export producer derives its own digest;
+// The export producer derives its own digest;
 // expected.Digest is validated for shape but does not have to be precomputed
 // as the produced value.
 func TestReviewEncodeDigestDerived(t *testing.T) {

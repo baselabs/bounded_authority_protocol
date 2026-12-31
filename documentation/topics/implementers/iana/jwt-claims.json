@@ -27,19 +27,19 @@
     },
     {
       "claim_name": "ba_dlg",
-      "status": "reserved",
-      "claim_description": "Delegation parent-grant hash (reserved)",
+      "status": "active",
+      "claim_description": "Exact parent-grant digest",
       "change_controller": "IETF",
-      "reference": "spec/bap-v1.md (Bounded Authority Protocol v1 Wire Profile), typ registry section",
-      "spec_purpose": "Parent-grant hash binding a delegated (attenuated) grant to its parent, per charter § Delegation with attenuation; full mechanism charted in the successor-major charter"
+      "reference": "spec/bap-delegated-grant.md (Delegated grant profile)",
+      "spec_purpose": "Digest of the exact parent grant that a delegated grant narrows"
     },
     {
       "claim_name": "ba_offline",
-      "status": "reserved",
-      "claim_description": "Offline floor limits (reserved)",
+      "status": "active",
+      "claim_description": "Issuer-signed offline ceilings",
       "change_controller": "IETF",
-      "reference": "spec/bap-v1.md (Bounded Authority Protocol v1 Wire Profile), typ registry section",
-      "spec_purpose": "Issuer-set offline floor limits (maximum value with explicit currency, maximum offline use count, and offline-window expiry) as a closed nested grant-payload object, per charter § Revocation and freshness; absence means online-only. Full mechanism (the closed `{cnt, cur, max, win}` object, the facts contract, the `max × cnt` ceiling, the `ba_dlg` attenuation interaction) charted in the successor-major charter; activation is a successor contract-major (the closed v1 profile rejects the name today)"
+      "reference": "spec/bap-offline-grant.md (Offline grant profile)",
+      "spec_purpose": "Issuer-signed limits for offline use of a grant"
     },
     {
       "claim_name": "ba_sut",
@@ -47,7 +47,31 @@
       "claim_description": "Suite-attestation payload binding (reserved)",
       "change_controller": "IETF",
       "reference": "spec/bap-v1.md (Bounded Authority Protocol v1 Wire Profile), typ registry section",
-      "spec_purpose": "Suite-attestation payload binding (chain identity, sequence range, archive content digest, original suite, attestation time, typed suite-parameterized key), per charter § Evidence longevity and cross-suite attestation"
+      "spec_purpose": "Suite-attestation payload binding"
+    },
+    {
+      "claim_name": "ba_art",
+      "status": "active",
+      "claim_description": "Domain-separated exact-artifact digest",
+      "change_controller": "IETF",
+      "reference": "spec/bap-detached-artifact.md (Detached artifact proof profile), Protected header and payload section",
+      "spec_purpose": "Digest of the exact artifact bytes in a detached artifact proof"
+    },
+    {
+      "claim_name": "ba_art_f",
+      "status": "active",
+      "claim_description": "Artifact projection-format identifier",
+      "change_controller": "IETF",
+      "reference": "spec/bap-detached-artifact.md (Detached artifact proof profile), Protected header and payload section",
+      "spec_purpose": "Format identifier for the artifact in a detached artifact proof, matched byte for byte"
+    },
+    {
+      "claim_name": "ba_depth",
+      "status": "active",
+      "claim_description": "Remaining delegation depth",
+      "change_controller": "IETF",
+      "reference": "spec/bap-delegated-grant.md (Delegated grant profile)",
+      "spec_purpose": "Number of further delegations a delegated grant allows"
     }
   ]
 }

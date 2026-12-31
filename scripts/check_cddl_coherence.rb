@@ -138,9 +138,105 @@ REJECT_EXEMPLARS.each do |id, target|
   end
 end
 
+# Approval artifacts share one grammar, with a separate first rule per artifact.
+approval_source = File.read(File.join(ROOT, "spec/cddl/bap-approval-document.cddl"))
+approval_rules = {
+  "document" => "approval-document",
+  "answer" => "approval-answer",
+  "inputs" => "approval-challenge-inputs",
+  "content" => "effect-statement"
+}.freeze
+
+approval_rules.each_value do |rule|
+  PARSERS[rule] = CDDL::Parser.new("target = #{rule}\n" + approval_source)
+end
+
+approval_reject = {
+  "profile" => "document",
+  "doc-missing" => "document",
+  "context-extra" => "document",
+  "cap-boolean" => "document",
+  "challenge-extra" => "inputs",
+  "answer-extra" => "answer",
+  "answer-wrong-profile" => "answer",
+  "changed-member-extra" => "content"
+}.freeze
+approval_checked = Hash.new(0)
+approval_seen = []
+%w[approval-document effect-statement].each do |profile|
+  path = File.join(ROOT, "priv/conformance/application-profiles", profile, "cases.json")
+  JSON.parse(File.read(path)).each do |c|
+    if c.dig("expected", "verdict") == "valid"
+      approval_rules.each do |field, rule|
+        next unless c.key?(field)
+
+        value = field == "inputs" ? c[field] : JSON.parse(b64u(c[field]))
+        approval_checked[rule] += 1
+        failures << "#{c['id']}: #{rule} rejected" unless cddl_valid?(rule, value)
+      end
+    elsif (field = approval_reject[c["id"]])
+      approval_seen << c["id"]
+      value = field == "inputs" ? c.fetch(field) : JSON.parse(b64u(c.fetch(field)))
+      rule = approval_rules.fetch(field)
+      failures << "#{c['id']}: CDDL-expressible #{rule} ACCEPTED" if cddl_valid?(rule, value)
+    end
+  end
+end
+
+unless approval_checked.keys.sort == approval_rules.values.sort
+  failures << "missing valid cases for an approval artifact rule"
+end
+unless approval_seen.sort == approval_reject.keys.sort
+  failures << "missing CDDL-expressible approval reject exemplar"
+end
+
+# The evidence archive grammar covers inventories and one page rule for every record kind.
+archive_source = File.read(File.join(ROOT, "spec/cddl/bap-evidence-archive.cddl"))
+%w[evidence-inventory evidence-record-page].each do |rule|
+  PARSERS[rule] = CDDL::Parser.new("target = #{rule}\n" + archive_source)
+end
+archive = JSON.parse(
+  File.read(File.join(ROOT, "priv/conformance/application-profiles/evidence-archive/cases.json"))
+)
+archive_checked = 0
+archive_kinds = []
+archive_reject = %w[
+  shape-unknown-member shape-wrong-version shape-wrong-profile shape-empty-run shape-more-integer
+  shape-parts-object shape-part-unknown-member shape-part-unknown-kind shape-parts-257
+  missing-decision-verdict missing-segment_context-keys unknown-member wrong-version unknown-kind
+  page-extra-member records-empty unknown-verdict code-upper context-major context-unit
+  witness-class obligation-state verifier-open
+].freeze
+archive_seen = []
+archive["cases"].each do |c|
+  case c["operation"]
+  when "generation"
+    rule = "evidence-inventory"
+    bytes = archive["generations"].fetch(c["generation"]).fetch("inventory")
+  when "records"
+    rule = "evidence-record-page"
+    bytes = c.fetch("page")
+  else next
+  end
+
+  name = c["id"].split("/", 2).last
+  if c["expected"] == "valid"
+    value = JSON.parse(b64u(bytes))
+    archive_checked += 1
+    archive_kinds << value["kind"] if value["kind"]
+    failures << "#{c['id']}: #{rule} rejected" unless cddl_valid?(rule, value)
+  elsif archive_reject.include?(name)
+    archive_seen << name
+    failures << "#{c['id']}: CDDL-expressible #{rule} ACCEPTED" if cddl_valid?(rule, JSON.parse(b64u(bytes)))
+  end
+end
+
+failures << "missing a valid page for an evidence record kind" unless archive_kinds.uniq.size == 11
+failures << "missing CDDL-expressible archive reject exemplar" unless archive_seen.sort == archive_reject.sort
+
 if failures.any?
   warn "cddl coherence FAILED:\n  #{failures.join("\n  ")}"
   exit 1
 end
 
-puts "cddl coherence: ok valid=#{checked} reject-exemplars=#{REJECT_EXEMPLARS.size}"
+puts "cddl coherence: ok valid=#{checked + approval_checked.values.sum + archive_checked} reject-exemplars=#{REJECT_EXEMPLARS.size + approval_seen.size + archive_seen.size}"

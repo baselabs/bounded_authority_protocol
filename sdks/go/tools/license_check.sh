@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# BAP-16: enforce the runtime dependency-license allowlist for the Go SDK.
+# Enforce the runtime dependency-license allowlist for the Go SDK.
 #
 # Every dependency inherited by a consumer must carry a permissive license. This module pins ZERO runtime dependencies by
 # design (standard library only: crypto/ed25519, crypto/ecdsa, crypto/elliptic,

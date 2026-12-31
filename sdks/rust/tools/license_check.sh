@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# BAP-15 Task 16: enforce the runtime dependency-license allowlist.
+# Enforce the runtime dependency-license allowlist.
 #
 # Every dependency inherited by a consumer must carry a permissive license.
 # This gate audits the runtime dependency closure, independently of test tools.

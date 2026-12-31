@@ -181,12 +181,11 @@ def test_only_protocol_errors_are_caught():
         "RecursionError",
     }
     # REQ-AA1-HOST-predicates allows this exact caller boundary to catch cancellation.
-    predicate_boundary = ast.dump(ast.parse(
-        "try:\n"
-        "    return predicate(*args, **kwargs)\n"
-        "except BaseException:\n"
-        "    return None\n"
-    ).body[0])
+    predicate_boundary = ast.dump(
+        ast.parse(
+            "try:\n    return predicate(*args, **kwargs)\nexcept BaseException:\n    return None\n"
+        ).body[0]
+    )
     # REQ-CAE1-VERIFY-v3-primitives: backend rejection and exceptions return the closed
     # signature failure, at this exact boundary only.
     signature_check = "    return _signature_matches(segments, raw_key, suite)\n"

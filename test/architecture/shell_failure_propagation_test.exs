@@ -43,6 +43,7 @@ defmodule BoundedAuthorityProtocol.ShellFailurePropagationTest do
     scripts =
       for relative <- String.split(tracked, <<0>>, trim: true),
           path = Path.join(@root, relative),
+          File.regular?(path),
           source = File.read!(path),
           shell_script?(relative, source),
           do: {path, source}

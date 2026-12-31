@@ -27,12 +27,20 @@ dependencies = [
 name = "bounded-authority-protocol"
 version = "0.1.0"
 dependencies = [
+ "crypto-bigint",
  "ed25519-dalek",
  "p256",
  "ryu-js",
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "bounded-authority-verifier-wasm"
+version = "0.1.0"
+dependencies = [
+ "bounded-authority-protocol",
 ]
 
 [[package]]

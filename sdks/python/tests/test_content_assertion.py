@@ -283,18 +283,25 @@ def test_successor_allows_expired_predecessor_and_rotated_key() -> None:
     successor_compact, successor_expected, _, _ = _signed(
         successor, key_id="attestor-ca-2", valid_from=2_000, valid_before=3_000
     )
-    pair = _unwrap(verify_successor(
-        predecessor_compact, predecessor_expected, successor_compact, successor_expected
-    ))
+    pair = _unwrap(
+        verify_successor(
+            predecessor_compact, predecessor_expected, successor_compact, successor_expected
+        )
+    )
     assert pair.predecessor == predecessor_verified.value
     assert pair.successor == _unwrap(verify_assertion(successor_compact, successor_expected))
     assert pair.predecessor.attestor_key_fingerprint != pair.successor.attestor_key_fingerprint
     assert not verify_successor(
-        predecessor_compact, replace(predecessor_expected, now=successor_expected.now),
-        successor_compact, successor_expected,
+        predecessor_compact,
+        replace(predecessor_expected, now=successor_expected.now),
+        successor_compact,
+        successor_expected,
     ).is_ok
     assert not verify_successor(
-        pair.predecessor, predecessor_expected, successor_compact, successor_expected  # type: ignore[arg-type]
+        pair.predecessor,
+        predecessor_expected,
+        successor_compact,
+        successor_expected,  # type: ignore[arg-type]
     ).is_ok
 
 
@@ -482,7 +489,8 @@ _ARCHIVED_SUCCESSOR_CASES = {
 def _corpus_successor_outcome(case, profile):
     def side(artifact):
         return artifact["compact"].encode(), _corpus_expected(
-            profile, attestor_name=artifact["attestor"],
+            profile,
+            attestor_name=artifact["attestor"],
             overrides=artifact.get("expected_overrides"),
         )
 

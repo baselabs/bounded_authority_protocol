@@ -60,8 +60,17 @@ defmodule BoundedAuthorityProtocol.CorpusDistribution do
       |> Enum.map(&Path.relative_to(&1.source, "priv/conformance"))
       |> MapSet.new()
 
-    unless observed == certified,
-      do: raise("Hex corpus inventory differs from CLI certification map")
+    # Every packaged index belongs to the independently maintained Hex census.
+    # Private profile corpora with their own native checkers also ship here; the
+    # CLI's exact certification map covers the profiles its loader dispatches.
+    indexed =
+      declared
+      |> Enum.filter(&String.ends_with?(&1, "/index.json"))
+      |> Enum.map(&Path.dirname/1)
+      |> MapSet.new()
+
+    unless observed == indexed and MapSet.subset?(certified, observed),
+      do: raise("Hex corpus inventory differs from the package census or CLI certification map")
 
     shipped
   end

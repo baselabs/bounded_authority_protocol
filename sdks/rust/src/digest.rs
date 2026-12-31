@@ -22,11 +22,11 @@
 //!
 //! Per `spec/bap-v1.md` §lines 329–330, request-digest's typed projection is an
 //! internal mechanic behind the v1 facade; this module is `pub(crate)` and
-//! [`request_digest`] is re-exported through the facade at Task 12.
+//! [`request_digest`] is re-exported through the facade.
 
 // `request_digest` is `pub(crate)` and is now wired by v1::proof_signing_input
 // (Facade A); `typed` / `tag1` / `tag2` / `validate_bounds` are all reachable
-// through that call chain. check_envelope (T12) will add a second caller.
+// through that call chain. `check_envelope` is the second caller.
 use crate::base64url::base64url_encode;
 use crate::bounds::Bounds;
 use crate::error::{Invalid, Result};
@@ -100,6 +100,17 @@ pub(crate) fn request_digest_v3(
     )
 }
 
+/// One operation-name grammar for request digests, grants, and proofs.
+pub(crate) fn validate_operation_name(operation: &str, bounds: &Bounds) -> Result<()> {
+    if operation.is_empty()
+        || operation.len() as u64 > bounds.operation_bytes()
+        || !operation.bytes().all(|byte| (0x20..=0x7e).contains(&byte))
+    {
+        return Err(Invalid);
+    }
+    Ok(())
+}
+
 /// The shared digest pipeline: bound the raw operation, project `cast_arguments`
 /// through `typed/1`, bound the projected structure, JCS-encode, and SHA-256
 /// under the caller's major-specific domain prefix.
@@ -109,30 +120,37 @@ fn request_digest_with(
     cast_arguments: &JsonValue,
     bounds: &Bounds,
 ) -> Result<Vec<u8>> {
-    // REQ1-BOUNDS-ordering: the raw operation byte ceiling precedes projection.
-    if operation.len() as u64 > bounds.operation_bytes() {
-        return Err(Invalid);
-    }
+    let preimage = canonical_request_preimage(operation, cast_arguments, bounds)?;
+    // Public request_digest APIs retain their existing base64url ASCII bytes.
+    Ok(base64url_encode(&hash_request_preimage(prefix, &preimage)))
+}
 
-    // typed/1 projects cast_arguments; operation stays raw (the first element).
+/// Encodes the existing bounded typed request P exactly once. The raw walk
+/// bounds cloning before projection without allocating another JCS buffer.
+pub(crate) fn canonical_request_preimage(
+    operation: &str,
+    cast_arguments: &JsonValue,
+    bounds: &Bounds,
+) -> Result<Vec<u8>> {
+    validate_operation_name(operation, bounds)?;
+    validate_bounds(cast_arguments, 1, bounds, &mut 0)?;
     let projected = typed(cast_arguments)?;
     let signing_array = JsonValue::Array(vec![JsonValue::String(operation.to_string()), projected]);
-
-    // Enforce structural bounds on the projected structure (the `(d)`-class
-    // per-node budget; the JCS encoder itself enforces only jcs_bytes today).
     validate_bounds(&signing_array, 1, bounds, &mut 0)?;
+    jcs_encode(&signing_array, bounds)
+}
 
-    // JCS-encode the signing array (enforces jcs_bytes + rejects non-finite
-    // floats a second time at the formatting site).
-    let jcs_bytes = jcs_encode(&signing_array, bounds)?;
+/// Raw major-2 request hash for comparison with already-decoded facts. This
+/// helper does not change the public request_digest ASCII representation.
+pub(crate) fn request_hash_from_canonical(preimage: &[u8]) -> [u8; 32] {
+    hash_request_preimage(SUCCESSOR_REQUEST_DIGEST_PREFIX, preimage)
+}
 
-    // SHA-256 over the exact prefix || JCS preimage.
+fn hash_request_preimage(prefix: &[u8], preimage: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(prefix);
-    hasher.update(&jcs_bytes);
-    let output = hasher.finalize();
-
-    Ok(base64url_encode(&output))
+    hasher.update(preimage);
+    hasher.finalize().into()
 }
 
 /// Projects a tagged [`JsonValue`] to the closed typed JSON form per

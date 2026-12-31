@@ -66,14 +66,20 @@ _T = TypeVar("_T")
 
 
 @overload
-def _normalize_arg(value: object, annotation: type[_T], depth: int = 0) -> _T: ...
+def _normalize_arg(
+    value: object, annotation: type[_T], depth: int = 0, *, native: bool = False
+) -> _T: ...
 
 
 @overload
-def _normalize_arg(value: object, annotation: object, depth: int = 0) -> object: ...
+def _normalize_arg(
+    value: object, annotation: object, depth: int = 0, *, native: bool = False
+) -> object: ...
 
 
-def _normalize_arg(value: object, annotation: object, depth: int = 0) -> object:
+def _normalize_arg(
+    value: object, annotation: object, depth: int = 0, *, native: bool = False
+) -> object:
     """Copy accepted host values before protocol code uses them; bound recursive shapes."""
     from .bounds import Bounds, coerce_bounds
     from .error import _unwrap
@@ -82,22 +88,35 @@ def _normalize_arg(value: object, annotation: object, depth: int = 0) -> object:
 
     if depth > 32:
         _fail()
+    if native and annotation in (str, bytes, int, float, bool) and type(value) is not annotation:
+        _fail()
     if annotation is Any or annotation is object:
         if value is None or type(value) is bool:
             return value
         for kind in (str, bytes, int, float):
             if issubclass(type(value), kind):
-                return _normalize_arg(value, kind, depth)
+                return _normalize_arg(value, kind, depth, native=native)
         if issubclass(type(value), (bytearray, memoryview)):
+            if native:
+                _fail()
             return _bytes(value)
         if type(value) in (JNull, JBool, JInt, JFloat, JString, JArray, JObject):
-            return _normalize_tagged(value)
+            return _normalize_tagged(value, native=native)
         if issubclass(type(value), (list, tuple)):
+            if native and type(value) not in (list, tuple):
+                _fail()
             return tuple(
-                _normalize_arg(v, object, depth + 1)
+                _normalize_arg(v, object, depth + 1, native=native)
                 for v in _sequence(cast(list[object] | tuple[object, ...], value))
             )
-        return {_text(k): _normalize_arg(v, object, depth + 1) for k, v in _mapping_items(value)}
+        if native and type(value) is not dict:
+            _fail()
+        return {
+            _normalize_arg(k, str, depth + 1, native=native): _normalize_arg(
+                v, object, depth + 1, native=native
+            )
+            for k, v in _mapping_items(value)
+        }
     if annotation is type(None):
         if value is not None:
             _fail()
@@ -124,7 +143,7 @@ def _normalize_arg(value: object, annotation: object, depth: int = 0) -> object:
         if annotation in (JNull, JBool, JInt, JFloat, JString, JArray, JObject):
             if type(value) is not annotation:
                 _fail()
-            return _normalize_tagged(value)
+            return _normalize_tagged(value, native=native)
         if is_dataclass(annotation) or issubclass(annotation, _Facts):
             if type(value) is not annotation:
                 _fail()
@@ -140,13 +159,19 @@ def _normalize_arg(value: object, annotation: object, depth: int = 0) -> object:
                 if is_dataclass(annotation)
                 else set(hints)
             )
+            if native and is_dataclass(annotation):
+                stored = set(vars(value))
+                if not init_names <= stored <= {f.name for f in fields(annotation)}:
+                    _fail()
             for name, sub in hints.items():
                 if name == "return":
                     continue
                 member = getattr(value, name, missing)
                 if member is missing:
                     _fail()
-                normalized = _normalize_arg(member, sub, depth + 1)
+                normalized = _normalize_arg(
+                    member, sub, depth + 1, native=native or issubclass(annotation, _Facts)
+                )
                 if name in init_names:
                     members[name] = normalized
             return cast(Callable[..., object], annotation)(**members)
@@ -156,22 +181,28 @@ def _normalize_arg(value: object, annotation: object, depth: int = 0) -> object:
 
         for sub in get_args(annotation):
             try:
-                return _normalize_arg(value, sub, depth)
+                return _normalize_arg(value, sub, depth, native=native)
             except InvalidError:
                 continue
         _fail()
     if origin in (tuple, Sequence):
         if not issubclass(type(value), (list, tuple)):
             _fail()
+        if native and type(value) not in (list, tuple):
+            _fail()
         sub = get_args(annotation)[0]
         return tuple(
-            _normalize_arg(member, sub, depth + 1)
+            _normalize_arg(member, sub, depth + 1, native=native)
             for member in _sequence(cast(list[object] | tuple[object, ...], value))
         )
     if origin is Mapping:
+        if native and type(value) is not dict:
+            _fail()
         key_type, value_type = get_args(annotation)
         return {
-            _normalize_arg(k, key_type, depth + 1): _normalize_arg(v, value_type, depth + 1)
+            _normalize_arg(k, key_type, depth + 1, native=native): _normalize_arg(
+                v, value_type, depth + 1, native=native
+            )
             for k, v in _mapping_items(value)
         }
     raise TypeError(f"unsupported input annotation: {annotation!r}")

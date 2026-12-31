@@ -53,6 +53,9 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
             | 3
             | :strict_ed25519
             | :producer_canonicality
+            | :detached_artifact
+            | :permission_answer
+            | :session_bounds
             | :selector_float_zero
             | :string_or_uri
             | :local_loopback_http
@@ -116,6 +119,24 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
 
   def load(_map), do: {:error, :invalid}
 
+  @doc "Loads the independent permission-answer corpus and verifies its complete indexed inventory."
+  @spec load_permission_answer(%{binary() => binary()}) :: {:ok, t()} | {:error, :invalid}
+  defdelegate load_permission_answer(files),
+    to: BoundedAuthorityProtocol.Conformance.PermissionAnswer,
+    as: :load
+
+  @doc "Loads the indexed session-bounds attestation and session-proof corpus."
+  @spec load_session_bounds(%{binary() => binary()}) :: {:ok, t()} | {:error, :invalid}
+  defdelegate load_session_bounds(files),
+    to: BoundedAuthorityProtocol.Conformance.SessionBounds,
+    as: :load
+
+  @doc "Loads the closed detached-artifact corpus, preserving its exact profile bytes."
+  @spec load_detached_artifact(%{binary() => binary()}) :: {:ok, t()} | {:error, :invalid}
+  defdelegate load_detached_artifact(files),
+    to: BoundedAuthorityProtocol.Conformance.DetachedArtifact,
+    as: :load
+
   @doc """
   Loads `map` with whichever loader accepts its index. Each loader accepts only its own index
   format, so at most one can succeed; all fail closed.
@@ -129,7 +150,10 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
          {:error, :invalid} <- load_string_or_uri(map),
          {:error, :invalid} <- load_local_loopback_http(map),
          {:error, :invalid} <- load_role_attestation(map),
-         {:error, :invalid} <- load_content_assertion(map) do
+         {:error, :invalid} <- load_content_assertion(map),
+         {:error, :invalid} <- load_detached_artifact(map),
+         {:error, :invalid} <- load_permission_answer(map),
+         {:error, :invalid} <- load_session_bounds(map) do
       load_profile(map)
     end
   end
@@ -1004,14 +1028,14 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
       n when is_integer(n) and n >= 1 -> observed_count == n
       "n_a" -> observed_count == 0
       # An applicability leaf may carry a falsifiable reason: {"n_a": "<reason>"}. The reason
-      # is for human review (Q29 obligation), not machine logic, and is treated identically to the
+      # is for human review, not machine logic, and is treated identically to the
       # bare "n_a" string (not-applicable: zero executed cases).
       %{"n_a" => _reason} -> observed_count == 0
       _ -> false
     end
   end
 
-  # --- tamper verbatim-vs-derived (Q25) ------------------------------------
+  # --- tamper verbatim-vs-derived ------------------------------------
 
   defp verify_tampers(cases) do
     all = cases |> Enum.flat_map(&elem(&1, 1))
@@ -1054,7 +1078,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
 
   # Re-derive the FULL tampered bytes from the base case: the base with the single
   # documented byte flipped by xor. The verbatim artifact must byte-equal this
-  # (design Q25), rather than merely matching at one index.
+  # rather than merely matching at one index.
   defp derive_tampered_bytes(base_bytes, index, xor) do
     size = byte_size(base_bytes)
 

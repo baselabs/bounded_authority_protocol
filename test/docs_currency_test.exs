@@ -194,7 +194,7 @@ defmodule BoundedAuthorityProtocol.DocsCurrencyTest do
   test "the sdks README names all four SDKs" do
     readme = File.read!("sdks/README.md")
 
-    # Three SDKs are authored in this repository; the fourth (TypeScript) graduated to its own
+    # Three SDKs are authored in this repository; the fourth (TypeScript) has its own
     # repository on first publication (sdks/README.md publication boundary) and is named by its published identity.
     for sdk <- ["python/", "rust/", "go/"] do
       assert readme =~ "[`#{sdk}`]",
@@ -202,13 +202,13 @@ defmodule BoundedAuthorityProtocol.DocsCurrencyTest do
     end
 
     assert readme =~ "@bounded-authority-protocol/verifier",
-           "sdks/README.md must name the graduated TypeScript SDK's published npm scope"
+           "sdks/README.md must name the TypeScript SDK's published npm scope"
 
     assert readme =~ "baselabs/bounded_authority_protocol_typescript",
-           "sdks/README.md must point at the graduated TypeScript repository"
+           "sdks/README.md must point at the TypeScript repository"
 
     refute readme =~ "[`typescript/`]",
-           "sdks/README.md must not link a typescript/ directory; the SDK graduated (sdks/README.md publication boundary)"
+           "sdks/README.md must not link a typescript/ directory; the SDK has its own repository (sdks/README.md publication boundary)"
 
     refute readme =~ "@bounded-authority/verifier",
            "sdks/README.md must not cite the retired npm scope"
@@ -330,7 +330,7 @@ defmodule BoundedAuthorityProtocol.DocsCurrencyTest do
 
       if major == 1 do
         assert map =~ "#{length(profile)} `REQ1-*` (spec/bap-v1.md)"
-        assert map =~ "#{length(evolution)} `REQ1-EVO-*` (standards-track.md)"
+        assert map =~ "#{length(evolution)} `REQ1-EVO-*` (protocol-versions.md)"
       else
         assert map =~ "**v#{major}:** #{length(ids)} `REQ#{major}-*` ids"
       end

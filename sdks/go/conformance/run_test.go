@@ -1,4 +1,4 @@
-// Package conformance is the BAP-16 acceptance runner: it executes the
+// Package conformance is the acceptance runner: it executes the
 // vendored 283-case corpus against the public SDK surface only, SHA-binds the
 // vendored index.json at startup, verifies every case file against the index's
 // per-file SHA-256, and asserts the two-boundary key census against the

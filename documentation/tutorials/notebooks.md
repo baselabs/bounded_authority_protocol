@@ -15,6 +15,9 @@ the corresponding file from the published release.
 | [Role attestations](notebooks/role-attestations.livemd) | Subject binding, self-attestation refusal and attestor windows | 8 |
 | [Content lineage](notebooks/content-lineage.livemd) | Exact content digests, verified generations and successor consistency | 10 |
 | [Chains and archives](notebooks/chains-and-archives.livemd) | Expected boundaries, historical-key transitions and immutable object identity | 16 |
+| [Ranges and artifact workflows](notebooks/artifact-workflows.livemd) | Exact files, tool calls, queries and recovery fingerprints | 6 |
+| [Offline grants, delegation and budgets](notebooks/delegation-and-budgets.livemd) | Offline limits, a narrower grant for another device, counted uses and a signed budget | 6 |
+| [Evidence archives](notebooks/evidence-archives.livemd) | Signed inventories, successor generations and completeness | 10 |
 | [Advanced strict crypto](notebooks/strict-crypto.livemd) | Certified Ed25519 forgery controls and enrollment subgroup checks | 10 |
 
 Extend the content lineage tutorial with the

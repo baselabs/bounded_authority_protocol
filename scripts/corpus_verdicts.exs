@@ -30,6 +30,21 @@ defmodule BoundedAuthorityProtocol.CorpusVerdicts do
   # Projection table: documentation/topics/implementers/corpus-verdict-digests.md. The surface schemas are
   # normatively attached to bap-local-loopback-http-v1 §6 (URI rules §3),
   # bap-role-attestation-v1 §6, and bap-v1 §14.1's indexed strict profile case_envelope.
+  def outcome(
+        %{"kind" => "canonical", "expected" => "valid"} = c,
+        "attestation-profiles/session-bounds",
+        _
+      ) do
+    %{"verdict" => "valid", "canonical" => c["canonical"], "digest" => c["digest"]}
+  end
+
+  def outcome(%{"kind" => kind, "expected" => verdict}, "attestation-profiles/session-bounds", _)
+      when kind in ["canonical", "containment"],
+      do: %{"verdict" => verdict}
+
+  def outcome(c, "application-profiles/permission-answer", "digest-cases.json"),
+    do: Map.take(c, ["digest", "canonical_request", "preimage"])
+
   def outcome(%{"expected" => expected}, _corpus, _file), do: expected
 
   def outcome(case_obj, "application-profiles/local-loopback-http/v1", "profile.json") do

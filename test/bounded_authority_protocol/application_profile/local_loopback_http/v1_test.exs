@@ -205,6 +205,21 @@ defmodule BoundedAuthorityProtocol.ApplicationProfile.LocalLoopbackHttp.V1Test d
                expected
                | target_uri: "https://127.0.0.1:4000/invoke"
              })
+
+    # A proof bound to the request does not make up for a grant that does not cover it.
+    ungranted = %{context.proof | operation: "delete_record"}
+    {:ok, ungranted_input} = V1.proof_signing_input(ungranted, %{})
+
+    ungranted_signature =
+      :crypto.sign(:eddsa, :none, ungranted_input.message, [context.holder_private, :ed25519])
+
+    {:ok, ungranted_compact} = V1.assemble_compact(ungranted_input, ungranted_signature, %{})
+
+    assert {:error, :invalid} =
+             V1.check_envelope(
+               %{credentials | proof: ungranted_compact},
+               %{expected | operation: "delete_record"}
+             )
   end
 
   test "the certified language-neutral corpus drives URI, decode, and envelope verdicts" do

@@ -50,54 +50,11 @@ func isTchar(c byte) bool {
 	return strings.IndexByte("!#$%&'*+-.^_`|~", c) >= 0
 }
 
-// validStringOrURI: non-empty, at most byteCeiling UTF-8 bytes. When the
-// value contains ":" it must be a structurally valid RFC 3986 URI: scheme
-// grammar, ASCII-only, and a grammar-valid authority when "//" is present
-// (the corpus pins "ht tp://x" and "http://a:b" invalid). Bracketed hosts
-// must be IPv6 literals (erratum 7). Case-sensitive; never normalized.
+// validStringOrURI shares one identifier rule with the sibling profiles.
+// Plain UTF-8 strings are byte-preserving; colon-bearing values use the same
+// URI grammar, percent escapes, and authority rules. Never normalized.
 func validStringOrURI(s string, byteCeiling int) bool {
-	if len(s) == 0 || len(s) > byteCeiling {
-		return false
-	}
-	colon := strings.IndexByte(s, ':')
-	if colon < 0 {
-		return true // plain case-sensitive string
-	}
-	if !validScheme(s[:colon]) {
-		return false
-	}
-	rest := s[colon+1:]
-	for i := 0; i < len(rest); i++ {
-		c := rest[i]
-		if c < 0x21 || c > 0x7e {
-			return false
-		}
-	}
-	if strings.HasPrefix(rest, "//") {
-		authority := rest[2:]
-		if i := strings.IndexAny(authority, "/?#"); i >= 0 {
-			authority = authority[:i]
-		}
-		if authority == "" || strings.Contains(authority, "@") {
-			return false
-		}
-		host, port := splitHostPort(authority)
-		if strings.HasPrefix(host, "[") {
-			literal, closed := strings.CutSuffix(host[1:], "]")
-			if !closed {
-				return false
-			}
-			if _, err := normalizeIPv6(literal); err != nil {
-				return false
-			}
-		} else if _, err := normalizeHost(host); err != nil {
-			return false
-		}
-		if _, err := normalizePort(port); err != nil {
-			return false
-		}
-	}
-	return true
+	return validRoleAttestationStringOrURI(s, byteCeiling)
 }
 
 func validScheme(s string) bool {
@@ -169,4 +126,11 @@ func integralTime(v Value, b Bounds) (int64, bool) {
 		return 0, false
 	}
 	return int64(i), true
+}
+
+// coherentGrantTimes is the shared signed-time coherence rule. NumericDate
+// types/magnitudes belong to the existing decoding/encoding boundaries. Negative
+// dates and issued-at after not-before remain valid when both precede expiry.
+func coherentGrantTimes(issuedAt, notBefore, expiresAt int64) bool {
+	return issuedAt < expiresAt && notBefore < expiresAt
 }

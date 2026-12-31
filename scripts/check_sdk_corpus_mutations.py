@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -154,6 +155,32 @@ def go_subtest_mutations(root, env):
         print(f'GREEN go: restored {test} duplicate control', flush=True)
 
 
+def sibling_manifest_mutations(sdk, root, env):
+    """Each profile runner must bind its observed outcomes to its own digest entry."""
+    profiles = [
+        ('application-profiles/permission-answer', 'test_permission_answer.py::test_all_indexed_cases_and_exact_producer_bytes', 'permission_answer', 'all_independent_permission_answer_cases_and_exact_producer_bytes_agree', 'TestPermissionAnswerCompleteCorpus'),
+        ('attestation-profiles/session-bounds', 'test_session_bounds.py::test_independent_indexed_corpus_executes_every_case', 'session_bounds', 'every_independent_indexed_session_case_executes_without_skips', 'TestSessionBoundsCompleteIndependentCorpus'),
+        ('application-profiles/detached-artifact', 'test_detached_artifact.py::test_certified_corpus', 'detached_artifact', 'independent_corpus_pins_every_file_and_all_profile_verdicts', 'TestDetachedArtifactCertifiedCorpus'),
+    ]
+    if sdk == 'python':
+        invoke(['uv', 'sync', '--locked'], root, env)
+    path = root / 'conformance/priv/conformance/verdict-digests.json'
+    original = path.read_text()
+    for profile, python_test, target, rust_test, go_test in profiles:
+        if sdk == 'python':
+            argv = [str(Path(env['UV_PROJECT_ENVIRONMENT']) / 'bin/python'), '-O', '-m', 'pytest', '-q', 'tests/' + python_test]
+        elif sdk == 'rust':
+            argv = ['cargo', 'test', '--locked', '--test', target, rust_test, '--', '--exact']
+        else:
+            argv = ['go', 'test', '.', '-run', '^' + go_test + '$', '-count=1']
+        output = invoke(argv, root, env)
+        # A baseline with an empty or stale test selection cannot score a kill.
+        assert ('1 passed' in output if sdk == 'python' else '1 passed;' in output if sdk == 'rust' else 'ok ' in output or 'ok\t' in output), output
+        manifest = json.loads(original)
+        manifest['corpora'][profile]['verdict_digest_sha256_base64url'] = 'A' * 43
+        mutation(root, env, {path: json.dumps(manifest)}, [argv], 'computed verdict digest mismatch', profile + ' digest binding')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sdk', choices=['rust', 'go', 'python'])
@@ -163,6 +190,7 @@ def main():
         root = temp / sdk
         shutil.copytree(ROOT / 'sdks' / sdk, root, ignore=shutil.ignore_patterns('target', '.venv', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache'))
         env = {**os.environ, 'CARGO_TARGET_DIR': str(temp / 'target'), 'UV_PROJECT_ENVIRONMENT': str(temp / 'venv'), 'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONPATH': str(root / 'src')}
+        sibling_manifest_mutations(sdk, root, env)
         fact_mutations(sdk, root, env)
         census_mutations(sdk, root, env)
         if sdk == 'python':

@@ -4,7 +4,7 @@
 
 - Status: [`CHANGELOG.md`](CHANGELOG.md).
 - Wire formats and verification: the normative specs under [`spec/`](spec/), the protocol
-  [charter](documentation/topics/project/protocol-charter.md),
+  [scope](documentation/topics/project/protocol-charter.md),
   [threat model](documentation/topics/concepts/threat-model.md),
   [conformance contract](documentation/topics/implementers/conformance-contract.md), and
   [governance policy](documentation/topics/project/governance.md).
@@ -22,9 +22,9 @@ grant operational authority by itself.
 
 ## Publication
 
-- Cross-language verifier SDKs under `sdks/` are unpublished. Each graduates to its own
-  repository on first publication; the SDK publish pre-commit hook and qualification gate
-  reject registry-publish infrastructure in this repository. The TypeScript verifier graduated to
+- Cross-language verifier SDKs under `sdks/` are unpublished. An SDK publishes only from its
+  own repository; the pre-commit hook and qualification gate reject registry-publish
+  infrastructure in this repository. The TypeScript verifier lives in
   [`baselabs/bounded_authority_protocol_typescript`](https://github.com/baselabs/bounded_authority_protocol_typescript);
   a corpus rotation is a snapshot-bump commit there.
 
@@ -33,12 +33,9 @@ grant operational authority by itself.
 1. **Verification is not authority.** A successful pure verification result proves only that
    caller-supplied bytes satisfy caller-supplied trusted inputs and expected context. It never
    selects trusted keys, reserves replay, checks live revocation, grants execution, or overrides a
-   host policy. Public verified results are `GrantFacts`, `EnvelopeFacts`, `ChainFacts`,
-   `AnchorFacts`, `KeyTransitionFacts`, `AnchoredExportFacts`, `AttestationFacts`, and
-   `ContentAssertionFacts`. Only
-   `GrantFacts`, `EnvelopeFacts`, and `AnchoredExportFacts` carry `authorization: :not_evaluated`;
-   the diagnostic chain, anchor, transition, role-attestation, and content-assertion facts carry only
-   `trust: :not_evaluated`. There is no `allowed?`,
+   host policy. Every verified result carries `authorization: :not_evaluated` or
+   `trust: :not_evaluated`; the
+   [API stability page](documentation/topics/reference/api-stability.md) lists them. There is no `allowed?`,
    `authorized?`, `decision`, or receipt. Facts are value-bearing and redacted, never execution
    credentials.
 2. **Pure and deterministic.** Runtime code has no database, filesystem, network, environment,
@@ -72,12 +69,9 @@ grant operational authority by itself.
   package, which never depends on it)
 - Stateful runtime consumers own operational authorization and live state; this package
   supplies only pure verification.
-- Product consumers: private; their repository identities and deployment topology are not part of
-  this public protocol's documentation or history
 
 ```text
-private authority runtime  -> bounded_authority_protocol + runtime dependencies
-private product consumers  -> private authority runtime
+stateful authority runtime -> bounded_authority_protocol + runtime dependencies
 holder report adapter      -> bounded_authority_protocol (holder-side signing; never the reverse)
 bounded_authority_protocol -> pure protocol/crypto dependencies only
 ```

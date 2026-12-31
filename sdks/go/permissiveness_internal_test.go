@@ -48,8 +48,8 @@ func loadExportCase(t *testing.T) (ArchivedObject, HistoricalKeyChain, ExpectedA
 }
 
 // TestWorkPinPreDigestHoist is the pre-hash validation work pin: malformed caller
-// metadata rejects with ZERO archive-hash calls. Removing the hoist (the
-// 2026-08-18 resolution) reddens exactly these assertions (1+ calls).
+// metadata rejects with ZERO archive-hash calls. Removing the hoist
+// reddens exactly these assertions (1+ calls).
 func TestWorkPinPreDigestHoist(t *testing.T) {
 	obj, keys, expected := loadExportCase(t)
 

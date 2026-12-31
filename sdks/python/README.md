@@ -2,8 +2,9 @@
 
 A pure, deterministic Python implementation of the Bounded Authority Protocol (BAP) verification
 profiles: contract-majors 1 and 2 (Ed25519) and 3 (ES256), the local-loopback HTTP proof
-profile, and the role-attestation and content-assertion profiles, with strict Ed25519
-verification on every Ed25519 surface. The distribution is `bounded-authority-protocol-verifier`; the
+profile, the role-attestation and content-assertion profiles, and the
+[other profiles](#other-profiles) for artifacts, delegation, offline use and budgets, with strict
+Ed25519 verification on every Ed25519 surface. The distribution is `bounded-authority-protocol-verifier`; the
 import package is `bounded_authority_verifier`.
 
 It checks the exact bytes of a grant, a holder proof, or an evidence object against public keys
@@ -15,27 +16,25 @@ revocation, or decides whether a request may run. Those stay in your service.
 Already-trusted public keys, expected context, and time are explicit inputs. The SDK has no
 private-key access or custody and reads no clock.
 
-Its behavior is defined by the [specifications][specs] and the certified conformance corpora;
-source comments cite the tracked normative specifications and independent conformance corpora.
+Its behavior is defined by the [specifications][specs] and the certified conformance corpora.
 
 [specs]: https://github.com/baselabs/bounded_authority_protocol/tree/main/spec
 
 ## Status
 
 **Not published.** The package is not on PyPI; `bounded-authority-protocol-verifier` is the name it will
-use, and any package of that name there is not ours until this page says otherwise. It moves to
-its own repository when it is first published. Until then,
-install it from this repository.
+use, and any package of that name there is not ours until this page says otherwise. Install
+it from this repository.
 
 - Version `0.1.0`, pre-1.0: the API may change between minor versions.
-- Python **3.11** or later is required. CI tests Python 3.11, 3.12, and 3.13.
+- Python **3.11** or later is required. The suite runs on Python 3.11, 3.12, and 3.13.
 - One runtime dependency, [`cryptography`](https://pypi.org/project/cryptography/) `>= 50.0.0`,
   for Ed25519 and ECDSA P-256 (the committed lock selects 50.0.2). SHA-256 comes from `hashlib`; base64url, JSON
   decoding, and JCS canonicalization are implemented in the package.
-- **Erratum 3 (producer canonicality) is implemented.** Compact assembly and anchored-export encoding for every profile refuse a signature no
+- **Producer canonicality (erratum 3).** Compact assembly and anchored-export encoding for every profile refuse a signature no
   conforming signer emits under spec/bap-v1.md §16 and spec/bap-v3.md §3.2. The certified
   `bap-producer-canonicality/1` corpus (75 cases) runs with this SDK's conformance suite.
-- **Erratum 6 (selector float zero) is implemented.** Grant decode on contract-majors 1, 2 and 3
+- **Selector float zero (erratum 6).** Grant decode on contract-majors 1, 2 and 3
   rejects an `equals` value or `one_of` member holding a float-tagged zero at any depth
   (`0.0`, `-0.0`, `-0e0`, `1e-400`); range bounds and inert `all` members are unchanged, and
   range comparison treats -0.0 and 0.0 as equal. `grant_signing_input` refuses any float-tagged
@@ -43,10 +42,7 @@ install it from this repository.
   REQ1-SIGNING-integral-float-selector; spec/bap-v2.md §4; spec/bap-v3.md §4). The certified `bap-selector-float-zero/1` corpus (161 cases) runs with this
   SDK's conformance suite.
 
-The runtime floor is `cryptography` 50.0.0, the first release fixing all advisories
-known on November 16, 2026 (earlier fixes landed in 44.0.1, 46.0.5, 46.0.6, 48.0.1,
-and 49.0.0). CI audits the committed universal lock and a separate lowest-direct
-resolution of every runtime, build, development, and optional dependency declaration.
+`cryptography` 50.0.0 is the floor because earlier releases have published security advisories.
 
 ## Install from a pinned source
 
@@ -62,7 +58,7 @@ venv/bin/python -m pip install "git+https://github.com/baselabs/bounded_authorit
 ```
 
 Save the following quickstart as `quickstart.py` and run `venv/bin/python quickstart.py`.
-CI executes this install and that example in a fresh directory. For SDK development in a
+For SDK development in a
 checkout, `uv sync --locked` installs the committed development lock.
 
 ## Quickstart
@@ -241,7 +237,7 @@ and wrong types return `Err`. A `Bounds` constructor validates and copies its li
 resolving a limit does not revalidate the mapping. `MAXIMA` is a read-only `MappingProxyType`.
 
 Invalid `Bounds(...)` construction produces an unusable value; use `bounds_new` to obtain an
-explicit `Err`. Bounds and all façade struct arguments require their exact SDK class; subclasses
+explicit `Err`. Bounds and all input struct arguments require their exact SDK class; subclasses
 return `Err`. Native scalar and container subclasses are copied through their builtin storage
 before validation. An arbitrary `Mapping` is snapshotted once; exceptions from its `items()`
 method or iterator become `Err` at that callback boundary. SDK exceptions still propagate.
@@ -263,6 +259,32 @@ decoded claims and the holder public key, but hides the optional nonce in `repr`
 reduction as facts. The candidate `ApprovalRecord` and `VerifiedApprovalFacts` use the same read-only
 representation. Grant and role-attestation diagnostics have no redacted fields and remain dataclasses.
 
+## Other profiles
+
+Each profile below has its own artifact type and its own verifier. Choose one from trusted host
+configuration; a verifier refuses every other profile's bytes. The guides use Elixir, and the
+functions here take the same inputs.
+
+| Profile | Module and main functions | Read |
+|---|---|---|
+| Detached artifact | `detached_artifact`: `check_envelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/detached-artifact.md) |
+| Tool call | `tool_call_artifact`: `prepare_tool_call` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/tool-call-artifact.md) |
+| Query projection | `query_projection`: `project_query`, `query_artifact` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/query-projection.md) |
+| Consumption record | `consumption_record`: `check` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/detached-artifact.md) |
+| Permission answer | `permission_answer`: `check_envelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/permission-answer.md) |
+| Session bounds | `session_bounds`: `check_bounds_statement`, `check_session_proof` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/session-bounds.md) |
+| Delegated grant | `delegation`: `check_chain`, `check_envelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/delegation.md) |
+| Offline grant | `offline_grant`: `verify_grant`, `check_envelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/offline-grant.md) |
+| Offline chain | `v1`: `check_offline_chain`, `verify_offline_anchored_export` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/offline-chain.md) |
+| Budget assertion | `budget_assertion`: `verify`, `headroom` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/budget-assertion.md) |
+| Budget window | `budget_window`: `verify_budget_window`, `allotment_headroom` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/budget-assertion.md) |
+| Signed response | `signed_response`: `verify_response` | [specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-signed-response-http-v1.md) |
+| Approval document and answer | `approval_document`: `decode`, `verify_answer` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/approve-a-grant-with-a-passkey.md) |
+| Effect statement | `effect_statement`: `verify` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/approve-a-grant-with-a-passkey.md) |
+
+Every verifier returns facts or one refusal without a reason. Your service still reserves replay,
+checks revocation, counts use and decides whether to act.
+
 ## Strict Ed25519
 
 Every Ed25519 signature check goes through one module (`bounded_authority_verifier.ed25519`)
@@ -276,12 +298,11 @@ on the verification path.
 
 ## Conformance
 
-`conformance/priv/conformance/` bundles byte-identical copies of ten corpora from the Hex
-package's `priv/conformance/` tree, along with schemas and focused vectors. Its
-`verdict-digests.json` contains the Hex manifest entries for those ten corpora.
+`conformance/priv/conformance/` holds byte-identical copies of the corpora in this table from the
+Hex package's `priv/conformance/` tree, along with schemas and focused vectors. Its
+`verdict-digests.json` contains the package's manifest entries for those corpora.
 Every test input for the bundled suite is inside this SDK root, so copying this directory
 alone is sufficient to run the suite.
-The manifest was introduced in 1.1.0.
 
 | Corpus | Cases |
 |---|---:|
@@ -293,6 +314,20 @@ The manifest was introduced in 1.1.0.
 | Selector float zero | 161 |
 | Strict Ed25519 | 2,410 |
 | StringOrURI identifiers | 24 |
+| Detached artifact | 118 (112 proof, 6 digest) |
+| Tool call | 745 |
+| Permission answer | 115 (96 proof, 19 digest) |
+| Session bounds | 287 |
+| Budget window | 205 |
+| Signed response | 206 (193 response, 13 body digest) |
+| Approval document | 170 |
+| Effect statement | 24 |
+
+The tree also holds the query projection, delegated grant, offline grant, offline chain, budget
+assertion and consumption record corpora.
+
+The detached artifact index has SHA-256
+`537491e8b64d44ee091dceb17c41c55c83f0e7879e6e73be49d1f72c46b171d3`.
 
 Each runner pins its index, hashes every indexed file, including `.raw` inputs, and rejects
 extra or missing files, duplicate IDs, and skipped cases. It records computed outcomes,
@@ -316,20 +351,16 @@ uv run python tests/conformance/run_producer_canonicality.py
 uv run python tests/conformance/run_selector_float_zero.py
 ```
 
-The source distribution includes the tests, tools, lockfile, and complete input tree. CI
-unpacks it and runs the same suite from that directory. The wheel includes only the runtime
+The source distribution includes the tests, tools, lockfile, and complete input tree. The wheel includes only the runtime
 package and its distribution metadata. Test inputs are not installed with the wheel.
 
-The monorepo's distribution job copies only this SDK root into a temporary directory,
-runs its full suite, checks its package, and removes the temporary artifacts afterward.
-A corpus update replaces the standalone projection from the verified Hex unpack in one change;
-individual case edits are not a supported update path. These checks do not publish the SDK.
+Do not edit individual cases. A corpus update replaces the whole bundled tree.
 
 ## Verifying a grant before issuing it
 
 The Python source-checkout suite exercises `bap-action-approval/1` and its ES256 carrier
-`bap-content-assertion-es256/1` against the pinned Hex 1.5.0 corpora in the protocol checkout.
-The standalone SDK suite runs the ten vendored corpora.
+`bap-content-assertion-es256/1` against the certified corpora in the protocol checkout.
+The standalone SDK suite runs the corpora bundled with it.
 
 In the [offline SQLite example](examples/action_approval.py), the host verifies a content assertion over the
 canonical record for an image-indexing request. The host prepares the request ID, its current revision,
@@ -357,7 +388,7 @@ against the same SQLite write lock.
 After an interruption, the worker reloads the durable intent from the host database and looks
 up its identity at the destination. If the effect is absent, it delivers the same bytes with
 the same identity. If the destination already has the effect, the worker confirms exact equality
-before marking delivery. CI exercises both restart points and both orders of concurrent claim
+before marking delivery. The example's tests exercise both restart points and both orders of concurrent claim
 and revision writes.
 
 The optional `action_approval.verify` helper evaluates the host's read-only revocation and replay predicates
@@ -389,17 +420,14 @@ python tests/conformance/run.py && python tests/conformance/run_v2.py
 python tests/conformance/run_v3.py && python tests/conformance/run_strict.py
 ```
 
-CI audits all dependencies in the committed `uv.lock` with pinned `pip-audit` and runs the
-permissiveness suite again with each closure independently removed. The monorepo also runs its [closure mutation battery](https://github.com/baselabs/bounded_authority_protocol/blob/main/scripts/check_sdk_closures.py). Each named test must fail
-an assertion after its closure is removed; build or collection errors fail the gate.
+`python scripts/check_sdk_closures.py python`, run from the repository root, removes each parser guard
+in turn and requires its named test to fail.
 
 Deployment notes: [`documentation/how-to/python-sdk.md`](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/python-sdk.md).
 
 ## Migration from earlier source snapshots
 
-These SDKs are unpublished at version 0.1.0; there is no earlier supported registry major.
-When moving from an older source commit, apply these changes recorded in the monorepo
-[CHANGELOG](https://github.com/baselabs/bounded_authority_protocol/blob/main/CHANGELOG.md). The quickstart uses the current forms.
+When you move from an older source commit, apply these changes. The quickstart uses the current forms.
 
 | Earlier usage | Current usage |
 |---|---|
@@ -409,7 +437,7 @@ When moving from an older source commit, apply these changes recorded in the mon
 | Import `fail`, `require`, `unwrap`, or `invalid_error` | Match the public Result; those validation helpers are private. |
 | Pass arbitrary objects as byte/text input | Pass `bytes`, `bytearray` or `memoryview` (copied), or valid Unicode text. Released views and wrong types reject. |
 | `asdict(facts)`, `vars(facts)`, `replace(facts, ...)`, pickle or copy reduction | Read `facts.grant_id` or another named property; explicitly construct an application projection. Facts and redacted decoded values are slotted and read-only. |
-| Subclass `Bounds` or a façade input | Construct the exact SDK class. Native scalar/container subclasses keep builtin data semantics. |
+| Subclass `Bounds` or an input struct | Construct the exact SDK class. Native scalar/container subclasses keep builtin data semantics. |
 | `MAXIMA["depth"] = 8`; rely on `Bounds(...)` raising | `bounds_new({"depth": 8})` and match the Result; `MAXIMA` is read-only and invalid direct construction is unusable. |
 | Reinitialize facts, bounds, or redacted decoded objects | Construct a new value once; repeated initialization is refused. |
 | Assert `#GrantFacts<redacted>` | Assert the full namespace, for example `#BoundedAuthorityProtocol.V1.GrantFacts<redacted>`. |

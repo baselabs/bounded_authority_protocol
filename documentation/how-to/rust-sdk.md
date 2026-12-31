@@ -4,21 +4,29 @@ Use these notes to deploy the Rust verifier in a native application, a container
 runtime and confirm which targets can verify each profile.
 
 The Rust verifier SDK (`sdks/rust/`, crate `bounded-authority-protocol`) is a pure,
-deterministic implementation of the BAP verification profiles: contract-majors 1, 2, and 3 plus
-the local-loopback, role-attestation, and content-assertion sibling profiles. It is a
+deterministic implementation of the BAP verification profiles. It is a
 **verifier**: it returns redacted facts or `Invalid`, never an authorization decision. The
 [SDK README](https://github.com/baselabs/bounded_authority_protocol/blob/main/sdks/rust/README.md)
 has the quickstart and the full API list.
 
+Besides contract-majors 1, 2 and 3, it verifies local loopback requests, role attestations, content
+assertions, approvals, session and tool policies, permission answers, signed responses,
+[detached artifacts](detached-artifact.md), tool calls, query projections,
+[delegation chains](delegation.md), [offline grants](offline-grant.md),
+[offline chains](offline-chain.md) and [signed budgets](budget-assertion.md).
+
+To run the same verifier in a host without native Rust, use the
+[sandboxed WebAssembly module](sandboxed-verifier.md).
+
 Rust **1.88** or later is required by the locked dependency set (`sha2` 0.11.1
-shared by the Ed25519 and `p256` 0.14 backends). CI builds on Rust 1.88.0.
+shared by the Ed25519 and `p256` 0.14 backends).
 
 ## Not published yet
 
 The crate is not on crates.io, and any crate of this name there is not ours until this page
-says otherwise. It moves to its own repository when it is first published.
+says otherwise.
 Choose one of these complete manifests. Each is a separate `Cargo.toml`, with one
-declaration per dependency. Both consumer setups run in GitHub CI.
+declaration per dependency.
 
 ### Path consumer
 
@@ -73,10 +81,8 @@ as `src/main.rs`, run `cargo generate-lockfile`, then `cargo run --locked`.
 Keep the generated application `Cargo.lock` and audit it. The quickstart verifies a grant
 and holder proof and demonstrates a wrong-arguments refusal.
 
-Erratum 3 (producer canonicality) is implemented: `assemble_compact`,
-`encode_anchored_export` (and their `v2` and `v3` forms), `assemble_local_loopback_http_compact`,
-`assemble_attestation_compact`, and `assemble_content_assertion_compact` refuse a non-canonical
-signature. No verification verdict changes. See the SDK README.
+Every function that assembles a compact or an archive refuses a signature that is not in canonical
+form, so the SDK cannot produce bytes that a verifier refuses for that reason.
 
 ## Local-loopback application profile
 
@@ -163,14 +169,12 @@ redacted facts. Keep these out of the verifier:
 - evidence and consumption writes, and archive removal.
 
 A verifier result is one input to that decision, never the decision itself
-([protocol charter](../topics/project/protocol-charter.md)).
+([protocol scope](../topics/project/protocol-charter.md)).
 
-The ten standalone corpora at `conformance/priv/conformance/` run from a copied SDK root
-and its unpacked package. Source-checkout tests also verify ES256 content assertions and
-action approval against the pinned profile indexes. Holder custody is verified by the
-Elixir package. See the [verdict digest contract](../topics/implementers/corpus-verdict-digests.md).
+The SDK bundles the shared certified corpora at `conformance/priv/conformance/`. See the
+[verdict digest contract](../topics/implementers/corpus-verdict-digests.md) for how a run is checked.
 
 ## Migration
 
 Follow the [before/after source-snapshot migration](https://github.com/baselabs/bounded_authority_protocol/blob/main/sdks/rust/README.md#migration-from-earlier-source-snapshots)
-before adopting a newer commit. There is no published earlier SDK major to migrate from.
+before adopting a newer commit.

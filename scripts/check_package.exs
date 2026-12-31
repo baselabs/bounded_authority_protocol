@@ -14,93 +14,251 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
                     "README.md",
                     "SECURITY.md",
                     "TRADEMARKS.md",
+                    "conformance/generators/cross-surface-engine-observations.json",
                     "docs/protocol-v1.md",
-                    "documentation/topics/project/errata.md",
-                    "documentation/topics/project/governance.md",
-                    "documentation/tutorials/notebooks.md",
-                    "documentation/topics/concepts/grants-and-holder-proofs.md",
-                    "documentation/topics/concepts/trusted-keys-and-rotation.md",
-                    "documentation/topics/concepts/tagged-arguments-and-selectors.md",
-                    "documentation/topics/concepts/nonce-and-time-policy.md",
-                    "documentation/topics/concepts/facts-and-authorization.md",
+                    "documentation/how-to/approve-a-grant-with-a-passkey.md",
+                    "documentation/how-to/budget-assertion.md",
+                    "documentation/how-to/delegation.md",
+                    "documentation/how-to/detached-artifact.md",
                     "documentation/how-to/framework-integration.md",
-                    "documentation/how-to/integration-security.md",
-                    "documentation/how-to/operations.md",
-                    "documentation/how-to/observability.md",
-                    "documentation/topics/reference/errors.md",
-                    "documentation/how-to/testing-your-integration.md",
-                    "documentation/tutorials/notebooks/content-lineage.livemd",
-                    "documentation/tutorials/notebooks/local-loopback.livemd",
-                    "documentation/tutorials/notebooks/role-attestations.livemd",
-                    "documentation/tutorials/notebooks/strict-crypto.livemd",
-                    "documentation/tutorials/notebooks/range-selectors.livemd",
-                    "documentation/tutorials/notebooks/es256-signing.livemd",
                     "documentation/how-to/go-sdk.md",
+                    "documentation/how-to/integration-security.md",
+                    "documentation/how-to/observability.md",
+                    "documentation/how-to/offline-chain.md",
+                    "documentation/how-to/offline-grant.md",
+                    "documentation/how-to/operations.md",
+                    "documentation/how-to/permission-answer.md",
                     "documentation/how-to/python-sdk.md",
-                    "documentation/how-to/rust-sdk.md",
-                    "documentation/how-to/typescript-sdk.md",
-                    "documentation/topics/implementers/iana/README.md",
-                    "documentation/topics/implementers/iana/jwt-claims.md",
-                    "documentation/topics/implementers/iana/media-types.md",
-                    "documentation/topics/implementers/iana/jwt-claims.json",
-                    "documentation/topics/implementers/iana/media-types.json",
-                    "documentation/topics/project/successor-major-charter.md",
-                    "documentation/topics/implementers/submissions.md",
-                    "documentation/tutorials/notebooks/registry.json",
-                    "documentation/topics/project/documentation.md",
-                    "documentation/tutorials/getting-started.md",
-                    "documentation/topics/implementers/implementers-guide.md",
-                    "documentation/topics/reference/compatibility.md",
-                    "documentation/how-to/verify-action-approval.md",
-                    "documentation/how-to/upgrading.md",
-                    "documentation/tutorials/notebooks/bap-walkthrough.livemd",
-                    "documentation/topics/profiles/choosing-a-profile.md",
+                    "documentation/how-to/query-projection.md",
                     "documentation/how-to/recipes.md",
-                    "documentation/topics/concepts/evidence.md",
+                    "documentation/how-to/rust-sdk.md",
+                    "documentation/how-to/sandboxed-verifier.md",
+                    "documentation/how-to/session-bounds.md",
+                    "documentation/how-to/testing-your-integration.md",
+                    "documentation/how-to/tool-call-artifact.md",
                     "documentation/how-to/troubleshooting.md",
-                    "documentation/topics/reference/api-stability.md",
-                    "documentation/topics/sdks/other-languages.md",
-                    "documentation/topics/reference/glossary.md",
-                    "documentation/topics/reference/faq.md",
-                    "documentation/topics/reference/cheatsheet.cheatmd",
-                    "documentation/tutorials/notebooks/service-integration.livemd",
-                    "documentation/tutorials/notebooks/chains-and-archives.livemd",
+                    "documentation/how-to/typescript-sdk.md",
+                    "documentation/how-to/upgrading.md",
+                    "documentation/how-to/verify-a-holder.md",
+                    "documentation/how-to/verify-action-approval.md",
+                    "documentation/how-to/verify-an-evidence-archive.md",
+                    "documentation/topics/concepts/evidence.md",
+                    "documentation/topics/concepts/facts-and-authorization.md",
+                    "documentation/topics/concepts/grants-and-holder-proofs.md",
+                    "documentation/topics/concepts/nonce-and-time-policy.md",
+                    "documentation/topics/concepts/tagged-arguments-and-selectors.md",
+                    "documentation/topics/concepts/threat-model.md",
+                    "documentation/topics/concepts/trusted-keys-and-rotation.md",
+                    "documentation/topics/implementers/approval-document-requirement-map.md",
+                    "documentation/topics/implementers/budget-assertion-requirement-map.md",
+                    "documentation/topics/implementers/budget-window-requirement-map.md",
                     "documentation/topics/implementers/conformance-contract.md",
+                    "documentation/topics/implementers/consumption-record-requirement-map.md",
+                    "documentation/topics/implementers/content-assertion-requirement-map.md",
                     "documentation/topics/implementers/corpus-verdict-digests.md",
+                    "documentation/topics/implementers/cross-surface-requirement-map.md",
+                    "documentation/topics/implementers/delegated-grant-requirement-map.md",
+                    "documentation/topics/implementers/detached-artifact-requirement-map.md",
+                    "documentation/topics/implementers/evidence-archive-requirement-map.md",
+                    "documentation/topics/implementers/holder-custody-attestation-requirement-map.md",
+                    "documentation/topics/implementers/iana/README.md",
+                    "documentation/topics/implementers/iana/jwt-claims.json",
+                    "documentation/topics/implementers/iana/jwt-claims.md",
+                    "documentation/topics/implementers/iana/media-types.json",
+                    "documentation/topics/implementers/iana/media-types.md",
+                    "documentation/topics/implementers/implementers-guide.md",
                     "documentation/topics/implementers/interoperability-report.md",
-                    "documentation/topics/project/protocol-charter.md",
+                    "documentation/topics/implementers/local-loopback-http-requirement-map.md",
+                    "documentation/topics/implementers/offline-chain-requirement-map.md",
+                    "documentation/topics/implementers/offline-grant-requirement-map.md",
+                    "documentation/topics/implementers/permission-answer-requirement-map.md",
+                    "documentation/topics/implementers/query-projection-requirement-map.md",
+                    "documentation/topics/implementers/query-reprojection.md",
                     "documentation/topics/implementers/registries.md",
                     "documentation/topics/implementers/requirement-map.md",
-                    "documentation/topics/implementers/local-loopback-http-requirement-map.md",
-                    "documentation/topics/implementers/holder-custody-attestation-requirement-map.md",
                     "documentation/topics/implementers/role-attestation-requirement-map.md",
-                    "documentation/topics/implementers/standards-track.md",
-                    "documentation/topics/concepts/threat-model.md",
+                    "documentation/topics/implementers/sandbox-verifier-requirement-map.md",
+                    "documentation/topics/implementers/session-bounds-requirement-map.md",
+                    "documentation/topics/implementers/signed-response-requirement-map.md",
+                    "documentation/topics/implementers/tool-call-artifact-requirement-map.md",
+                    "documentation/topics/profiles/choosing-a-profile.md",
+                    "documentation/topics/project/errata.md",
+                    "documentation/topics/project/governance.md",
+                    "documentation/topics/project/protocol-charter.md",
+                    "documentation/topics/project/protocol-versions.md",
+                    "documentation/topics/reference/api-stability.md",
+                    "documentation/topics/reference/cheatsheet.cheatmd",
+                    "documentation/topics/reference/compatibility.md",
+                    "documentation/topics/reference/errors.md",
+                    "documentation/topics/reference/faq.md",
+                    "documentation/topics/reference/glossary.md",
+                    "documentation/topics/sdks/other-languages.md",
+                    "documentation/tutorials/getting-started.md",
+                    "documentation/tutorials/notebooks.md",
+                    "documentation/tutorials/notebooks/artifact-workflows.livemd",
+                    "documentation/tutorials/notebooks/bap-walkthrough.livemd",
+                    "documentation/tutorials/notebooks/chains-and-archives.livemd",
+                    "documentation/tutorials/notebooks/content-lineage.livemd",
+                    "documentation/tutorials/notebooks/delegation-and-budgets.livemd",
+                    "documentation/tutorials/notebooks/es256-signing.livemd",
+                    "documentation/tutorials/notebooks/evidence-archives.livemd",
+                    "documentation/tutorials/notebooks/local-loopback.livemd",
+                    "documentation/tutorials/notebooks/range-selectors.livemd",
+                    "documentation/tutorials/notebooks/registry.json",
+                    "documentation/tutorials/notebooks/role-attestations.livemd",
+                    "documentation/tutorials/notebooks/service-integration.livemd",
+                    "documentation/tutorials/notebooks/strict-crypto.livemd",
                     "hex_metadata.config",
                     "lib/bounded_authority_protocol.ex",
-                    "lib/bounded_authority_protocol/conformance/profile_runner.ex",
+                    "lib/bounded_authority_protocol/action_approval/v1.ex",
+                    "lib/bounded_authority_protocol/action_approval/v1/record.ex",
+                    "lib/bounded_authority_protocol/action_approval/v1/record_codec.ex",
+                    "lib/bounded_authority_protocol/action_approval/v1/verified_approval_facts.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/artifact_digest_state.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/artifact_facts.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/consumption_record.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/consumption_record/expected.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/decoded_proof.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/digest.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/expected_artifact.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/expected_artifact_holder.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/framing.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/ingestion_record.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/outside_facts.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/proof.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/recovery_context.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/recovery_members.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/retained_pointer.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/tool_call.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/tool_call/prepared_tool_call.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/tool_call/schema.ex",
+                    "lib/bounded_authority_protocol/application_profile/detached_artifact/tool_call/tool_call_context.ex",
+                    "lib/bounded_authority_protocol/application_profile/local_loopback_http/v1.ex",
+                    "lib/bounded_authority_protocol/application_profile/local_loopback_http/v1/uri.ex",
+                    "lib/bounded_authority_protocol/application_profile/permission_answer.ex",
+                    "lib/bounded_authority_protocol/application_profile/permission_answer/decoded_proof.ex",
+                    "lib/bounded_authority_protocol/application_profile/permission_answer/envelope.ex",
+                    "lib/bounded_authority_protocol/application_profile/permission_answer/expected_answer.ex",
+                    "lib/bounded_authority_protocol/application_profile/permission_answer/permission_answer_facts.ex",
+                    "lib/bounded_authority_protocol/application_profile/permission_answer/proof.ex",
+                    "lib/bounded_authority_protocol/application_profile/permission_answer/request.ex",
+                    "lib/bounded_authority_protocol/application_profile/permission_answer/request_encoding.ex",
+                    "lib/bounded_authority_protocol/approval_document.ex",
+                    "lib/bounded_authority_protocol/approval_document/answer.ex",
+                    "lib/bounded_authority_protocol/approval_document/answer_facts.ex",
+                    "lib/bounded_authority_protocol/approval_document/cap.ex",
+                    "lib/bounded_authority_protocol/approval_document/challenge.ex",
+                    "lib/bounded_authority_protocol/approval_document/codec.ex",
+                    "lib/bounded_authority_protocol/approval_document/context.ex",
+                    "lib/bounded_authority_protocol/approval_document/credential.ex",
+                    "lib/bounded_authority_protocol/approval_document/document.ex",
+                    "lib/bounded_authority_protocol/approval_document/expected_answer.ex",
+                    "lib/bounded_authority_protocol/approval_document/grant_terms.ex",
+                    "lib/bounded_authority_protocol/approval_document/grants.ex",
+                    "lib/bounded_authority_protocol/approval_document/web_authn.ex",
+                    "lib/bounded_authority_protocol/budget_assertion.ex",
+                    "lib/bounded_authority_protocol/budget_assertion/assertion.ex",
+                    "lib/bounded_authority_protocol/budget_assertion/decoded.ex",
+                    "lib/bounded_authority_protocol/budget_assertion/expected.ex",
+                    "lib/bounded_authority_protocol/budget_assertion/expected_link.ex",
+                    "lib/bounded_authority_protocol/budget_assertion/facts.ex",
+                    "lib/bounded_authority_protocol/budget_assertion/link.ex",
+                    "lib/bounded_authority_protocol/budget_window/v1.ex",
+                    "lib/bounded_authority_protocol/budget_window/v1/budget_window.ex",
+                    "lib/bounded_authority_protocol/budget_window/v1/budget_window_facts.ex",
+                    "lib/bounded_authority_protocol/budget_window/v1/codec.ex",
+                    "lib/bounded_authority_protocol/budget_window/v1/decoded_budget_window.ex",
+                    "lib/bounded_authority_protocol/budget_window/v1/expected_budget_window.ex",
+                    "lib/bounded_authority_protocol/conformance.ex",
                     "lib/bounded_authority_protocol/conformance/cli.ex",
                     "lib/bounded_authority_protocol/conformance/cli/main.ex",
                     "lib/bounded_authority_protocol/conformance/corpus.ex",
+                    "lib/bounded_authority_protocol/conformance/detached_artifact.ex",
+                    "lib/bounded_authority_protocol/conformance/permission_answer.ex",
+                    "lib/bounded_authority_protocol/conformance/profile_runner.ex",
                     "lib/bounded_authority_protocol/conformance/report.ex",
                     "lib/bounded_authority_protocol/conformance/runner.ex",
+                    "lib/bounded_authority_protocol/conformance/session_bounds.ex",
+                    "lib/bounded_authority_protocol/content_assertion/es256/v1.ex",
+                    "lib/bounded_authority_protocol/content_assertion/es256/v1/content_assertion.ex",
+                    "lib/bounded_authority_protocol/content_assertion/es256/v1/content_assertion_facts.ex",
+                    "lib/bounded_authority_protocol/content_assertion/es256/v1/decoded_content_assertion.ex",
+                    "lib/bounded_authority_protocol/content_assertion/es256/v1/expected_content_assertion.ex",
+                    "lib/bounded_authority_protocol/content_assertion/es256/v1/succession.ex",
+                    "lib/bounded_authority_protocol/content_assertion/v1.ex",
+                    "lib/bounded_authority_protocol/content_assertion/v1/codec.ex",
+                    "lib/bounded_authority_protocol/content_assertion/v1/content_assertion.ex",
+                    "lib/bounded_authority_protocol/content_assertion/v1/content_assertion_facts.ex",
+                    "lib/bounded_authority_protocol/content_assertion/v1/decoded_content_assertion.ex",
+                    "lib/bounded_authority_protocol/content_assertion/v1/expected_content_assertion.ex",
+                    "lib/bounded_authority_protocol/content_assertion/v1/succession.ex",
+                    "lib/bounded_authority_protocol/delegation.ex",
+                    "lib/bounded_authority_protocol/delegation/chain.ex",
+                    "lib/bounded_authority_protocol/delegation/chain_facts.ex",
+                    "lib/bounded_authority_protocol/delegation/decoded_grant.ex",
+                    "lib/bounded_authority_protocol/delegation/envelope_facts.ex",
+                    "lib/bounded_authority_protocol/delegation/expected.ex",
+                    "lib/bounded_authority_protocol/delegation/expected_leaf.ex",
+                    "lib/bounded_authority_protocol/delegation/grant.ex",
                     "lib/bounded_authority_protocol/diagnostic_rendering.ex",
                     "lib/bounded_authority_protocol/ed25519.ex",
+                    "lib/bounded_authority_protocol/effect_statement.ex",
+                    "lib/bounded_authority_protocol/effect_statement/expected.ex",
+                    "lib/bounded_authority_protocol/effect_statement/facts.ex",
+                    "lib/bounded_authority_protocol/effect_statement/statement.ex",
                     "lib/bounded_authority_protocol/es256.ex",
-                    "lib/bounded_authority_protocol/application_profile/local_loopback_http/v1.ex",
-                    "lib/bounded_authority_protocol/application_profile/local_loopback_http/v1/uri.ex",
+                    "lib/bounded_authority_protocol/evidence_archive.ex",
+                    "lib/bounded_authority_protocol/evidence_archive/chain_pin.ex",
+                    "lib/bounded_authority_protocol/evidence_archive/codec.ex",
+                    "lib/bounded_authority_protocol/evidence_archive/expected_generation.ex",
+                    "lib/bounded_authority_protocol/evidence_archive/generation_facts.ex",
+                    "lib/bounded_authority_protocol/evidence_archive/inventory.ex",
+                    "lib/bounded_authority_protocol/evidence_archive/part.ex",
+                    "lib/bounded_authority_protocol/evidence_archive/record.ex",
+                    "lib/bounded_authority_protocol/evidence_archive/segment_facts.ex",
+                    "lib/bounded_authority_protocol/holder_admission.ex",
                     "lib/bounded_authority_protocol/holder_custody_attestation/v1.ex",
                     "lib/bounded_authority_protocol/holder_custody_attestation/v1/attestation_facts.ex",
                     "lib/bounded_authority_protocol/holder_custody_attestation/v1/codec.ex",
                     "lib/bounded_authority_protocol/holder_custody_attestation/v1/decoded_attestation.ex",
                     "lib/bounded_authority_protocol/holder_custody_attestation/v1/expected_attestation.ex",
                     "lib/bounded_authority_protocol/holder_custody_attestation/v1/holder_custody_attestation.ex",
+                    "lib/bounded_authority_protocol/host_projection.ex",
+                    "lib/bounded_authority_protocol/offline_grant.ex",
+                    "lib/bounded_authority_protocol/offline_grant/decoded_grant.ex",
+                    "lib/bounded_authority_protocol/offline_grant/envelope_facts.ex",
+                    "lib/bounded_authority_protocol/offline_grant/facts.ex",
+                    "lib/bounded_authority_protocol/offline_grant/grant.ex",
+                    "lib/bounded_authority_protocol/offline_grant/limits.ex",
+                    "lib/bounded_authority_protocol/query_projection.ex",
                     "lib/bounded_authority_protocol/role_attestation/v1.ex",
                     "lib/bounded_authority_protocol/role_attestation/v1/attestation_facts.ex",
                     "lib/bounded_authority_protocol/role_attestation/v1/codec.ex",
                     "lib/bounded_authority_protocol/role_attestation/v1/decoded_attestation.ex",
                     "lib/bounded_authority_protocol/role_attestation/v1/expected_attestation.ex",
                     "lib/bounded_authority_protocol/role_attestation/v1/role_attestation.ex",
+                    "lib/bounded_authority_protocol/session_bounds.ex",
+                    "lib/bounded_authority_protocol/session_bounds/bounds_statement.ex",
+                    "lib/bounded_authority_protocol/session_bounds/bounds_statement_facts.ex",
+                    "lib/bounded_authority_protocol/session_bounds/codec.ex",
+                    "lib/bounded_authority_protocol/session_bounds/decoded_bounds_statement.ex",
+                    "lib/bounded_authority_protocol/session_bounds/decoded_enforcement_acknowledgment.ex",
+                    "lib/bounded_authority_protocol/session_bounds/enforcement_acknowledgment.ex",
+                    "lib/bounded_authority_protocol/session_bounds/enforcement_acknowledgment_facts.ex",
+                    "lib/bounded_authority_protocol/session_bounds/expected_acknowledgment.ex",
+                    "lib/bounded_authority_protocol/session_bounds/expected_bounds_statement.ex",
+                    "lib/bounded_authority_protocol/session_bounds/expected_session.ex",
+                    "lib/bounded_authority_protocol/session_bounds/sandbox_bounds.ex",
+                    "lib/bounded_authority_protocol/session_bounds/session_context.ex",
+                    "lib/bounded_authority_protocol/session_bounds/session_intent.ex",
+                    "lib/bounded_authority_protocol/session_bounds/session_proof.ex",
+                    "lib/bounded_authority_protocol/signed_response/v1.ex",
+                    "lib/bounded_authority_protocol/signed_response/v1/codec.ex",
+                    "lib/bounded_authority_protocol/signed_response/v1/decoded_signed_response.ex",
+                    "lib/bounded_authority_protocol/signed_response/v1/expected_signed_response.ex",
+                    "lib/bounded_authority_protocol/signed_response/v1/signed_response.ex",
+                    "lib/bounded_authority_protocol/signed_response/v1/signed_response_facts.ex",
                     "lib/bounded_authority_protocol/uri_path.ex",
                     "lib/bounded_authority_protocol/v1.ex",
                     "lib/bounded_authority_protocol/v1/anchor_facts.ex",
@@ -129,6 +287,8 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
                     "lib/bounded_authority_protocol/v1/expected_chain.ex",
                     "lib/bounded_authority_protocol/v1/expected_export.ex",
                     "lib/bounded_authority_protocol/v1/expected_grant.ex",
+                    "lib/bounded_authority_protocol/v1/expected_holder.ex",
+                    "lib/bounded_authority_protocol/v1/expected_invocation.ex",
                     "lib/bounded_authority_protocol/v1/expected_key_transition.ex",
                     "lib/bounded_authority_protocol/v1/expected_request.ex",
                     "lib/bounded_authority_protocol/v1/fixed_bytes.ex",
@@ -144,6 +304,7 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
                     "lib/bounded_authority_protocol/v1/key_transition_codec.ex",
                     "lib/bounded_authority_protocol/v1/key_transition_facts.ex",
                     "lib/bounded_authority_protocol/v1/operation.ex",
+                    "lib/bounded_authority_protocol/v1/outside_facts.ex",
                     "lib/bounded_authority_protocol/v1/proof.ex",
                     "lib/bounded_authority_protocol/v1/request_digest.ex",
                     "lib/bounded_authority_protocol/v1/runtime.ex",
@@ -168,26 +329,139 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
                     "lib/bounded_authority_protocol/v2/key_transition_codec.ex",
                     "lib/bounded_authority_protocol/v2/key_transition_facts.ex",
                     "lib/bounded_authority_protocol/v2/operation.ex",
+                    "lib/bounded_authority_protocol/v2/outside_facts.ex",
                     "lib/bounded_authority_protocol/v2/proof.ex",
                     "lib/bounded_authority_protocol/v2/request_digest.ex",
                     "lib/bounded_authority_protocol/v2/runtime.ex",
                     "lib/bounded_authority_protocol/v2/selector.ex",
+                    "lib/bounded_authority_protocol/v3.ex",
+                    "lib/bounded_authority_protocol/v3/anchor_facts.ex",
+                    "lib/bounded_authority_protocol/v3/anchored_export_codec.ex",
+                    "lib/bounded_authority_protocol/v3/anchored_export_facts.ex",
+                    "lib/bounded_authority_protocol/v3/boundary_anchor_codec.ex",
+                    "lib/bounded_authority_protocol/v3/chain_facts.ex",
+                    "lib/bounded_authority_protocol/v3/compact_jws.ex",
+                    "lib/bounded_authority_protocol/v3/consumption_chain.ex",
+                    "lib/bounded_authority_protocol/v3/context_validation.ex",
+                    "lib/bounded_authority_protocol/v3/decoded_grant.ex",
+                    "lib/bounded_authority_protocol/v3/decoded_proof.ex",
+                    "lib/bounded_authority_protocol/v3/ec_jwk.ex",
+                    "lib/bounded_authority_protocol/v3/envelope_facts.ex",
+                    "lib/bounded_authority_protocol/v3/es256.ex",
+                    "lib/bounded_authority_protocol/v3/grant.ex",
+                    "lib/bounded_authority_protocol/v3/grant_facts.ex",
+                    "lib/bounded_authority_protocol/v3/key_transition_codec.ex",
+                    "lib/bounded_authority_protocol/v3/key_transition_facts.ex",
+                    "lib/bounded_authority_protocol/v3/operation.ex",
+                    "lib/bounded_authority_protocol/v3/outside_facts.ex",
+                    "lib/bounded_authority_protocol/v3/proof.ex",
+                    "lib/bounded_authority_protocol/v3/request_digest.ex",
+                    "lib/bounded_authority_protocol/v3/runtime.ex",
+                    "lib/bounded_authority_protocol/v3/selector.ex",
                     "mix.exs",
+                    "priv/conformance/application-profiles/approval-document/cases.json",
+                    "priv/conformance/application-profiles/approval-document/index.json",
+                    "priv/conformance/application-profiles/consumption-record/cases.json",
+                    "priv/conformance/application-profiles/consumption-record/index.json",
+                    "priv/conformance/application-profiles/consumption-record/profile.json",
+                    "priv/conformance/application-profiles/cross-surface/cases.json",
+                    "priv/conformance/application-profiles/cross-surface/index.json",
+                    "priv/conformance/application-profiles/cross-surface/profile.json",
+                    "priv/conformance/application-profiles/delegated-grant/budget-links.json",
+                    "priv/conformance/application-profiles/delegated-grant/cases.json",
+                    "priv/conformance/application-profiles/delegated-grant/decode.json",
+                    "priv/conformance/application-profiles/delegated-grant/index.json",
+                    "priv/conformance/application-profiles/delegated-grant/profile.json",
+                    "priv/conformance/application-profiles/detached-artifact-boundaries.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests.README.md",
+                    "priv/conformance/application-profiles/detached-artifact-digests/arrivals-1.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/arrivals-2.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/encoder-controls-1.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/index.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-1.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-10.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-11.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-12.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-13.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-14.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-15.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-16.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-17.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-18.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-2.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-3.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-4.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-5.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-6.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-7.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-8.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-cases-9.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/ingestion-relations.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/recovery-cases-1.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/recovery-cases-2.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/recovery-cases-3.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/recovery-cases-4.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/recovery-cases-5.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/recovery-cases-6.json",
+                    "priv/conformance/application-profiles/detached-artifact-digests/relations.json",
+                    "priv/conformance/application-profiles/detached-artifact.README.md",
+                    "priv/conformance/application-profiles/detached-artifact/digest-cases.json",
+                    "priv/conformance/application-profiles/detached-artifact/index.json",
+                    "priv/conformance/application-profiles/detached-artifact/profile.json",
+                    "priv/conformance/application-profiles/detached-artifact/proof-cases.json",
+                    "priv/conformance/application-profiles/detached-artifact/proof-edge-cases.json",
+                    "priv/conformance/application-profiles/effect-statement/cases.json",
+                    "priv/conformance/application-profiles/effect-statement/index.json",
+                    "priv/conformance/application-profiles/evidence-archive/cases.json",
+                    "priv/conformance/application-profiles/evidence-archive/index.json",
+                    "priv/conformance/application-profiles/holder-admission/cases.json",
+                    "priv/conformance/application-profiles/holder-admission/index.json",
+                    "priv/conformance/application-profiles/host-projection/cases.json",
+                    "priv/conformance/application-profiles/host-projection/index.json",
                     "priv/conformance/application-profiles/local-loopback-http/v1/index.json",
                     "priv/conformance/application-profiles/local-loopback-http/v1/profile.json",
                     "priv/conformance/application-profiles/local-loopback-http/v1/proof-cases.json",
-                    "priv/conformance/attestation-profiles/role-attestation/v1/index.json",
-                    "priv/conformance/attestation-profiles/role-attestation/v1/profile.json",
-                    "priv/conformance/attestation-profiles/role-attestation/v1/attestation-cases.json",
-                    "priv/conformance/authenticated-operations/index.json",
-                    "priv/conformance/authenticated-operations/legacy-map.json",
-                    "priv/conformance/authenticated-operations/profile.json",
-                    "priv/conformance/authenticated-operations/signed-successor-cases.json",
-                    "priv/conformance/verdict-digests.json",
-                    "priv/conformance/string-or-uri/cases/content-assertion/ipvfuture.json",
-                    "priv/conformance/string-or-uri/cases/grant-decode/ipvfuture.json",
-                    "priv/conformance/string-or-uri/cases/role-attestation/ipvfuture.json",
-                    "priv/conformance/string-or-uri/index.json",
+                    "priv/conformance/application-profiles/offline-chain/cases.json",
+                    "priv/conformance/application-profiles/offline-chain/index.json",
+                    "priv/conformance/application-profiles/offline-grant/cases.json",
+                    "priv/conformance/application-profiles/offline-grant/index.json",
+                    "priv/conformance/application-profiles/offline-grant/profile.json",
+                    "priv/conformance/application-profiles/permission-answer/digest-cases.json",
+                    "priv/conformance/application-profiles/permission-answer/index.json",
+                    "priv/conformance/application-profiles/permission-answer/profile.json",
+                    "priv/conformance/application-profiles/permission-answer/proof-cases-1.json",
+                    "priv/conformance/application-profiles/permission-answer/proof-cases-2.json",
+                    "priv/conformance/application-profiles/permission-answer/proof-cases-3.json",
+                    "priv/conformance/application-profiles/permission-answer/proof-cases-4.json",
+                    "priv/conformance/application-profiles/permission-answer/proof-cases-5.json",
+                    "priv/conformance/application-profiles/permission-answer/proof-cases-6.json",
+                    "priv/conformance/application-profiles/permission-answer/proof-cases-7.json",
+                    "priv/conformance/application-profiles/permission-answer/proof-cases-8.json",
+                    "priv/conformance/application-profiles/query-projection.README.md",
+                    "priv/conformance/application-profiles/query-projection/index.json",
+                    "priv/conformance/application-profiles/query-projection/projection-cases-a.json",
+                    "priv/conformance/application-profiles/query-projection/projection-cases-b.json",
+                    "priv/conformance/application-profiles/query-projection/projection-cases-c.json",
+                    "priv/conformance/application-profiles/query-projection/projection-cases-d.json",
+                    "priv/conformance/application-profiles/query-projection/projection-cases-e.json",
+                    "priv/conformance/application-profiles/query-projection/projection-cases-f.json",
+                    "priv/conformance/application-profiles/query-projection/relations.json",
+                    "priv/conformance/application-profiles/tool-call-artifact.README.md",
+                    "priv/conformance/application-profiles/tool-call-artifact/cases.json",
+                    "priv/conformance/application-profiles/tool-call-artifact/index.json",
+                    "priv/conformance/application-profiles/tool-call-artifact/raw-frames.bin",
+                    "priv/conformance/attestation-profiles/budget-assertion/cases.json",
+                    "priv/conformance/attestation-profiles/budget-assertion/index.json",
+                    "priv/conformance/attestation-profiles/budget-assertion/profile.json",
+                    "priv/conformance/attestation-profiles/budget-window/v1/attestation-claim-cases.json",
+                    "priv/conformance/attestation-profiles/budget-window/v1/attestation-structure-cases.json",
+                    "priv/conformance/attestation-profiles/budget-window/v1/attestation-verification-cases.json",
+                    "priv/conformance/attestation-profiles/budget-window/v1/equivocation-cases.json",
+                    "priv/conformance/attestation-profiles/budget-window/v1/grant-digest-cases.json",
+                    "priv/conformance/attestation-profiles/budget-window/v1/headroom-cases.json",
+                    "priv/conformance/attestation-profiles/budget-window/v1/index.json",
+                    "priv/conformance/attestation-profiles/budget-window/v1/profile.json",
+                    "priv/conformance/attestation-profiles/budget-window/v1/successor-cases.json",
                     "priv/conformance/attestation-profiles/content-assertion-es256/v1/assembly-cases.json",
                     "priv/conformance/attestation-profiles/content-assertion-es256/v1/assertion-structure-cases.json",
                     "priv/conformance/attestation-profiles/content-assertion-es256/v1/assertion-verification-cases.json",
@@ -196,10 +470,48 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
                     "priv/conformance/attestation-profiles/content-assertion-es256/v1/profile.json",
                     "priv/conformance/attestation-profiles/content-assertion-es256/v1/separation-cases.json",
                     "priv/conformance/attestation-profiles/content-assertion-es256/v1/successor-cases.json",
+                    "priv/conformance/attestation-profiles/content-assertion/v1/assertion-structure-cases.json",
+                    "priv/conformance/attestation-profiles/content-assertion/v1/assertion-verification-cases.json",
+                    "priv/conformance/attestation-profiles/content-assertion/v1/content-base.raw",
+                    "priv/conformance/attestation-profiles/content-assertion/v1/content-maximum.raw",
+                    "priv/conformance/attestation-profiles/content-assertion/v1/content-over-limit.raw",
+                    "priv/conformance/attestation-profiles/content-assertion/v1/digest-cases.json",
+                    "priv/conformance/attestation-profiles/content-assertion/v1/index.json",
+                    "priv/conformance/attestation-profiles/content-assertion/v1/profile.json",
+                    "priv/conformance/attestation-profiles/content-assertion/v1/successor-cases.json",
                     "priv/conformance/attestation-profiles/holder-custody-attestation/v1/attestation-cases.json",
                     "priv/conformance/attestation-profiles/holder-custody-attestation/v1/custody-separation-cases.json",
                     "priv/conformance/attestation-profiles/holder-custody-attestation/v1/index.json",
                     "priv/conformance/attestation-profiles/holder-custody-attestation/v1/profile.json",
+                    "priv/conformance/attestation-profiles/role-attestation/v1/attestation-cases.json",
+                    "priv/conformance/attestation-profiles/role-attestation/v1/index.json",
+                    "priv/conformance/attestation-profiles/role-attestation/v1/profile.json",
+                    "priv/conformance/attestation-profiles/session-bounds.README.md",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-1.json",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-10.json",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-11.json",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-2.json",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-3.json",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-4.json",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-5.json",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-6.json",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-7.json",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-8.json",
+                    "priv/conformance/attestation-profiles/session-bounds/cases-9.json",
+                    "priv/conformance/attestation-profiles/session-bounds/index.json",
+                    "priv/conformance/attestation-profiles/session-bounds/profile.json",
+                    "priv/conformance/attestation-profiles/signed-response-http/v1/body-digest-cases.json",
+                    "priv/conformance/attestation-profiles/signed-response-http/v1/content-base.raw",
+                    "priv/conformance/attestation-profiles/signed-response-http/v1/index.json",
+                    "priv/conformance/attestation-profiles/signed-response-http/v1/profile.json",
+                    "priv/conformance/attestation-profiles/signed-response-http/v1/response-bound-cases.json",
+                    "priv/conformance/attestation-profiles/signed-response-http/v1/response-claim-cases.json",
+                    "priv/conformance/attestation-profiles/signed-response-http/v1/response-structure-cases.json",
+                    "priv/conformance/attestation-profiles/signed-response-http/v1/response-verification-cases.json",
+                    "priv/conformance/authenticated-operations/index.json",
+                    "priv/conformance/authenticated-operations/legacy-map.json",
+                    "priv/conformance/authenticated-operations/profile.json",
+                    "priv/conformance/authenticated-operations/signed-successor-cases.json",
                     "priv/conformance/content-profiles/action-approval/v1/approval-cases.json",
                     "priv/conformance/content-profiles/action-approval/v1/helper-cases.json",
                     "priv/conformance/content-profiles/action-approval/v1/index.json",
@@ -207,26 +519,77 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
                     "priv/conformance/content-profiles/action-approval/v1/profile.json",
                     "priv/conformance/content-profiles/action-approval/v1/record-cases.json",
                     "priv/conformance/content-profiles/action-approval/v1/rendering-cases.json",
+                    "priv/conformance/producer-canonicality/cases/ed25519-assemble/assemble.json",
+                    "priv/conformance/producer-canonicality/cases/ed25519-export-encode/encode.json",
+                    "priv/conformance/producer-canonicality/cases/es256-assemble/assemble.json",
+                    "priv/conformance/producer-canonicality/cases/es256-export-encode/encode.json",
+                    "priv/conformance/producer-canonicality/index.json",
+                    "priv/conformance/producer-canonicality/profile.json",
+                    "priv/conformance/producer-canonicality/revision.json",
+                    "priv/conformance/selector-float-zero/cases/envelope/major-1.json",
+                    "priv/conformance/selector-float-zero/cases/envelope/major-2.json",
+                    "priv/conformance/selector-float-zero/cases/envelope/major-3.json",
+                    "priv/conformance/selector-float-zero/cases/grant-decode/major-1.json",
+                    "priv/conformance/selector-float-zero/cases/grant-decode/major-2.json",
+                    "priv/conformance/selector-float-zero/cases/grant-decode/major-3.json",
+                    "priv/conformance/selector-float-zero/cases/grant-signing-input/major-1.json",
+                    "priv/conformance/selector-float-zero/cases/grant-signing-input/major-2.json",
+                    "priv/conformance/selector-float-zero/cases/grant-signing-input/major-3.json",
+                    "priv/conformance/selector-float-zero/index.json",
+                    "priv/conformance/selector-float-zero/profile.json",
+                    "priv/conformance/selector-float-zero/revision.json",
+                    "priv/conformance/strict-ed25519/cases/anchored-export/anchored-export-01.json",
+                    "priv/conformance/strict-ed25519/cases/anchored-export/anchored-export-02.json",
+                    "priv/conformance/strict-ed25519/cases/boundary-anchor/boundary-anchor-01.json",
+                    "priv/conformance/strict-ed25519/cases/boundary-anchor/boundary-anchor-02.json",
+                    "priv/conformance/strict-ed25519/cases/ca1/assertion.json",
+                    "priv/conformance/strict-ed25519/cases/differential/differential-01.json",
+                    "priv/conformance/strict-ed25519/cases/differential/differential-02.json",
+                    "priv/conformance/strict-ed25519/cases/differential/differential-03.json",
+                    "priv/conformance/strict-ed25519/cases/differential/differential-04.json",
+                    "priv/conformance/strict-ed25519/cases/differential/differential-05.json",
+                    "priv/conformance/strict-ed25519/cases/differential/differential-06.json",
+                    "priv/conformance/strict-ed25519/cases/differential/differential-07.json",
+                    "priv/conformance/strict-ed25519/cases/differential/differential-08.json",
+                    "priv/conformance/strict-ed25519/cases/envelope/envelope-01.json",
+                    "priv/conformance/strict-ed25519/cases/envelope/envelope-02.json",
+                    "priv/conformance/strict-ed25519/cases/envelope/envelope-03.json",
+                    "priv/conformance/strict-ed25519/cases/envelope/envelope-04.json",
+                    "priv/conformance/strict-ed25519/cases/grant-verify/grant-verify-01.json",
+                    "priv/conformance/strict-ed25519/cases/grant-verify/grant-verify-02.json",
+                    "priv/conformance/strict-ed25519/cases/jcs-utf8/bom-preservation.json",
+                    "priv/conformance/strict-ed25519/cases/jcs-utf8/envelope.json",
+                    "priv/conformance/strict-ed25519/cases/jcs-utf8/invalid-sequences.json",
+                    "priv/conformance/strict-ed25519/cases/jcs-utf8/jcs-encode.json",
+                    "priv/conformance/strict-ed25519/cases/jcs-utf8/request-digest.json",
+                    "priv/conformance/strict-ed25519/cases/jwk/decode-public.json",
+                    "priv/conformance/strict-ed25519/cases/jwk/encode-public.json",
+                    "priv/conformance/strict-ed25519/cases/jwk/public-key-thumbprint-raw.json",
+                    "priv/conformance/strict-ed25519/cases/jwk/thumbprint-preimage.json",
+                    "priv/conformance/strict-ed25519/cases/jwk/thumbprint-raw.json",
+                    "priv/conformance/strict-ed25519/cases/jwk/thumbprint.json",
+                    "priv/conformance/strict-ed25519/cases/key-acceptance/acceptable-public-key.json",
+                    "priv/conformance/strict-ed25519/cases/key-acceptance/torsion-free.json",
+                    "priv/conformance/strict-ed25519/cases/key-transition/key-transition-01.json",
+                    "priv/conformance/strict-ed25519/cases/key-transition/key-transition-02.json",
+                    "priv/conformance/strict-ed25519/cases/key-transition/key-transition-03.json",
+                    "priv/conformance/strict-ed25519/cases/key-transition/key-transition-04.json",
+                    "priv/conformance/strict-ed25519/cases/loopback/holder-01.json",
+                    "priv/conformance/strict-ed25519/cases/loopback/holder-02.json",
+                    "priv/conformance/strict-ed25519/cases/primitive/key-only-forgeries.json",
+                    "priv/conformance/strict-ed25519/cases/primitive/verify-strict.json",
+                    "priv/conformance/strict-ed25519/cases/ra1/attestation-01.json",
+                    "priv/conformance/strict-ed25519/cases/ra1/attestation-02.json",
+                    "priv/conformance/strict-ed25519/cases/taming/speccheck.json",
+                    "priv/conformance/strict-ed25519/index.json",
+                    "priv/conformance/strict-ed25519/profile.json",
+                    "priv/conformance/strict-ed25519/revision.json",
+                    "priv/conformance/string-or-uri/cases/content-assertion/ipvfuture.json",
+                    "priv/conformance/string-or-uri/cases/grant-decode/ipvfuture.json",
+                    "priv/conformance/string-or-uri/cases/role-attestation/ipvfuture.json",
+                    "priv/conformance/string-or-uri/index.json",
                     "priv/conformance/string-or-uri/profile.json",
                     "priv/conformance/string-or-uri/revision.json",
-                    "priv/conformance/v1/schemas/conformance-case.schema.json",
-                    "priv/conformance/v1/schemas/corpus-index.schema.json",
-                    "priv/conformance/v1/schemas/grant-payload.schema.json",
-                    "priv/conformance/v1/schemas/grant-header.schema.json",
-                    "priv/conformance/v1/schemas/anchored-export-header.schema.json",
-                    "priv/conformance/v1/schemas/boundary-anchor-header.schema.json",
-                    "priv/conformance/v1/schemas/boundary-anchor-payload.schema.json",
-                    "priv/conformance/v1/schemas/consumption-row.schema.json",
-                    "priv/conformance/v1/schemas/json-value.schema.json",
-                    "priv/conformance/v1/schemas/key-transition-payload.schema.json",
-                    "priv/conformance/v1/schemas/proof-header.schema.json",
-                    "priv/conformance/v1/schemas/proof-payload.schema.json",
-                    "priv/conformance/v1/schemas/public-okp-jwk.schema.json",
-                    "priv/conformance/v1/schemas/selector.schema.json",
-                    "priv/conformance/v1/vectors/chain-semantic-edge.json",
-                    "priv/conformance/v1/vectors/consumption-chain-archive.json",
-                    "priv/conformance/v1/vectors/grant-holder-proof.json",
-                    "priv/conformance/v1/vectors/manifest.json",
                     "priv/conformance/v1/corpus/cases/anchored-export/encode.json",
                     "priv/conformance/v1/corpus/cases/anchored-export/verify.json",
                     "priv/conformance/v1/corpus/cases/assemble-compact/assemble.json",
@@ -259,6 +622,24 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
                     "priv/conformance/v1/corpus/cases/uri/normalize.json",
                     "priv/conformance/v1/corpus/index.json",
                     "priv/conformance/v1/corpus/revision.json",
+                    "priv/conformance/v1/schemas/anchored-export-header.schema.json",
+                    "priv/conformance/v1/schemas/boundary-anchor-header.schema.json",
+                    "priv/conformance/v1/schemas/boundary-anchor-payload.schema.json",
+                    "priv/conformance/v1/schemas/conformance-case.schema.json",
+                    "priv/conformance/v1/schemas/consumption-row.schema.json",
+                    "priv/conformance/v1/schemas/corpus-index.schema.json",
+                    "priv/conformance/v1/schemas/grant-header.schema.json",
+                    "priv/conformance/v1/schemas/grant-payload.schema.json",
+                    "priv/conformance/v1/schemas/json-value.schema.json",
+                    "priv/conformance/v1/schemas/key-transition-payload.schema.json",
+                    "priv/conformance/v1/schemas/proof-header.schema.json",
+                    "priv/conformance/v1/schemas/proof-payload.schema.json",
+                    "priv/conformance/v1/schemas/public-okp-jwk.schema.json",
+                    "priv/conformance/v1/schemas/selector.schema.json",
+                    "priv/conformance/v1/vectors/chain-semantic-edge.json",
+                    "priv/conformance/v1/vectors/consumption-chain-archive.json",
+                    "priv/conformance/v1/vectors/grant-holder-proof.json",
+                    "priv/conformance/v1/vectors/manifest.json",
                     "priv/conformance/v2/corpus/cases/anchored-export/encode.json",
                     "priv/conformance/v2/corpus/cases/anchored-export/verify.json",
                     "priv/conformance/v2/corpus/cases/assemble-compact/assemble.json",
@@ -323,143 +704,48 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
                     "priv/conformance/v3/corpus/cases/uri/normalize.json",
                     "priv/conformance/v3/corpus/index.json",
                     "priv/conformance/v3/corpus/revision.json",
-                    "lib/bounded_authority_protocol/v3.ex",
-                    "lib/bounded_authority_protocol/v3/anchor_facts.ex",
-                    "lib/bounded_authority_protocol/v3/anchored_export_codec.ex",
-                    "lib/bounded_authority_protocol/v3/anchored_export_facts.ex",
-                    "lib/bounded_authority_protocol/v3/boundary_anchor_codec.ex",
-                    "lib/bounded_authority_protocol/v3/chain_facts.ex",
-                    "lib/bounded_authority_protocol/v3/compact_jws.ex",
-                    "lib/bounded_authority_protocol/v3/consumption_chain.ex",
-                    "lib/bounded_authority_protocol/v3/context_validation.ex",
-                    "lib/bounded_authority_protocol/v3/decoded_grant.ex",
-                    "lib/bounded_authority_protocol/v3/decoded_proof.ex",
-                    "lib/bounded_authority_protocol/v3/ec_jwk.ex",
-                    "lib/bounded_authority_protocol/v3/envelope_facts.ex",
-                    "lib/bounded_authority_protocol/v3/es256.ex",
-                    "lib/bounded_authority_protocol/v3/grant.ex",
-                    "lib/bounded_authority_protocol/v3/grant_facts.ex",
-                    "lib/bounded_authority_protocol/v3/key_transition_codec.ex",
-                    "lib/bounded_authority_protocol/v3/key_transition_facts.ex",
-                    "lib/bounded_authority_protocol/v3/operation.ex",
-                    "lib/bounded_authority_protocol/v3/proof.ex",
-                    "lib/bounded_authority_protocol/v3/request_digest.ex",
-                    "lib/bounded_authority_protocol/v3/runtime.ex",
-                    "lib/bounded_authority_protocol/v3/selector.ex",
-                    "spec/diagnostic-rendering.md",
-                    "spec/bap-v3.md",
+                    "priv/conformance/verdict-digests.json",
+                    "spec/bap-action-approval-v1.md",
+                    "spec/bap-approval-document.md",
+                    "spec/bap-budget-assertion.md",
+                    "spec/bap-budget-window-v1.md",
+                    "spec/bap-consumption-record.md",
+                    "spec/bap-content-assertion-es256-v1.md",
+                    "spec/bap-content-assertion-v1.md",
+                    "spec/bap-cross-surface.md",
+                    "spec/bap-delegated-grant.md",
+                    "spec/bap-detached-artifact.md",
+                    "spec/bap-effect-statement.md",
+                    "spec/bap-evidence-archive.md",
+                    "spec/bap-holder-admission.md",
+                    "spec/bap-holder-custody-attestation-v1.md",
+                    "spec/bap-host-projection.md",
+                    "spec/bap-local-loopback-http-v1.md",
+                    "spec/bap-offline-chain.md",
+                    "spec/bap-offline-grant.md",
+                    "spec/bap-permission-answer.md",
+                    "spec/bap-role-attestation-v1.md",
+                    "spec/bap-session-bounds.md",
+                    "spec/bap-signed-response-http-v1.md",
+                    "spec/bap-tool-call-artifact.md",
                     "spec/bap-v1.md",
                     "spec/bap-v2.md",
-                    "spec/bap-local-loopback-http-v1.md",
-                    "spec/bap-role-attestation-v1.md",
-                    "documentation/topics/implementers/content-assertion-requirement-map.md",
-                    "lib/bounded_authority_protocol/content_assertion/v1.ex",
-                    "lib/bounded_authority_protocol/content_assertion/v1/codec.ex",
-                    "lib/bounded_authority_protocol/content_assertion/v1/content_assertion.ex",
-                    "lib/bounded_authority_protocol/content_assertion/v1/content_assertion_facts.ex",
-                    "lib/bounded_authority_protocol/content_assertion/v1/decoded_content_assertion.ex",
-                    "lib/bounded_authority_protocol/content_assertion/v1/expected_content_assertion.ex",
-                    "lib/bounded_authority_protocol/content_assertion/v1/succession.ex",
-                    "priv/conformance/attestation-profiles/content-assertion/v1/assertion-structure-cases.json",
-                    "priv/conformance/attestation-profiles/content-assertion/v1/assertion-verification-cases.json",
-                    "priv/conformance/attestation-profiles/content-assertion/v1/content-base.raw",
-                    "priv/conformance/attestation-profiles/content-assertion/v1/content-maximum.raw",
-                    "priv/conformance/attestation-profiles/content-assertion/v1/content-over-limit.raw",
-                    "priv/conformance/attestation-profiles/content-assertion/v1/digest-cases.json",
-                    "priv/conformance/attestation-profiles/content-assertion/v1/index.json",
-                    "priv/conformance/attestation-profiles/content-assertion/v1/profile.json",
-                    "priv/conformance/attestation-profiles/content-assertion/v1/successor-cases.json",
-                    "spec/bap-content-assertion-v1.md",
-                    "lib/bounded_authority_protocol/action_approval/v1.ex",
-                    "lib/bounded_authority_protocol/action_approval/v1/record.ex",
-                    "lib/bounded_authority_protocol/action_approval/v1/record_codec.ex",
-                    "lib/bounded_authority_protocol/action_approval/v1/verified_approval_facts.ex",
-                    "lib/bounded_authority_protocol/content_assertion/es256/v1.ex",
-                    "lib/bounded_authority_protocol/content_assertion/es256/v1/content_assertion.ex",
-                    "lib/bounded_authority_protocol/content_assertion/es256/v1/content_assertion_facts.ex",
-                    "lib/bounded_authority_protocol/content_assertion/es256/v1/decoded_content_assertion.ex",
-                    "lib/bounded_authority_protocol/content_assertion/es256/v1/expected_content_assertion.ex",
-                    "lib/bounded_authority_protocol/content_assertion/es256/v1/succession.ex",
-                    "spec/bap-action-approval-v1.md",
-                    "spec/bap-holder-custody-attestation-v1.md",
-                    "spec/bap-content-assertion-es256-v1.md",
-                    "spec/profiles/bap-action-approval-v1.descriptor.json",
-                    "priv/conformance/strict-ed25519/cases/anchored-export/anchored-export-01.json",
-                    "priv/conformance/strict-ed25519/cases/anchored-export/anchored-export-02.json",
-                    "priv/conformance/strict-ed25519/cases/boundary-anchor/boundary-anchor-01.json",
-                    "priv/conformance/strict-ed25519/cases/boundary-anchor/boundary-anchor-02.json",
-                    "priv/conformance/strict-ed25519/cases/ca1/assertion.json",
-                    "priv/conformance/strict-ed25519/cases/differential/differential-01.json",
-                    "priv/conformance/strict-ed25519/cases/differential/differential-02.json",
-                    "priv/conformance/strict-ed25519/cases/differential/differential-03.json",
-                    "priv/conformance/strict-ed25519/cases/differential/differential-04.json",
-                    "priv/conformance/strict-ed25519/cases/differential/differential-05.json",
-                    "priv/conformance/strict-ed25519/cases/differential/differential-06.json",
-                    "priv/conformance/strict-ed25519/cases/differential/differential-07.json",
-                    "priv/conformance/strict-ed25519/cases/differential/differential-08.json",
-                    "priv/conformance/strict-ed25519/cases/envelope/envelope-01.json",
-                    "priv/conformance/strict-ed25519/cases/envelope/envelope-02.json",
-                    "priv/conformance/strict-ed25519/cases/envelope/envelope-03.json",
-                    "priv/conformance/strict-ed25519/cases/envelope/envelope-04.json",
-                    "priv/conformance/strict-ed25519/cases/grant-verify/grant-verify-01.json",
-                    "priv/conformance/strict-ed25519/cases/grant-verify/grant-verify-02.json",
-                    "priv/conformance/strict-ed25519/cases/jcs-utf8/bom-preservation.json",
-                    "priv/conformance/strict-ed25519/cases/jcs-utf8/envelope.json",
-                    "priv/conformance/strict-ed25519/cases/jcs-utf8/invalid-sequences.json",
-                    "priv/conformance/strict-ed25519/cases/jcs-utf8/jcs-encode.json",
-                    "priv/conformance/strict-ed25519/cases/jcs-utf8/request-digest.json",
-                    "priv/conformance/strict-ed25519/cases/jwk/decode-public.json",
-                    "priv/conformance/strict-ed25519/cases/jwk/encode-public.json",
-                    "priv/conformance/strict-ed25519/cases/jwk/public-key-thumbprint-raw.json",
-                    "priv/conformance/strict-ed25519/cases/jwk/thumbprint-preimage.json",
-                    "priv/conformance/strict-ed25519/cases/jwk/thumbprint-raw.json",
-                    "priv/conformance/strict-ed25519/cases/jwk/thumbprint.json",
-                    "priv/conformance/strict-ed25519/cases/key-acceptance/acceptable-public-key.json",
-                    "priv/conformance/strict-ed25519/cases/key-acceptance/torsion-free.json",
-                    "priv/conformance/strict-ed25519/cases/key-transition/key-transition-01.json",
-                    "priv/conformance/strict-ed25519/cases/key-transition/key-transition-02.json",
-                    "priv/conformance/strict-ed25519/cases/key-transition/key-transition-03.json",
-                    "priv/conformance/strict-ed25519/cases/key-transition/key-transition-04.json",
-                    "priv/conformance/strict-ed25519/cases/loopback/holder-01.json",
-                    "priv/conformance/strict-ed25519/cases/loopback/holder-02.json",
-                    "priv/conformance/strict-ed25519/cases/primitive/key-only-forgeries.json",
-                    "priv/conformance/strict-ed25519/cases/primitive/verify-strict.json",
-                    "priv/conformance/strict-ed25519/cases/ra1/attestation-01.json",
-                    "priv/conformance/strict-ed25519/cases/ra1/attestation-02.json",
-                    "priv/conformance/strict-ed25519/cases/taming/speccheck.json",
-                    "priv/conformance/strict-ed25519/index.json",
-                    "priv/conformance/strict-ed25519/profile.json",
-                    "priv/conformance/strict-ed25519/revision.json",
-                    "priv/conformance/producer-canonicality/cases/ed25519-assemble/assemble.json",
-                    "priv/conformance/producer-canonicality/cases/ed25519-export-encode/encode.json",
-                    "priv/conformance/producer-canonicality/cases/es256-assemble/assemble.json",
-                    "priv/conformance/producer-canonicality/cases/es256-export-encode/encode.json",
-                    "priv/conformance/producer-canonicality/index.json",
-                    "priv/conformance/producer-canonicality/profile.json",
-                    "priv/conformance/producer-canonicality/revision.json",
-                    "priv/conformance/selector-float-zero/cases/envelope/major-1.json",
-                    "priv/conformance/selector-float-zero/cases/envelope/major-2.json",
-                    "priv/conformance/selector-float-zero/cases/envelope/major-3.json",
-                    "priv/conformance/selector-float-zero/cases/grant-decode/major-1.json",
-                    "priv/conformance/selector-float-zero/cases/grant-decode/major-2.json",
-                    "priv/conformance/selector-float-zero/cases/grant-decode/major-3.json",
-                    "priv/conformance/selector-float-zero/cases/grant-signing-input/major-1.json",
-                    "priv/conformance/selector-float-zero/cases/grant-signing-input/major-2.json",
-                    "priv/conformance/selector-float-zero/cases/grant-signing-input/major-3.json",
-                    "priv/conformance/selector-float-zero/index.json",
-                    "priv/conformance/selector-float-zero/profile.json",
-                    "priv/conformance/selector-float-zero/revision.json",
+                    "spec/bap-v3.md",
+                    "spec/cddl/bap-approval-document.cddl",
+                    "spec/cddl/bap-evidence-archive.cddl",
                     "spec/cddl/bap-v1.cddl",
+                    "spec/diagnostic-rendering.md",
                     "spec/facts/baseline-v1.json",
                     "spec/facts/baseline-v2.json",
                     "spec/facts/baseline-v3.json",
+                    "spec/facts/coverage-v1.json",
+                    "spec/facts/requirement-statements-v1.json",
                     "spec/formal/FINDINGS.md",
                     "spec/formal/README.md",
                     "spec/formal/attacker-model.md",
                     "spec/formal/expected-summary.txt",
                     "spec/formal/proverif/bap-core.pv",
-                    "spec/facts/coverage-v1.json",
-                    "spec/facts/requirement-statements-v1.json",
+                    "spec/profiles/bap-action-approval-v1.descriptor.json",
                     "spec/tools/build_examples.exs",
                     "spec/tools/extract_facts.exs",
                     "spec/tools/render_derived.exs",
@@ -474,6 +760,7 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
     scratch_root = unique_tmp_root!()
     package_root = Path.join(scratch_root, "package")
     consumer_root = Path.join(scratch_root, "consumer")
+    source_wasm = wasm_manifest!(source_root)
 
     try do
       archive_path = archive!(argv, source_root, scratch_root)
@@ -481,6 +768,7 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
       Hex.Tar.unpack!(archive_path, package_root)
 
       check_exact_files!(package_root)
+      check_wasm_package!(package_root, source_root, source_wasm)
       check_source_bytes!(package_root, source_root)
       check_metadata!(package_root)
       compile_package!(package_root)
@@ -566,7 +854,7 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
     root =
       Path.join(
         System.tmp_dir!(),
-        "bounded-authority-package.#{System.unique_integer([:positive])}"
+        "bounded-authority-package.#{System.pid()}.#{System.unique_integer([:positive])}"
       )
 
     case File.mkdir(root) do
@@ -591,6 +879,33 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
           "unexpected=#{inspect(unexpected)}"
       )
     end
+  end
+
+  defp wasm_manifest!(root) do
+    @expected_files
+    |> Enum.filter(&String.starts_with?(&1, "priv/wasm-verifier/"))
+    |> Enum.sort()
+    |> Enum.map(fn relative ->
+      path = Path.join(root, relative)
+
+      unless File.lstat!(path).type == :regular,
+        do: fail!("nonregular WASM resource: " <> relative)
+
+      digest = :crypto.hash(:sha256, File.read!(path)) |> Base.encode16(case: :lower)
+      {relative, digest}
+    end)
+  end
+
+  defp check_wasm_package!(package_root, source_root, expected) do
+    unless wasm_manifest!(package_root) == expected,
+      do: fail!("unpacked WASM resource bytes differ from the source bundle")
+
+    run!(
+      "elixir",
+      [Path.join(source_root, "scripts/check_wasm_verifier.exs"), "--package-root", package_root],
+      source_root,
+      []
+    )
   end
 
   # Every packed source file is byte-identical to this checkout, so the archive is this commit.
@@ -671,6 +986,7 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
 
   defp compile_consumer!(consumer_root, package_root, source_root) do
     File.mkdir_p!(Path.join(consumer_root, "lib"))
+    wasm_manifest = wasm_manifest!(package_root)
 
     fixture =
       source_root
@@ -723,6 +1039,32 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
         @proof #{inspect(fixture["proof"]["compact"])}
         @chain_case #{inspect(chain_case, limit: :infinity, printable_limit: :infinity)}
         @genesis_chain #{inspect(genesis_chain, limit: :infinity, printable_limit: :infinity)}
+        @wasm_manifest #{inspect(wasm_manifest, limit: :infinity, printable_limit: :infinity)}
+
+        def wasm_resources_contract? do
+          priv = :bounded_authority_protocol |> :code.priv_dir() |> to_string()
+          actual = wasm_resource_files!(Path.join(priv, "wasm-verifier"), "priv/wasm-verifier") |> Enum.sort()
+          unless actual == @wasm_manifest, do: raise("installed WASM resource census/bytes differ from unpacked package")
+          true
+        end
+
+        defp wasm_resource_files!(path, relative) do
+          case File.lstat!(path).type do
+            :directory ->
+              unless Enum.any?(@wasm_manifest, fn {name, _} -> String.starts_with?(name, relative <> "/") end),
+                do: raise("unexpected installed WASM directory: " <> relative)
+              Enum.flat_map(File.ls!(path), fn name ->
+                wasm_resource_files!(Path.join(path, name), relative <> "/" <> name)
+              end)
+            :regular ->
+              unless List.keymember?(@wasm_manifest, relative, 0),
+                do: raise("unexpected installed WASM file: " <> relative)
+              digest = :crypto.hash(:sha256, File.read!(path)) |> Base.encode16(case: :lower)
+              [{relative, digest}]
+            _ ->
+              raise("nonregular/symlink installed WASM resource: " <> relative)
+          end
+        end
 
         def package_contract? do
           header =
@@ -763,6 +1105,250 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
                {:ok, facts} <- BoundedAuthorityProtocol.ContentAssertion.V1.verify_assertion(compact, expected),
                {:error, :invalid} <- BoundedAuthorityProtocol.ContentAssertion.V1.verify_assertion(compact, %{expected | content_digest: <<0::256>>}) do
             facts.verification == :signature_and_window and facts.trust == :not_evaluated
+          else
+            _ -> false
+          end
+        end
+
+        def signed_response_contract? do
+          root = Path.join(:code.priv_dir(:bounded_authority_protocol), "conformance/attestation-profiles/signed-response-http/v1")
+          profile = root |> Path.join("profile.json") |> File.read!() |> :json.decode()
+          cases = root |> Path.join("response-structure-cases.json") |> File.read!() |> :json.decode()
+          compact = Enum.find(cases, &(&1["id"] == "valid-baseline"))["compact"]
+          key = profile["responders"]["primary"]
+          values = profile["expected"]
+          content = File.read!(Path.join(root, profile["content"]["path"]))
+          expected = struct!(BoundedAuthorityProtocol.SignedResponse.V1.ExpectedSignedResponse,
+            issuer: values["issuer"], audience: values["audience"], status: values["status"],
+            request_digest: b64!(values["request_digest"]), context_digest: b64!(values["context_digest"]),
+            content: content, bounds: %{},
+            responder: struct!(BoundedAuthorityProtocol.V1.HistoricalPublicKey,
+              key_id: key["key_id"], public_key: b64!(key["public_key"]),
+              valid_from: key["valid_from"], valid_before: key["valid_before"])
+          )
+          with {:ok, digest} <- BoundedAuthorityProtocol.SignedResponse.V1.body_digest(content, %{}),
+               true <- digest == b64!(profile["content"]["body_digest"]),
+               {:ok, facts} <- BoundedAuthorityProtocol.SignedResponse.V1.verify_response(compact, expected),
+               {:error, :invalid} <- BoundedAuthorityProtocol.SignedResponse.V1.verify_response(compact, %{expected | content: content <> " "}) do
+            facts.verification == :signature_and_binding and facts.trust == :not_evaluated
+          else
+            _ -> false
+          end
+        end
+
+        def budget_window_contract? do
+          root = Path.join(:code.priv_dir(:bounded_authority_protocol), "conformance/attestation-profiles/budget-window/v1")
+          profile = root |> Path.join("profile.json") |> File.read!() |> :json.decode()
+          cases = root |> Path.join("attestation-structure-cases.json") |> File.read!() |> :json.decode()
+          compact = Enum.find(cases, &(&1["id"] == "valid-baseline"))["compact"]
+          key = profile["attestors"]["primary"]
+          values = profile["expected"]
+          grant = profile["grants"]["v2"]["grant"]
+          expected = struct!(BoundedAuthorityProtocol.BudgetWindow.V1.ExpectedBudgetWindow,
+            issuer: values["issuer"], audience: values["audience"], budget: values["budget"], unit: values["unit"],
+            grant_digest: b64!(values["grant_digest"]), min_seq: values["min_seq"], max_age: values["max_age"],
+            now: values["now"], bounds: %{},
+            attestor: struct!(BoundedAuthorityProtocol.V1.HistoricalPublicKey,
+              key_id: key["key_id"], public_key: b64!(key["public_key"]),
+              valid_from: key["valid_from"], valid_before: key["valid_before"])
+          )
+          with {:ok, digest} <- BoundedAuthorityProtocol.BudgetWindow.V1.grant_digest(grant, %{}),
+               true <- digest == expected.grant_digest,
+               {:ok, facts} <- BoundedAuthorityProtocol.BudgetWindow.V1.verify_attestation(compact, expected),
+               {:ok, 0} <- BoundedAuthorityProtocol.BudgetWindow.V1.allotment_headroom(facts, facts.allot),
+               {:error, :exceeded} <- BoundedAuthorityProtocol.BudgetWindow.V1.allotment_headroom(facts, facts.allot + 1),
+               {:error, :invalid} <- BoundedAuthorityProtocol.BudgetWindow.V1.verify_attestation(compact, %{expected | min_seq: facts.seq + 1}) do
+            facts.verification == :signature_and_window and facts.trust == :not_evaluated
+          else
+            _ -> false
+          end
+        end
+
+        def session_bounds_contract? do
+          alias BoundedAuthorityProtocol.SessionBounds, as: SB
+          alias BoundedAuthorityProtocol.Conformance.{Corpus, Runner}
+          root = Path.join(:code.priv_dir(:bounded_authority_protocol), "conformance/attestation-profiles/session-bounds")
+          files = Map.new(File.ls!(root), fn name -> {name, File.read!(Path.join(root, name))} end)
+          {:ok, corpus} = Corpus.load_session_bounds(files)
+          true = Enum.all?(Runner.run(corpus), fn {_, rows} -> Enum.all?(rows, & &1.agree) end)
+          policy = %SB.SandboxBounds{file_system_roots: [%{"path" => "/work", "mode" => "read"}], command_patterns: [], network_destinations: [], publication: nil}
+          context = %SB.SessionContext{working_directory: "/work/project", roots: [%{"path" => "/work", "mode" => "read"}], tool_servers: [], bounds: %{}}
+          {:ok, bytes} = SB.canonical_bounds(policy, %{})
+          {:ok, digest} = SB.bounds_digest(policy, %{})
+          byte_size(bytes) > 0 and byte_size(digest) == 32 and SB.within_bounds?(policy, context) and
+            not SB.within_bounds?(policy, %{context | working_directory: "/workspace"})
+        end
+
+        def permission_answer_contract? do
+          alias BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer, as: Answer
+          alias BoundedAuthorityProtocol.Conformance.{Corpus, Runner}
+          alias BoundedAuthorityProtocol.V1.{Json, TrustedIssuer}
+          root = Path.join(:code.priv_dir(:bounded_authority_protocol), "conformance/application-profiles/permission-answer")
+          files = Map.new(File.ls!(root), fn name -> {name, File.read!(Path.join(root, name))} end)
+          {:ok, corpus} = Corpus.load_permission_answer(files)
+          true = Enum.all?(Runner.run(corpus), fn {_, rows} -> Enum.all?(rows, & &1.agree) end)
+          profile = :json.decode(files["profile.json"])
+          [row | _] = :json.decode(files["proof-cases-1.json"])
+          e = profile["expected"]
+          {:ok, arguments} = Json.decode(IO.iodata_to_binary(:json.encode(e["request"]["cast_arguments"])), %{})
+          request = %Answer.Request{operation: e["request"]["operation"], cast_arguments: arguments, session_id: e["request"]["session_id"]}
+          expected = %Answer.ExpectedAnswer{trusted_issuer: %TrustedIssuer{key_id: profile["issuer"]["key_id"], public_key: b64!(profile["issuer"]["public_key"])}, issuer: e["issuer"], audience: e["audience"], invocation_id: e["invocation_id"], request: request, allowed_options: e["allowed_options"], evaluation_time: e["evaluation_time"], clock_skew: e["clock_skew"], proof_max_age: e["proof_max_age"], nonce: :not_required, bounds: %{}}
+          envelope = %Answer.Envelope{grant: profile["grant_compact"], proof: row["compact"], selected_option: "allow"}
+          with {:ok, digest} <- Answer.request_digest(request, %{}),
+               {:ok, facts} <- Answer.check_envelope(envelope, expected),
+               {:ok, decoded} <- Answer.decode_proof(envelope.proof, %{}),
+               proof = %Answer.Proof{holder_public_key: b64!(profile["holder_public_key"]), grant_compact: envelope.grant, proof_id: decoded.proof_id, invocation_id: decoded.invocation_id, issued_at: decoded.issued_at, nonce: nil, request: request, selected_option: "allow"},
+               {:ok, input} <- Answer.proof_signing_input(proof, %{}),
+               [_, _, signature] = String.split(envelope.proof, "."),
+               {:ok, compact} <- Answer.assemble_compact(input, b64!(signature), %{}),
+               {:ok, ^compact} <- Answer.assemble_compact(input, b64!(signature)),
+               {:error, :invalid} <- Answer.check_envelope(%{envelope | selected_option: "once"}, expected) do
+            compact == envelope.proof and digest == facts.request_digest and
+              facts.authorization == :not_evaluated and decoded.verification == :not_evaluated
+          else
+            _ -> false
+          end
+        end
+
+        def recovery_contract? do
+          alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact, as: Artifact
+          alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.{ExpectedArtifact, IngestionRecord, RetainedPointer, RecoveryContext, RecoveryMembers}
+          alias BoundedAuthorityProtocol.V1.{Credentials, TrustedIssuer}
+          root = Path.join(:code.priv_dir(:bounded_authority_protocol), "conformance/application-profiles/detached-artifact-digests")
+          arrivals = root |> Path.join("arrivals-1.json") |> File.read!() |> :json.decode()
+          cases = root |> Path.join("recovery-cases-1.json") |> File.read!() |> :json.decode()
+          row = Enum.find(cases, &(&1["id"] == "null"))
+          arrival = Enum.find(arrivals, &(&1["id"] == row["arrival_id"]))
+          e = arrival["expected"]
+          expected = %ExpectedArtifact{trusted_issuer: %TrustedIssuer{key_id: e["trusted_issuer"]["key_id"], public_key: b64!(e["trusted_issuer"]["public_key"])}, issuer: e["issuer"], audience: e["audience"], invocation_id: e["invocation_id"], operation: e["operation"], cast_arguments: :null, artifact_digest: b64!(e["artifact_digest"]), artifact_format: e["artifact_format"], evaluation_time: e["evaluation_time"], clock_skew: e["clock_skew"], proof_max_age: e["proof_max_age"], nonce: :not_required, bounds: %{}}
+          context = %RecoveryContext{authority_scope: row["context"]["authority_scope"], caller_identity: row["context"]["caller_identity"], cast_arguments: :null}
+          with true <- e["cast_arguments"] === :null,
+               {:ok, facts} <- Artifact.check_envelope(%Credentials{grant: arrival["grant_compact"], proof: arrival["proof_compact"]}, expected),
+               members = %RecoveryMembers{authority_scope: context.authority_scope, caller_identity: context.caller_identity, invocation_id: facts.invocation_id, grant_hash: facts.grant_hash, artifact_digest: facts.artifact_digest, artifact_format: facts.artifact_format, operation: facts.operation, cast_arguments: :null},
+               {:ok, fingerprint} <- Artifact.recovery_fingerprint(members, %{}),
+               {:ok, ^fingerprint} <- Artifact.recovery_fingerprint_for_facts(facts, context, %{}),
+               true <- fingerprint == b64!(row["expected"]["fingerprint_base64url"]),
+               {:error, :invalid} <- Artifact.recovery_fingerprint_for_facts(facts, %{context | cast_arguments: {:integer, 1}}, %{}) do
+            ingestion_cases = root |> Path.join("ingestion-cases-16.json") |> File.read!() |> :json.decode()
+            ingestion_ok = Enum.all?(["arrival-null-arrival-bytes", "arrival-null-arrival-pointer"], fn id ->
+              vector = Enum.find(ingestion_cases, &(&1["id"] == id))
+              input = vector["input"]["record"]
+              retained = input["retention"]
+              retention = case retained["tag"] do
+                "bytes_digest" -> {:bytes_digest, b64!(retained["digest"])}
+                "immutable_pointer" -> {:immutable_pointer, %RetainedPointer{location: retained["location"], generation: retained["generation"]}}
+              end
+              record = %IngestionRecord{record_id: input["record_id"], evaluation_time: input["evaluation_time"], retention: retention}
+              with {:ok, digest} <- Artifact.ingestion_reference_digest(facts, record, %{}),
+                   true <- digest == b64!(vector["expected"]["material"]["digest_base64url"]),
+                   {:error, :invalid} <- Artifact.ingestion_reference_digest(facts, %{record | record_id: ""}, %{}),
+                   {:error, :invalid} <- Artifact.ingestion_reference_digest(facts, record, %{integer_magnitude: 1}) do
+                byte_size(digest) == 32
+              else
+                _ -> false
+              end
+            end)
+            byte_size(fingerprint) == 32 and facts.authorization == :not_evaluated and ingestion_ok
+          else
+            _ -> raise "packaged recovery resource/API contract failed"
+          end
+        end
+
+        def tool_call_contract? do
+          alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact, as: Artifact
+          alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ToolCall
+          alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ToolCall.ToolCallContext
+
+          root = Path.join(:code.priv_dir(:bounded_authority_protocol), "conformance/application-profiles/tool-call-artifact")
+          index_bytes = File.read!(Path.join(root, "index.json"))
+          true = Base.encode16(:crypto.hash(:sha256, index_bytes), case: :lower) == "962f445cc63b6c5df912817bbba8e2d8d9b59c8e432444836a291d9a0fb17dd5"
+          index = :json.decode(index_bytes)
+          true = index["case_count"] == 745 and index["valid_count"] == 111
+          true = length(index["files"]) == 2
+
+          files = Map.new(index["files"], fn description ->
+            name = description["path"]
+            true = name in ["cases.json", "raw-frames.bin"]
+            content = File.read!(Path.join(root, name))
+            true = byte_size(content) == description["bytes"]
+            true = Base.encode16(:crypto.hash(:sha256, content), case: :lower) == description["sha256"]
+            {name, content}
+          end)
+
+          true = Enum.sort(Map.keys(files)) == ["cases.json", "raw-frames.bin"]
+          %{"cases" => cases} = :json.decode(files["cases.json"])
+          true = length(cases) == 745
+          vector = Enum.find(cases, &(&1["id"] == "CallToolRequestParams-positive"))
+          invalid = Enum.find(cases, &(&1["id"] == "CallToolRequestParams-extra"))
+          expected = vector["expected"]
+          configured = vector["context"]
+          context = %ToolCallContext{
+            artifact_format: configured["artifact_format"], operation: configured["operation"],
+            required_capabilities: configured["required_capabilities"],
+            transit_metadata_keys: configured["transit_metadata_keys"]
+          }
+          received = binary_part(files["raw-frames.bin"], vector["raw_offset"], vector["raw_bytes"])
+          rejected = binary_part(files["raw-frames.bin"], invalid["raw_offset"], invalid["raw_bytes"])
+
+          with true <- expected["verdict"] == "valid" and invalid["expected"]["verdict"] == "invalid",
+               {:ok, prepared} <- ToolCall.prepare(received, context, %{}),
+               true <- prepared.artifact == b64!(expected["artifact_base64url"]),
+               {:ok, digest} <- Artifact.artifact_digest(prepared.artifact, %{}),
+               true <- digest == prepared.artifact_digest and digest == b64!(expected["artifact_digest_base64url"]),
+               {:ok, {:object, dispatch}} <- BoundedAuthorityProtocol.V1.Json.decode(prepared.artifact, %{}),
+               true <- prepared.dispatch_parameters == {:object, dispatch},
+               {:error, :invalid} <- ToolCall.prepare(rejected, context, %{}),
+               {:error, :invalid} <- ToolCall.prepare(received, %{context | operation: "different"}, %{}) do
+            arguments = case List.keyfind(dispatch, "arguments", 0) do
+              nil -> {:object, []}
+              {"arguments", value} -> value
+            end
+
+            prepared.cast_arguments == arguments and prepared.verification == :not_evaluated and
+              prepared.artifact_format == context.artifact_format and prepared.operation == context.operation and
+              prepared.credentials.grant == expected["grant"] and prepared.credentials.proof == expected["proof"] and
+              not List.keymember?(dispatch, "_meta", 0)
+          else
+            _ -> false
+          end
+        end
+
+        def query_projection_contract? do
+          alias BoundedAuthorityProtocol.QueryProjection, as: QP
+          alias BoundedAuthorityProtocol.QueryProjection.NormalizedQuery
+          alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact
+          root = Path.join(:code.priv_dir(:bounded_authority_protocol), "conformance/application-profiles/query-projection")
+          bytes = File.read!(Path.join(root, "index.json"))
+          true = Base.encode16(:crypto.hash(:sha256, bytes), case: :lower) == "c1d5798a67ac9e6e7cfb1b57b02fcf1990d83119c46199d7f863fbc744267cec"
+          index = :json.decode(bytes)
+          true = index["case_count"] == 152 and index["relation_count"] == 31 and index["engine_origin_count"] == 8
+          true = length(index["files"]) == 7
+          files = Map.new(index["files"], fn description ->
+            name = description["path"]
+            true = name in ~w(projection-cases-a.json projection-cases-b.json projection-cases-c.json projection-cases-d.json projection-cases-e.json projection-cases-f.json relations.json)
+            content = File.read!(Path.join(root, name))
+            true = byte_size(content) == description["bytes"]
+            true = Base.encode16(:crypto.hash(:sha256, content), case: :lower) == description["sha256"]
+            {name, content}
+          end)
+          true = map_size(files) == 7
+          %{"cases" => cases} = :json.decode(files["projection-cases-a.json"])
+          vector = Enum.find(cases, &(&1["id"] == "empty-collections"))
+          expected = vector["expected"]
+          query = %NormalizedQuery{resource: "resource", field: "field", arguments: {:object, []},
+            filter: {:array, [{:string, "true"}]}, selections: {:array, []}, sort: {:array, []}, page: {:object, []}}
+          with {:ok, projected} <- QP.project(query, %{}),
+               {:ok, artifact} <- QP.artifact(projected, %{}),
+               true <- artifact == b64!(Enum.join(expected["artifact_base64url_chunks"])),
+               {:ok, decoded} <- QP.decode(artifact, %{}),
+               {:ok, ^artifact} <- QP.artifact(decoded, %{}),
+               {:ok, digest} <- BoundedAuthorityProtocol.V2.request_digest("query", decoded, %{}),
+               true <- digest == expected["configured_request"]["digest_base64url"],
+               {:ok, artifact_digest} <- DetachedArtifact.artifact_digest(artifact, %{}),
+               true <- artifact_digest == b64!(expected["artifact_digest_base64url"]),
+               {:error, :invalid} <- QP.decode(artifact <> " ", %{}),
+               {:error, :invalid} <- QP.project(Map.put(query, :unexpected, :null), %{}) do
+            true
           else
             _ -> false
           end
@@ -1041,8 +1627,16 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
     # happens. Tasks are separated by `+` (the comma form is deprecated).
     check_code =
       "unless BoundedAuthorityProtocolConsumer.package_contract?() and " <>
+        "BoundedAuthorityProtocolConsumer.wasm_resources_contract?() and " <>
         "BoundedAuthorityProtocolConsumer.decoder_contract?() and " <>
         "BoundedAuthorityProtocolConsumer.content_assertion_contract?() and " <>
+        "BoundedAuthorityProtocolConsumer.signed_response_contract?() and " <>
+        "BoundedAuthorityProtocolConsumer.budget_window_contract?() and " <>
+        "BoundedAuthorityProtocolConsumer.session_bounds_contract?() and " <>
+        "BoundedAuthorityProtocolConsumer.permission_answer_contract?() and " <>
+        "BoundedAuthorityProtocolConsumer.recovery_contract?() and " <>
+        "BoundedAuthorityProtocolConsumer.tool_call_contract?() and " <>
+        "BoundedAuthorityProtocolConsumer.query_projection_contract?() and " <>
         "BoundedAuthorityProtocolConsumer.grant_proof_contract?() and " <>
         "BoundedAuthorityProtocolConsumer.chain_archive_contract?() do " <>
         "System.halt(1) end"
@@ -1061,7 +1655,7 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
       [{"MIX_ENV", "dev"}]
     )
 
-    # BAP-05 published-set sufficiency: build the packaged escript and run it against the
+    # Published-set sufficiency: build the packaged escript and run it against the
     # PACKAGED corpus (inside the unpacked archive), proving the published set alone verifies.
     # The earlier compile pass leaves a linked priv in _build; a later mix pass that
     # recompiles must REMOVE that link, which Windows refuses ("not owner"). Wiping the
@@ -1130,7 +1724,10 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
           {node, counts}
       end)
 
-    expected_counts = Map.new(expected_calls, &{&1, 2})
+    expected_counts = %{
+      {[:BoundedAuthorityProtocol, :V1, :Base64Url], :decode, 2} => 2,
+      {[:BoundedAuthorityProtocol, :V1, :Json], :decode, 2} => 3
+    }
 
     unless actual_calls == expected_counts do
       fail!(

@@ -2,6 +2,9 @@ defmodule BoundedAuthorityProtocol.ApiExamplesTest do
   use ExUnit.Case, async: false
 
   @modules [
+    BoundedAuthorityProtocol.ApprovalDocument,
+    BoundedAuthorityProtocol.EffectStatement,
+    BoundedAuthorityProtocol.EvidenceArchive,
     BoundedAuthorityProtocol.V1,
     BoundedAuthorityProtocol.V1.Selector,
     BoundedAuthorityProtocol.V2,
@@ -23,7 +26,21 @@ defmodule BoundedAuthorityProtocol.ApiExamplesTest do
     BoundedAuthorityProtocol.ContentAssertion.V1,
     BoundedAuthorityProtocol.ContentAssertion.ES256.V1,
     BoundedAuthorityProtocol.ActionApproval.V1,
-    BoundedAuthorityProtocol.Conformance.Cli
+    BoundedAuthorityProtocol.Conformance.Cli,
+    BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact,
+    BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ConsumptionRecord,
+    BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ToolCall,
+    BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer,
+    BoundedAuthorityProtocol.BudgetAssertion,
+    BoundedAuthorityProtocol.BudgetWindow.V1,
+    BoundedAuthorityProtocol.Conformance,
+    BoundedAuthorityProtocol.Delegation,
+    BoundedAuthorityProtocol.HolderAdmission,
+    BoundedAuthorityProtocol.HostProjection,
+    BoundedAuthorityProtocol.OfflineGrant,
+    BoundedAuthorityProtocol.QueryProjection,
+    BoundedAuthorityProtocol.SessionBounds,
+    BoundedAuthorityProtocol.SignedResponse.V1
   ]
 
   for module <- @modules do

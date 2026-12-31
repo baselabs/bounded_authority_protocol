@@ -43,13 +43,13 @@ PYTHON = [
     ),
     (
         "json_alg.py",
-        "    if not _lexeme_magnitude_within(text, MAX_INT):",
+        '    if not _lexeme_magnitude_within(text, _unwrap(bounds_resolve(ctx.bounds, "integer_magnitude"))):',
         "    if False:",
         "test_integer_magnitude_over_bound",
     ),
     (
         "json_alg.py",
-        "        if not _lexeme_magnitude_within(text, MAX_FLOAT):",
+        '        if not _lexeme_magnitude_within(\n            text, _unwrap(bounds_resolve(ctx.bounds, "float_magnitude"))\n        ):',
         "        if False:",
         "test_float_magnitude_checked_on_raw_lexeme_not_lossy_conversion",
     ),

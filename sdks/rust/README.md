@@ -17,33 +17,31 @@ private-key access or custody and reads no clock.
 
 Its behavior is defined by the specifications ([v1](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v1.md),
 [v2](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v2.md), [v3](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v3.md), and the sibling profiles under
-[`spec/`](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/)) and the certified conformance corpora; source comments cite
-the tracked normative specifications and independent conformance corpora.
+[`spec/`](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/)) and the certified conformance corpora.
 
 ## Status
 
 **Not published.** The crate is not on crates.io; the name `bounded-authority-protocol` is the
-one it will use, and any crate of that name there is not ours until this page says otherwise. It moves to its own repository when it is first published
-with its self-contained tests and corpus inputs. Until then, depend on
-a checkout of this repository.
+one it will use, and any crate of that name there is not ours until this page says otherwise.
+Depend on a checkout of this repository.
 
 - Rust **1.88** or later (`rust-version` in `Cargo.toml`; `rust-toolchain.toml` pins 1.88.0 for
-  development and CI).
+  development).
 - Runtime dependencies: `ed25519-dalek` 3.0 (default features off), `p256` 0.14 (ECDSA only, for
   contract-major 3 and ES256 content assertions), `sha2` 0.11 and `ryu-js` 1.0. `zeroize` is a transitive dependency. See the
   [deployment notes](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/rust-sdk.md) for the full tree and its `unsafe` use.
 - `#![forbid(unsafe_code)]` covers this crate's own source.
-- **Erratum 3 (producer canonicality) is implemented.** Compact assembly and anchored-export encoding for every profile refuse a signature no
+- **Producer canonicality (erratum 3).** Compact assembly and anchored-export encoding for every profile refuse a signature no
   conforming signer emits under spec/bap-v1.md §16 and spec/bap-v3.md §3.2. The certified
   `bap-producer-canonicality/1` corpus (75 cases) runs with this SDK's conformance suite.
-- **Erratum 6 (selector float zero) is implemented.** Grant decode on every contract-major
+- **Selector float zero (erratum 6).** Grant decode on every contract-major
   rejects an `equals` value or `one_of` member holding a float-tagged zero at any depth, of any
   sign or spelling (range bounds and inert `all` members are unchanged), and the grant producer
   refuses any float-tagged integral selector value (spec/bap-v1.md §12,
   REQ1-SIGNING-integral-float-selector; spec/bap-v2.md §4; spec/bap-v3.md §4). The certified `bap-selector-float-zero/1` corpus (161 cases) runs with this SDK's
   conformance suite.
 
-The unpublished SDK ships the committed `Cargo.lock`; CI audits that exact resolved set.
+The SDK ships its `Cargo.lock`.
 The dependency MSRVs top out at Rust 1.88 (`sha2` 0.11.1). Use `--locked` when building or
 testing this checkout. A consuming application maintains and audits its own lockfile.
 
@@ -51,7 +49,7 @@ testing this checkout. A consuming application maintains and audits its own lock
 
 Start from an empty directory and choose either the [complete path manifest or the
 complete Git manifest](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/rust-sdk.md#not-published-yet), both pinned to a
-selected full source commit. CI executes both installs as independent consumer projects.
+selected full source commit.
 
 ## Quickstart
 
@@ -204,6 +202,11 @@ returns `Vec<u8>`, `resolve_bounds` returns `Bounds`, and `Bounds::maximum` retu
 `Debug` matches the specified diagnostic rendering (for example, `#BoundedAuthorityProtocol.V1.GrantFacts<redacted>` ), including alternate formatting and nested Results. Each contract-major retains its `V1`, `V2`
 , or `V3` namespace; sibling facts include `RoleAttestation.V1`, `ContentAssertion.V1`, `ContentAssertion.ES256.V1`, and `ActionApproval.V1`. Read individual fields explicitly when needed.
 
+**Decoded diagnostics.** `GrantDecoded` includes ordered `operations`; `ProofDecoded` includes
+`version` and `holder_public_key` and redacts its optional nonce in `Debug`.
+`DecodedContentAssertion` renders fully redacted. No decoded type implements serde serialization.
+Read named fields explicitly.
+
 ## Action approval
 
 Use `approval_record::encode_record` to produce canonical record bytes and
@@ -222,6 +225,32 @@ The `content_assertion_es256` module also verifies standalone ES256 assertions o
 content with an explicitly supplied P-256 public key. Its successor verifier authenticates both
 compacts under the ES256 profile.
 
+## Other profiles
+
+Each profile below has its own artifact type and its own verifier. Choose one from trusted host
+configuration; a verifier refuses every other profile's bytes. The guides use Elixir, and the
+functions here take the same inputs.
+
+| Profile | Module and main functions | Read |
+|---|---|---|
+| Detached artifact | `detached_artifact`: `check_detached_artifact_envelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/detached-artifact.md) |
+| Tool call | `tool_call_artifact`: `prepare` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/tool-call-artifact.md) |
+| Query projection | `query_projection`: `project`, `artifact` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/query-projection.md) |
+| Consumption record | `consumption_record`: `check` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/detached-artifact.md) |
+| Permission answer | `permission_answer`: `check_envelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/permission-answer.md) |
+| Session bounds | `session_bounds`: `check_bounds_statement`, `check_session_proof` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/session-bounds.md) |
+| Delegated grant | `delegation`: `check_chain`, `check_envelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/delegation.md) |
+| Offline grant | `offline_grant`: `verify_grant`, `check_envelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/offline-grant.md) |
+| Offline chain | `v1`: `check_offline_chain`, `verify_offline_anchored_export` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/offline-chain.md) |
+| Budget assertion | `budget_assertion`: `verify`, `headroom` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/budget-assertion.md) |
+| Budget window | `budget_window`: `verify_budget_window`, `allotment_headroom` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/budget-assertion.md) |
+| Signed response | `signed_response`: `verify_signed_response` | [specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-signed-response-http-v1.md) |
+| Approval document and answer | `approval_document`: `decode`, `verify_answer` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/approve-a-grant-with-a-passkey.md) |
+| Effect statement | `effect_statement`: `verify` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/approve-a-grant-with-a-passkey.md) |
+
+Every verifier returns facts or one refusal without a reason. Your service still reserves replay,
+checks revocation, counts use and decides whether to act.
+
 ## Strict Ed25519
 
 Every Ed25519 signature check goes through one function (`ed25519::verify`, internal) that
@@ -236,11 +265,10 @@ revocation comparison. The action-approval facade admits the caller's snapshot b
 
 ## Conformance
 
-`conformance/priv/conformance/` bundles byte-identical copies of ten corpora from the Hex
-package's `priv/conformance/` tree, along with schemas and focused vectors. Its
-`verdict-digests.json` contains the Hex manifest entries for those ten corpora.
+`conformance/priv/conformance/` holds byte-identical copies of the corpora in this table from the
+Hex package's `priv/conformance/` tree, along with schemas and focused vectors. Its
+`verdict-digests.json` contains the package's manifest entries for those corpora.
 Copying the SDK directory alone is sufficient to run the certified suite.
-The manifest was introduced in 1.1.0.
 
 | Corpus | Cases |
 |---|---:|
@@ -252,6 +280,20 @@ The manifest was introduced in 1.1.0.
 | Selector float zero | 161 |
 | Strict Ed25519 | 2,410 |
 | StringOrURI identifiers | 24 |
+| Detached artifact | 118 (112 proof, 6 digest) |
+| Tool call | 745 |
+| Permission answer | 115 (96 proof, 19 digest) |
+| Session bounds | 287 |
+| Budget window | 205 |
+| Signed response | 206 (193 response, 13 body digest) |
+| Approval document | 170 |
+| Effect statement | 24 |
+
+The tree also holds the query projection, delegated grant, offline grant, offline chain, budget
+assertion and consumption record corpora.
+
+The detached artifact index has SHA-256
+`537491e8b64d44ee091dceb17c41c55c83f0e7879e6e73be49d1f72c46b171d3`.
 
 Each runner pins its index, hashes every indexed file, including `.raw` inputs, and rejects
 extra or missing files, duplicate IDs, and skipped cases. It records computed outcomes,
@@ -262,8 +304,8 @@ Outcome projections and index ordering are specified in the
 
 The contract-major runners also retain their public-key import censuses.
 
-The ES256 content-assertion (223 cases) and action-approval (331 cases) corpora ship in Hex
-1.5.0. The Rust source-checkout suite reads them alongside the ten standalone corpora.
+The ES256 content-assertion (223 cases) and action-approval (331 cases) corpora ship in the
+Hex package. The Rust source-checkout suite reads them alongside the bundled corpora.
 
 `conformance_approval` reads them from the protocol checkout named by `BAP_CANDIDATE_SOURCE`,
 checks each frozen index and its verdict digest, and also checks the Elixir verdict digest for
@@ -283,19 +325,14 @@ The performance gate reports verification and snapshot admission separately at 5
 of 64 bytes and at the encoded record ceiling.
 
 The crate archive includes its tests and the complete input tree, including `.raw` sidecars.
-CI runs `cargo package`, unpacks the archive, and runs the full suite from the unpacked crate.
 
-The monorepo's distribution job copies only this SDK root into a temporary directory,
-runs its full suite, checks its package, and removes the temporary artifacts afterward.
-A corpus update replaces the standalone projection from the verified Hex unpack in one change;
-individual case edits are not a supported update path. These checks do not publish the SDK.
+Do not edit individual cases. A corpus update replaces the whole bundled tree.
 
 ## What this SDK does not do
 
 No I/O, filesystem, clock, randomness, network, environment, or process access in the library
 (`tools/purity_check.sh` enforces it for `src/`). No trust discovery, key custody, signing,
-replay reservation, revocation state, issuance, or authorization decisions. No registry-publish
-setup: a pre-commit hook and a CI job reject it here.
+replay reservation, revocation state, issuance, or authorization decisions.
 
 ## Development
 
@@ -310,9 +347,7 @@ Deployment notes, including AWS Lambda and PostgreSQL: see
 
 ## Migration from earlier source snapshots
 
-These SDKs are unpublished at version 0.1.0; there is no earlier supported registry major.
-When moving from an older source commit, apply these changes recorded in the monorepo
-[CHANGELOG](https://github.com/baselabs/bounded_authority_protocol/blob/main/CHANGELOG.md). The quickstart uses the current forms.
+When you move from an older source commit, apply these changes. The quickstart uses the current forms.
 
 | Earlier usage | Current usage |
 |---|---|
@@ -325,8 +360,3 @@ When moving from an older source commit, apply these changes recorded in the mon
 
 Apache-2.0, maintained by BaseLabs Holdings LLC. See [LICENSE](LICENSE) and [NOTICE](NOTICE),
 and [IPR.md](IPR.md) for contributions and use of the name.
-
-Decoded diagnostics match the specified inspection notation. `GrantDecoded` includes ordered
-`operations`; `ProofDecoded` includes `version` and `holder_public_key` and redacts its optional
-nonce in `Debug`. `DecodedContentAssertion` renders fully redacted. No decoded type implements
-serde serialization. Read named fields explicitly.

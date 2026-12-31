@@ -377,7 +377,7 @@ def _walk_annotation(annotation: object) -> None:
     """Fail fast at decoration time on any annotation form the gate cannot validate exactly."""
     if annotation is Any or annotation is object or annotation is type(None):
         return
-    if isinstance(annotation, type):
+    if get_origin(annotation) is None and isinstance(annotation, type):
         if annotation in _OPAQUE_ANNOTATIONS or annotation in (str, bytes, int, float, bool):
             return
         if is_dataclass(annotation) or issubclass(annotation, _Facts):
@@ -409,7 +409,7 @@ def _shape_ok(value: object, annotation: object) -> bool:
         return True
     if annotation is type(None):
         return value is None
-    if isinstance(annotation, type):
+    if get_origin(annotation) is None and isinstance(annotation, type):
         if annotation in _OPAQUE_ANNOTATIONS:
             return isinstance(value, annotation)
         if annotation is str:

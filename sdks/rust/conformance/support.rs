@@ -35,7 +35,28 @@ fn files(root: &Path) -> BTreeSet<String> {
     visit(root, root, &mut found);
     found
 }
+pub fn verdict(valid: bool) -> &'static str {
+    if valid {
+        "valid"
+    } else {
+        "invalid"
+    }
+}
+pub fn encode(bytes: &[u8]) -> String {
+    String::from_utf8(bap::base64url_encode(bytes)).unwrap()
+}
 pub fn outcome(case: &Value) -> Value {
+    if matches!(case["kind"].as_str(), Some("canonical" | "containment")) {
+        let mut value = json!({"verdict": case["expected"]});
+        if case["kind"] == "canonical" && case["expected"] == "valid" {
+            value["canonical"] = case["canonical"].clone();
+            value["digest"] = case["digest"].clone();
+        }
+        return value;
+    }
+    if case.get("canonical_request").is_some() {
+        return json!({"digest": case["digest"], "canonical_request": case["canonical_request"], "preimage": case["preimage"]});
+    }
     if let Some(expected) = case.get("expected") {
         return expected.clone();
     }
@@ -179,19 +200,22 @@ pub fn load_index(root: &Path, pin: &str) -> (Value, Vec<(String, Value)>) {
 impl Run {
     pub fn new(root: &Path, pin: &str) -> Self {
         let (index, cases) = load_index(root, pin);
-        let total = index["total_cases"].as_u64().unwrap_or_else(|| {
-            [
-                "uri_cases",
-                "proof_cases",
-                "attestation_cases",
-                "digest_cases",
-                "assertion_cases",
-                "successor_cases",
-            ]
-            .iter()
-            .map(|k| index[*k].as_u64().unwrap_or(0))
-            .sum()
-        });
+        let total = index["total_cases"]
+            .as_u64()
+            .or_else(|| index["case_count"].as_u64())
+            .unwrap_or_else(|| {
+                [
+                    "uri_cases",
+                    "proof_cases",
+                    "attestation_cases",
+                    "digest_cases",
+                    "assertion_cases",
+                    "successor_cases",
+                ]
+                .iter()
+                .map(|k| index[*k].as_u64().unwrap_or(0))
+                .sum()
+            });
         assert_eq!(cases.len() as u64, total, "total case count mismatch");
         Self {
             root: root.to_owned(),

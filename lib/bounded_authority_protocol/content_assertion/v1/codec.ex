@@ -42,6 +42,7 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1.Codec do
   @es_producer_fields Map.keys(EsAssertion.__struct__())
   @es_expected_fields Map.keys(ES256.ExpectedContentAssertion.__struct__())
   @expected_fields Map.keys(ExpectedContentAssertion.__struct__())
+  @facts_fields Map.keys(ContentAssertionFacts.__struct__())
   @input_fields Map.keys(SigningInput.__struct__())
   @key_fields Map.keys(HistoricalPublicKey.__struct__())
   @zero <<0::256>>
@@ -228,6 +229,24 @@ defmodule BoundedAuthorityProtocol.ContentAssertion.V1.Codec do
          :ok <- successor_relation(previous, next) do
       {:ok, succession(previous, next, suite)}
     end
+  end
+
+  # The lineage relation between two facts the caller retained from its own verifications. It does
+  # not establish their provenance; `verify_successor/5` authenticates both compacts instead.
+  def facts_successor(previous, next, limits) do
+    with {:ok, bounds} <- Bounds.coerce(limits),
+         true <- valid_facts?(previous, bounds) and valid_facts?(next, bounds) do
+      successor_relation(previous, next)
+    else
+      _failure -> {:error, :invalid}
+    end
+  end
+
+  defp valid_facts?(facts, bounds) do
+    shape?(facts, @facts_fields, ContentAssertionFacts) and facts.version == 1 and
+      facts.verification == :signature_and_window and facts.trust == :not_evaluated and
+      digest?(facts.digest) and digest?(facts.attestor_key_fingerprint) and
+      valid_claims?(facts, bounds)
   end
 
   defp succession(previous, next, :eddsa),

@@ -1,7 +1,7 @@
-# Protocol charter
+# Protocol scope and verification boundary
 
-This charter sets the protocol's scope and verification boundary for maintainers and
-implementers.
+This page states what the protocol covers, what the verifier does at each step, and what stays with
+the host. Read it before you implement a verifier or design a host integration.
 
 ## Related protocols
 
@@ -17,14 +17,12 @@ Define and deterministically verify the exact bytes for one issuer-bounded, hold
 invocation. The package returns cryptographic/contextual facts; operational authorization and live
 state remain outside it.
 
-## Standards posture
+## Profiles
 
-The protocol is on a standards track governed by the [standards track charter](../implementers/standards-track.md) and the [governance policy](governance.md): each
-closed wire profile is permanent and evolution happens above it through parallel contract-majors or byte-distinct sibling application proof profiles with their own
-protected type, API, media type, and corpus; the active suites are `BAP1-Ed25519-SHA256`, `BAP2-Ed25519-SHA256`, and `BAP3-ES256-SHA256`, each with its own
-normative specification and corpus. Post-quantum succession and cross-suite evidence attestation remain successor-major designs. Names for delegation (`ba_dlg`,
-`ba+cap-delegated` ), principal binding (`ba_obo`), and status checking are reserved in the [registries](../implementers/registries.md) with their designs decided;
-governance, errata, and deprecation policy are published. Nothing in that posture changes a byte, bound, or verdict of this charter's verification chain.
+Each wire profile is closed and permanent. The protocol grows by adding contract-majors or
+byte-distinct sibling profiles; see [protocol versions and evolution](protocol-versions.md) and the
+[governance policy](governance.md). The [registries](../implementers/registries.md) list the active
+suites, profiles, and reserved names.
 
 ## Verification chain
 
@@ -67,12 +65,8 @@ the following proof construction describes contract-major 1, not every active su
 Unknown versions, algorithms, headers, claims, selectors, duplicate keys, encodings, or
 over-limit structures fail closed. The verifier does not use `kid` to discover trust.
 
-A stateful authority may issue a separate, narrower current-v1 `ba+cap` to a new holder, but the
-resulting compact is an ordinary issuer-signed grant and carries no parent proof. Parent comparison,
-lineage, ancestor revocation, and fan-out policy remain online runtime responsibilities. The
-shipped profiles still reject `ba_dlg` and `ba+cap-delegated`; portable holder-signed delegation
-remains successor-major design work, charted in the
-[successor-major charter](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/project/successor-major-charter.md).
+A stateful authority may issue a separate, narrower `ba+cap` to a new holder. That compact is an
+ordinary issuer-signed grant and carries no proof of a parent.
 
 ## Holder proof
 
@@ -106,7 +100,7 @@ as an execution credential.
 
 ## Evidence verification
 
-BAP-04 chain/archive functions verify canonical row bytes, sequence, previous-link hashes,
+The chain and archive functions verify canonical row bytes, sequence, previous-link hashes,
 caller-supplied range boundaries, signed boundary anchors, authenticated historical-key rollover,
 complete archive framing/digest/EOF, and exact out-of-band object version. Historical keys and
 expected context are caller supplied; the package performs no lookup or current-key fallback.
@@ -115,3 +109,22 @@ Chain consistency does not certify deletion absence. A separately valid shortene
 archive fails only against the original expected boundaries. The package does not read storage,
 append rows, hold or select keys, create or submit anchors, submit witnesses, remove archives,
 certify retention, or decide operational authority.
+
+## Offline, budget and delegation profiles
+
+Four sibling profiles extend what a grant can state. Each has its own `typ` value, its own closed
+entry points and its own corpus, and none changes a verdict of an existing profile.
+
+- An offline grant (`ba+cap-offline`) carries issuer-signed limits for use while the issuer cannot
+  be reached.
+- A budget assertion (`ba+budget-assertion`) signs cumulative totals for one audience over the exact
+  bytes of a root grant.
+- A budget window (`ba+budget-window`) attests an allotment for one grant during one window.
+- A delegated grant (`ba+cap-delegated`) lets a holder sign a narrower grant for another holder. The
+  caller still supplies the trusted root key, and a holder key never becomes a root issuer. The
+  caller also supplies a fresh withdrawal list signed by the issuer.
+
+The host owns reservation, spending and settlement. The package reports what was signed.
+
+[Choosing a profile](../profiles/choosing-a-profile.md) lists the remaining sibling profiles, such as
+detached artifacts, agent sessions, passkey approvals and evidence archives.

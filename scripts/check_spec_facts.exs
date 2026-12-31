@@ -2,7 +2,7 @@ Code.require_file("../spec/tools/extract_facts.exs", __DIR__)
 Code.require_file("../tools/architecture_gate.exs", __DIR__)
 
 defmodule BoundedAuthorityProtocol.SpecFactsGate do
-  # Spec-facts gate (spec-decoupling L2). Proves the CURRENT authority's normative facts agree
+  # Spec-facts gate. Proves the CURRENT authority's normative facts agree
   # with the live implementation, the conformance corpus, and the requirement map, the drift
   # detector the whole migration rests on. Runs GREEN against the OLD authority today (that is
   # the point: the guards are proven against the world they protect before the authority swap);
@@ -376,7 +376,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
   end
 
   defp spec_req_ids do
-    spec_docs = ["spec/bap-v1.md", "documentation/topics/implementers/standards-track.md"]
+    spec_docs = ["spec/bap-v1.md", "documentation/topics/project/protocol-versions.md"]
 
     spec_docs
     |> Enum.flat_map(fn doc ->
@@ -560,7 +560,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
 
   # --- rule 7: IANA templates == registries.md ------------------------------------
   #
-  # BAP-12's acceptance criterion mechanized: the machine-readable IANA template sources must
+  # The machine-readable IANA template sources must
   # agree with documentation/topics/implementers/registries.md EXACTLY (names, statuses, purposes) in both directions.
   # Two documented allowsets cover rows that exist in registries.md without a template by
   # design: the claim `ba_obo` (reserved, no IANA template; no wire presence) and the typ
@@ -760,7 +760,7 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
     files =
       @spec_docs ++
         [@map_path, @revision_path, @index_path] ++
-        ["#{Path.dirname(@map_path)}/standards-track.md", "spec/tools/extract_facts.exs"]
+        ["documentation/topics/project/protocol-versions.md", "spec/tools/extract_facts.exs"]
 
     untracked =
       Enum.reject(files, fn file ->
@@ -918,8 +918,8 @@ defmodule BoundedAuthorityProtocol.SpecFactsGate do
         end
       )
 
-    # registries.md: only the typ table is a facts-owned table at this landing; its anchor must
-    # sit directly above the table (rule 7 extends the registry sweep when the IANA templates land).
+    # registries.md: only the typ table is a facts-owned table; its anchor must
+    # sit directly above the table.
     typ_anchored =
       Regex.match?(
         ~r/<!-- facts:typ-values -->\n\n?\| Value \| Status \| Media type \| Purpose \|/,

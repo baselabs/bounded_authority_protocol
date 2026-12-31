@@ -32,7 +32,7 @@ defmodule BoundedAuthorityProtocol.V1.ExpectedChain do
   ]
   defstruct @enforce_keys
 
-  @typedoc "Caller boundaries for the façade's `check_chain/2` (for example `BoundedAuthorityProtocol.V1.check_chain/2`)."
+  @typedoc "Caller boundaries for `check_chain/2` (for example `BoundedAuthorityProtocol.V1.check_chain/2`)."
   @type t :: %__MODULE__{
           chain_id: binary(),
           first_sequence: pos_integer(),

@@ -1,0 +1,390 @@
+<!-- livebook:{"persist_outputs":true} -->
+
+# Ranges and artifact workflows
+
+Use this notebook to sign and verify requests over exact artifact bytes, tool calls and queries.
+
+```elixir
+Mix.install([{:bounded_authority_protocol, "== 2.1.0"}])
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+:ok
+```
+
+## Before you run
+
+Download this `.livemd` file, open it in [Livebook](https://livebook.dev), and choose
+**Open → Import from file**, then **Run all**. Use a [supported Elixir and Erlang/OTP toolchain](../../topics/reference/compatibility.md)
+with access to Hex. All keys are ephemeral and generated here; the package receives only public
+keys and signatures. No secrets or external services are needed.
+
+[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.1.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Fartifact-workflows.livemd).
+
+See [Choose a profile](../../topics/profiles/choosing-a-profile.md) first. The
+[HTTP walkthrough](bap-walkthrough.livemd) covers majors 1 and 3. This notebook covers
+major 2 and the artifact helpers. The displayed outputs are checked by the test suite.
+
+## 1. Issue a major-2 grant with a range
+
+The package has three contract-majors. This notebook uses contract-major 2 for its Ed25519 range
+selectors.
+The verifier supplies its own trusted key, time, audience and request context. In production,
+issuance and signing happen behind your custody boundary; the
+[companion signer](https://github.com/baselabs/bounded_authority_report_adapter) covers holder-side signing.
+
+```elixir
+alias BoundedAuthorityProtocol.V1
+alias BoundedAuthorityProtocol.V2
+alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact, as: Artifact
+
+{issuer_public, issuer_private} = :crypto.generate_key(:eddsa, :ed25519)
+{holder_public, holder_private} = :crypto.generate_key(:eddsa, :ed25519)
+{:ok, holder_jwk} = V1.Jwk.encode_public(holder_public, %{})
+{:ok, encoded_thumbprint} = V1.Jwk.thumbprint(holder_jwk, %{})
+{:ok, holder_thumbprint} = Base.url_decode64(encoded_thumbprint, padding: false)
+now = 1_800_000_100
+limits = %{artifact_bytes: 65_536}
+
+sign = fn input, private_key ->
+  :crypto.sign(:eddsa, :none, input.message, [private_key, :ed25519])
+end
+
+grant = %V2.Grant{
+  key_id: "issuer-1",
+  issuer: "https://issuer.example",
+  grant_id: "urn:example:grant:artifact-1",
+  audiences: ["https://records.example"],
+  issued_at: now - 100,
+  not_before: now - 100,
+  expires_at: now + 3600,
+  holder_thumbprint: holder_thumbprint,
+  operations: [
+    %V2.Operation{name: "record_measurement", selectors: [{:lte, ["celsius"], {:integer, 25}}]},
+    %V2.Operation{name: "query", selectors: [:all]}
+  ]
+}
+
+{:ok, grant_input} = V2.grant_signing_input(grant, limits)
+
+{:ok, grant_compact} =
+  V2.assemble_compact(grant_input, sign.(grant_input, issuer_private), limits)
+
+trusted = %V1.TrustedIssuer{key_id: grant.key_id, public_key: issuer_public}
+
+{:ok, grant_facts} =
+  V2.verify_grant(grant_compact, trusted, %V1.ExpectedGrant{
+    issuer: grant.issuer,
+    audience: "https://records.example",
+    evaluation_time: now,
+    clock_skew: 0,
+    bounds: limits
+  })
+
+{grant_facts.version, grant_facts.authorization, V1.decode_grant(grant_compact, limits)}
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+{2, :not_evaluated, {:error, :invalid}}
+```
+
+## 2. Sign and verify the exact received artifact
+
+For this demonstration the host-defined format is UTF-8 JSON with the tagged argument
+projection returned by `V1.Json.decode/2`. Sender and receiver agree on that format out of band.
+Neither the media type nor the expected arguments come from an untrusted credential.
+
+```elixir
+artifact = ~s({"celsius":21})
+{:ok, arguments} = V1.Json.decode(artifact, limits)
+{:ok, digest} = Artifact.artifact_digest(artifact, limits)
+{:ok, digest_state} = Artifact.artifact_digest_init(limits)
+{:ok, digest_state} = Artifact.artifact_digest_update(digest_state, artifact)
+{:ok, ^digest} = Artifact.artifact_digest_final(digest_state)
+
+proof = %Artifact.Proof{
+  holder_public_key: holder_public,
+  proof_id: "urn:example:proof:artifact-1",
+  issued_at: now,
+  nonce: nil,
+  invocation_id: "123e4567-e89b-42d3-a456-426614174000",
+  operation: "record_measurement",
+  grant_compact: grant_compact,
+  cast_arguments: arguments,
+  artifact_digest: digest,
+  artifact_format: "urn:example:measurement-json:v1"
+}
+
+{:ok, proof_input} = Artifact.proof_signing_input(proof, limits)
+
+{:ok, proof_compact} =
+  Artifact.assemble_compact(proof_input, sign.(proof_input, holder_private), limits)
+
+credentials = %V1.Credentials{grant: grant_compact, proof: proof_compact}
+
+expected = %Artifact.ExpectedArtifact{
+  trusted_issuer: trusted,
+  issuer: "https://issuer.example",
+  audience: "https://records.example",
+  invocation_id: "123e4567-e89b-42d3-a456-426614174000",
+  operation: "record_measurement",
+  cast_arguments: arguments,
+  artifact_digest: digest,
+  artifact_format: "urn:example:measurement-json:v1",
+  evaluation_time: now,
+  clock_skew: 0,
+  proof_max_age: 300,
+  nonce: :not_required,
+  bounds: limits
+}
+
+{:ok, facts} = Artifact.check_envelope(credentials, expected)
+{:ok, changed_digest} = Artifact.artifact_digest(artifact <> "\n", limits)
+
+{
+  facts.authorization,
+  Artifact.check_envelope(credentials, %{expected | artifact_digest: changed_digest}),
+  Artifact.artifact_digest(artifact, %{artifact_bytes: 1})
+}
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+{:not_evaluated, {:error, :invalid}, {:error, :invalid}}
+```
+
+## 3. Recovery identity and ingestion evidence
+
+A new proof can still represent the same submitted work. Recovery identity excludes the proof
+ID, signature and issuance time. An ingestion commitment records the particular verified arrival.
+These are pure digests: this cell does not persist, reserve replay or perform an effect.
+
+```elixir
+context = %Artifact.RecoveryContext{
+  authority_scope: "urn:example:scope:measurements",
+  caller_identity: "urn:example:caller:sensor-1",
+  cast_arguments: arguments
+}
+
+{:ok, recovery} = Artifact.recovery_fingerprint_for_facts(facts, context, limits)
+
+members = %Artifact.RecoveryMembers{
+  authority_scope: context.authority_scope,
+  caller_identity: context.caller_identity,
+  invocation_id: expected.invocation_id,
+  grant_hash: :crypto.hash(:sha256, grant_compact),
+  artifact_digest: digest,
+  artifact_format: expected.artifact_format,
+  operation: expected.operation,
+  cast_arguments: arguments
+}
+
+{:ok, ^recovery} = Artifact.recovery_fingerprint(members, limits)
+renewed_proof = %{proof | proof_id: "urn:example:proof:artifact-2", issued_at: now + 1}
+{:ok, renewed_input} = Artifact.proof_signing_input(renewed_proof, limits)
+
+{:ok, renewed_compact} =
+  Artifact.assemble_compact(renewed_input, sign.(renewed_input, holder_private), limits)
+
+{:ok, renewed_facts} =
+  Artifact.check_envelope(%{credentials | proof: renewed_compact}, %{
+    expected
+    | evaluation_time: now + 1
+  })
+
+{:ok, renewed_recovery} = Artifact.recovery_fingerprint_for_facts(renewed_facts, context, limits)
+
+record = %Artifact.IngestionRecord{
+  record_id: "urn:example:arrival:1",
+  evaluation_time: now,
+  retention: {:bytes_digest, digest}
+}
+
+{:ok, reference} = Artifact.ingestion_reference_digest(facts, record, limits)
+{:ok, renewed_reference} = Artifact.ingestion_reference_digest(renewed_facts, record, limits)
+
+{byte_size(recovery), recovery == renewed_recovery, reference != renewed_reference}
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+{32, true, true}
+```
+
+The host supplies the actual saved arrival time, stores the received bytes or an immutable
+pointer, and applies durable uniqueness and live policy before an effect. Reissuing the grant
+changes recovery identity; it does not grant permission to repeat an already completed effect.
+
+## 4. Prepare and verify an MCP tool-call artifact
+
+This is the package-defined construction for MCP revision `2026-07-28`, not a live MCP peer
+or an official extension-acceptance test. Preparation is not verification. The carrier is
+excluded from the artifact so the holder can prepare, sign, and insert the final proof.
+Top-level transit metadata is excluded; nested argument metadata remains covered.
+
+```elixir
+alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ToolCall
+alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ToolCall.ToolCallContext
+
+carrier = "io.bounded-authority/capability-authorization"
+
+params = %{
+  "name" => "query",
+  "arguments" => %{"x" => 3.0},
+  "_meta" => %{
+    carrier => %{"grant" => grant_compact, "proof" => proof_compact},
+    "io.modelcontextprotocol/protocolVersion" => "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities" => %{}
+  }
+}
+
+encode_frame = fn parameters ->
+  :json.encode(%{"jsonrpc" => "2.0", "id" => 1, "method" => "tools/call", "params" => parameters})
+  |> IO.iodata_to_binary()
+end
+
+call_context = %ToolCallContext{
+  artifact_format: "io.bounded-authority/mcp-tool-call",
+  operation: "query",
+  required_capabilities: [],
+  transit_metadata_keys: []
+}
+
+{:ok, prepared} = ToolCall.prepare(encode_frame.(params), call_context, limits)
+
+tool_proof = %{
+  proof
+  | proof_id: "urn:example:proof:tool-1",
+    invocation_id: "123e4567-e89b-42d3-a456-426614174001",
+    operation: call_context.operation,
+    cast_arguments: prepared.cast_arguments,
+    artifact_digest: prepared.artifact_digest,
+    artifact_format: prepared.artifact_format
+}
+
+{:ok, tool_input} = Artifact.proof_signing_input(tool_proof, limits)
+
+{:ok, tool_compact} =
+  Artifact.assemble_compact(tool_input, sign.(tool_input, holder_private), limits)
+
+params = put_in(params, ["_meta", carrier], %{"grant" => grant_compact, "proof" => tool_compact})
+{:ok, received} = ToolCall.prepare(encode_frame.(params), call_context, limits)
+
+tool_expected = %{
+  expected
+  | invocation_id: "123e4567-e89b-42d3-a456-426614174001",
+    operation: call_context.operation,
+    cast_arguments: received.cast_arguments,
+    artifact_digest: received.artifact_digest,
+    artifact_format: call_context.artifact_format
+}
+
+{:ok, tool_facts} = Artifact.check_envelope(received.credentials, tool_expected)
+
+{
+  prepared.artifact == received.artifact,
+  received.verification,
+  tool_facts.authorization,
+  received.dispatch_parameters
+}
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+{true, :not_evaluated, :not_evaluated,
+ {:object, [{"arguments", {:object, [{"x", {:integer, 3}}]}}, {"name", {:string, "query"}}]}}
+```
+
+Only `received.dispatch_parameters` may reach the handler after the host's live checks. The
+canonical numeric argument is integer `3`; substituting the original parsed float changes
+what was verified. Changed input rounds require new proofs and invocation identities.
+
+## 5. Project an effective query
+
+The host's real query engine must first resolve aliases, variables, coercion and defaults.
+This cell starts at that documented boundary with a complete descriptor; it is not an engine
+adapter test. Query projection preserves schema-declared numeric types, unlike the MCP
+parameter construction above. The formats cannot be interchanged.
+
+```elixir
+alias BoundedAuthorityProtocol.QueryProjection
+alias BoundedAuthorityProtocol.QueryProjection.NormalizedQuery
+
+query = %NormalizedQuery{
+  resource: "records",
+  field: "search",
+  arguments: {:object, [{"threshold", {:float, 3.0}}]},
+  filter: {:array, [{:string, "true"}]},
+  selections: {:array, [{:array, [{:string, "id"}]}]},
+  sort: {:array, []},
+  page: {:object, []}
+}
+
+{:ok, projection} = QueryProjection.project(query, limits)
+{:ok, query_artifact} = QueryProjection.artifact(projection, limits)
+{:ok, ^projection} = QueryProjection.decode(query_artifact, limits)
+{:ok, query_digest} = Artifact.artifact_digest(query_artifact, limits)
+
+{:ok, changed_projection} =
+  QueryProjection.project(%{query | arguments: {:object, [{"threshold", {:integer, 3}}]}}, limits)
+
+{:ok, changed_query_artifact} = QueryProjection.artifact(changed_projection, limits)
+
+query_proof = %{
+  proof
+  | proof_id: "urn:example:proof:query-1",
+    invocation_id: "123e4567-e89b-42d3-a456-426614174002",
+    operation: "query",
+    cast_arguments: projection,
+    artifact_digest: query_digest,
+    artifact_format: "io.bounded-authority/query-projection"
+}
+
+{:ok, query_input} = Artifact.proof_signing_input(query_proof, limits)
+
+{:ok, query_compact} =
+  Artifact.assemble_compact(query_input, sign.(query_input, holder_private), limits)
+
+query_expected = %{
+  expected
+  | invocation_id: "123e4567-e89b-42d3-a456-426614174002",
+    operation: "query",
+    cast_arguments: projection,
+    artifact_digest: query_digest,
+    artifact_format: "io.bounded-authority/query-projection"
+}
+
+{:ok, query_facts} =
+  Artifact.check_envelope(%{credentials | proof: query_compact}, query_expected)
+
+{query_facts.authorization, query_artifact != changed_query_artifact,
+ QueryProjection.decode(query_artifact <> "\n", limits)}
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+{:not_evaluated, true, {:error, :invalid}}
+```
+
+The proof binds `query_digest`, format `io.bounded-authority/query-projection`, the host-configured
+operation, and `projection` as the typed arguments. Before
+execution, the receiver re-projects its real engine query and requires exact artifact equality.
+Server policy may narrow the query; a widening rewrite requires new verification.
+
+## Next steps
+
+- [Detached-artifact host guide](../../how-to/detached-artifact.md): streaming, recovery and retention.
+- [Tool-call host guide](../../how-to/tool-call-artifact.md): metadata limits and input rounds.
+- [Query host guide](../../how-to/query-projection.md): real-engine obligations and unsupported shapes.
+- [Companion signer](https://github.com/baselabs/bounded_authority_report_adapter): signing with your own key custody.
+
+Every successful result above remains non-authorizing. Trust discovery, live revocation,
+durable replay reservation and execution belong to the host.

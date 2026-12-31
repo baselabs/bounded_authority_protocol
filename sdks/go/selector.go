@@ -442,7 +442,7 @@ func validOperationName(name string, byteCeiling int) bool {
 		return false
 	}
 	for i := 0; i < len(name); i++ {
-		if name[i] < 0x21 || name[i] > 0x7e {
+		if name[i] < 0x20 || name[i] > 0x7e {
 			return false
 		}
 	}

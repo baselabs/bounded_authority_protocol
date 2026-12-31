@@ -2,9 +2,10 @@
 
 Document revision: rev 2 (2026-11-09: erratum 6; rev 1, 2026-09-21; errata 3 and 5 amend revision
 1 in place; see the [errata registry](../documentation/topics/project/errata.md)). Status: normative. Contract-major 3,
-suite `BAP3-ES256-SHA256`. This profile was activated under the
-[successor-major charter](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/project/successor-major-charter.md); the signature-suite bridge
-it realizes is specified by the [AP2 interop profile](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/proposals/ap2-interop-profile.md) §3.
+suite `BAP3-ES256-SHA256`. It uses
+ECDSA over P-256, specified in §3. See
+[protocol versions and evolution](../documentation/topics/project/protocol-versions.md) for how
+contract-majors relate.
 
 The v3 profile is a complete closed wire profile parallel to the frozen v1
 ([bap-v1.md](bap-v1.md)) and v2 ([bap-v2.md](bap-v2.md)) profiles. Conformance language, the

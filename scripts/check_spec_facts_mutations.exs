@@ -3,13 +3,13 @@ Code.require_file("mutation_gate_support.exs", __DIR__)
 defmodule BoundedAuthorityProtocol.SpecFactsMutationGate do
   alias BoundedAuthorityProtocol.MutationGateSupport
 
-  # Spec-facts mutation battery (spec-decoupling L2). Mirrors scripts/check_conformance_mutations.exs:
+  # Spec-facts mutation battery. Mirrors scripts/check_conformance_mutations.exs:
   # for each entry, isolate a scratch copy of the repo, apply exactly one source mutation at a
   # one-match anchor, run the targeted gate/test command, and raise `mutation survived` when a
   # check that should go red stays green. Baseline non-vacuity: the UNMUTATED command must run
   # green in a clean scratch first, so a deleted target cannot score as "caught".
   #
-  # The v2/v3 legs (2026-09-21) prove the successor-major baselines load-bearing: each was
+  # The v2/v3 legs prove the successor-major baselines load-bearing: each was
   # first applied to the real tree, observed RED naming `rule 1b (v2|v3)`, reverted, and
   # observed green before being wired here (the working-loop red proofs; this battery is the
   # repeatable form). `v3-separator-nul-byte` pins the cd42445 incident class: a literal NUL

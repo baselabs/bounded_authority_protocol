@@ -17,6 +17,7 @@ from bounded_authority_verifier.jcs import jcs_encode
 from bounded_authority_verifier.json_alg import JArray, JBool, JFloat, JInt, JNull, JObject, JString
 
 ROOT = Path(__file__).resolve().parents[1] / "conformance/priv/conformance"
+TEST_SUPPORT_ROOT = Path(__file__).resolve().parents[1] / "conformance/test_support"
 
 
 def require(condition, message):
@@ -51,6 +52,13 @@ def canonical(value):
 
 
 def outcome(case):
+    if case.get("kind") in ("canonical", "containment"):
+        value = {"verdict": case["expected"]}
+        if case["kind"] == "canonical" and case["expected"] == "valid":
+            value.update(canonical=case["canonical"], digest=case["digest"])
+        return value
+    if "canonical_request" in case:
+        return {key: case[key] for key in ("digest", "canonical_request", "preimage")}
     if "expected" in case:
         return case["expected"]
     if "valid" in case:
@@ -103,16 +111,19 @@ def integrity(root, pin):
     require(len(ids) == len(set(ids)), "duplicate case IDs")
     total = index.get(
         "total_cases",
-        sum(
-            index.get(k, 0)
-            for k in (
-                "uri_cases",
-                "proof_cases",
-                "attestation_cases",
-                "digest_cases",
-                "assertion_cases",
-                "successor_cases",
-            )
+        index.get(
+            "case_count",
+            sum(
+                index.get(k, 0)
+                for k in (
+                    "uri_cases",
+                    "proof_cases",
+                    "attestation_cases",
+                    "digest_cases",
+                    "assertion_cases",
+                    "successor_cases",
+                )
+            ),
         ),
     )
     require(len(cases) == total, "total case count mismatch")

@@ -4,32 +4,34 @@ Use these notes to install and deploy the Python verifier with its runtime depen
 check the deployed package against the certified corpora.
 
 The Python verifier SDK (`sdks/python/`, distribution `bounded-authority-protocol-verifier`, import package
-`bounded_authority_verifier`) is a pure, deterministic implementation of the BAP verification profiles:
-contract-majors 1, 2, and 3 plus the local-loopback, role-attestation, and content-assertion sibling profiles.
+`bounded_authority_verifier`) is a pure, deterministic implementation of the BAP verification profiles.
 It is a **verifier**: it returns redacted facts or a value-free rejection, never an authorization decision. The
 [SDK README](https://github.com/baselabs/bounded_authority_protocol/blob/main/sdks/python/README.md) has the
 quickstart and the full API list.
 
+Besides contract-majors 1, 2 and 3, it verifies local loopback requests, role attestations, content
+assertions, approvals, session and tool policies, permission answers, signed responses,
+[detached artifacts](detached-artifact.md), tool calls, query projections,
+[delegation chains](delegation.md), [offline grants](offline-grant.md),
+[offline chains](offline-chain.md) and [signed budgets](budget-assertion.md).
+
 ## Not published yet
 
 The package is not on PyPI, and any package of this name there is not ours until this page
-says otherwise. It moves to its own repository when it is first published.
+says otherwise.
 Start in an empty directory and use the [complete pinned install and executed
 quickstart](https://github.com/baselabs/bounded_authority_protocol/blob/main/sdks/python/README.md#install-from-a-pinned-source). It creates a virtual
 environment, installs the selected full Git commit and verifies a grant and proof before
 showing an argument-mismatch refusal. The source commit is the unpublished deployment identity.
 
-Erratum 3 (producer canonicality) is implemented: `assemble_compact`,
-`encode_anchored_export` (and their `v2` and `v3` forms), `assemble_local_loopback_http_compact`,
-`assemble_attestation_compact`, and `assemble_content_assertion_compact` refuse a non-canonical
-signature. No verification verdict changes. See the SDK README.
+Every function that assembles a compact or an archive refuses a signature that is not in canonical
+form, so the SDK cannot produce bytes that a verifier refuses for that reason.
 
 ## Runtime posture
 
-- Python 3.11 is the minimum. CI runs Python 3.11, 3.12, and 3.13.
+- Python 3.11 is the minimum. The suite runs on Python 3.11, 3.12, and 3.13.
 - One runtime dependency, `cryptography` `>= 50.0.0` (Ed25519 and ECDSA P-256). Nothing in the
-  runtime declaration forces that exact version on consumers. CI installs the committed
-  `uv.lock` (`cryptography` 50.0.2), then audits the 50.0.0 floor separately. Pin the version
+  runtime declaration forces that exact version on consumers. Pin the version
   you deploy.
 - Pure functions only: no clock, network, filesystem, or randomness in the library. Time,
   trusted keys, and expected context are explicit inputs.
@@ -77,12 +79,10 @@ Trust selection, replay reservation, and revocation belong to your service or a 
 authority runtime; the specification's verification-contract section states the boundary in
 normative terms.
 
-The ten standalone corpora at `conformance/priv/conformance/` run from a copied SDK root
-and its unpacked package. Source-checkout tests also verify ES256 content assertions and
-action approval against the pinned profile indexes. Holder custody is verified by the
-Elixir package. See the [verdict digest contract](../topics/implementers/corpus-verdict-digests.md).
+The SDK bundles the shared certified corpora at `conformance/priv/conformance/`. See the
+[verdict digest contract](../topics/implementers/corpus-verdict-digests.md) for how a run is checked.
 
 ## Migration
 
 Follow the [before/after source-snapshot migration](https://github.com/baselabs/bounded_authority_protocol/blob/main/sdks/python/README.md#migration-from-earlier-source-snapshots)
-before adopting a newer commit. There is no published earlier SDK major to migrate from.
+before adopting a newer commit.

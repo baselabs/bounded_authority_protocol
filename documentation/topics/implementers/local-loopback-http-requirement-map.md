@@ -2,14 +2,12 @@
 
 This map traces every normative `REQ-LLH1-*` requirement in
 [`spec/bap-local-loopback-http-v1.md`](../../../spec/bap-local-loopback-http-v1.md) to executable
-evidence or an explicit adoption or release obligation. The certified profile corpus is revision 1 at
+evidence or an explicit host obligation. The certified profile corpus is revision 1 at
 `priv/conformance/application-profiles/local-loopback-http/v1`.
 
-Current releases follow the package 1.x policy in [API stability](../reference/api-stability.md)
-and the [release-candidate contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/release-candidate-contract.md). A new sibling profile
-requires a minor release; this released profile keeps its bytes and verdicts except for a
-soundness repair meeting the published governance conditions. Adoption obligations apply to
-every authority host, independently of any private work tracking.
+This released profile keeps its bytes and verdicts except for a soundness repair that meets the
+[governance](../project/governance.md) conditions. [API stability](../reference/api-stability.md)
+covers the Elixir API. Host obligations apply to every authority host.
 
 Strict Ed25519 verification ([erratum 2](../project/errata.md)): the profile's signature and key checks follow the strict rule of
 [`spec/bap-v1.md` § 14.1](../../../spec/bap-v1.md#strict-ed25519). Its requirements keep their contract-major ids
@@ -37,11 +35,11 @@ corpus, index, and verdicts are unchanged.
 | `URI-no-network-proxy` | pure-library architecture gate plus URI implementations with no I/O imports | populated |
 | `API-complete`, `API-return-shape`, `API-no-signer`, `API-assembly-revalidate`, `API-symmetry`, `API-facts` | five separately named public surfaces per implementation; corpus producer/assembly/decode/envelope checks; existing redacted fact-shape gates | populated |
 | `CONFORMANCE-complete`, `CONFORMANCE-sdks`, `CONFORMANCE-no-drift` | certified profile index plus Elixir/TypeScript/Python/Rust/Go consumers; unchanged complete 283-case BAP1 suite is a release blocker | populated |
-| `CONFORMANCE-real-network`, `HOST-direct-target`, `HOST-one-profile` | `mix local_loopback_http.verify`: real `127.0.0.1` and `::1` HTTP listeners, fresh in-memory keys, direct listener/request target derivation, secret-free receipt | populated |
+| `CONFORMANCE-real-network`, `HOST-direct-target`, `HOST-one-profile` | `mix local_loopback_http.verify`: real `127.0.0.1` and `::1` HTTP listeners, fresh in-memory keys, direct listener/request target derivation, secret-free report | populated |
 | `SECURITY-honest-scope` | normative security section, README, and threat model state that loopback HTTP is neither TLS nor process isolation | populated |
-| `IANA-template` | exact active registry entry plus machine-readable and rendered RFC 6838 templates; submission to IANA for registration remains externally gated | populated |
-| `HOST-replay-trust` | The public verifier checks the required nonce but owns no state. Every adopting authority runtime must select trusted keys and reserve the nonce and invocation before any effect, and enforce its own revocation and authorization policy. | adopting host obligation |
-| `RELEASE-immutable` | The release-candidate contract requires qualification of the exact source commit, package checksum, corpus, and provenance. Adopters consume the published package identity. Only the maintainers' release operator publishes from `main`; design approval does not authorize publication. | package 1.x release qualification |
+| `IANA-template` | exact active registry entry plus machine-readable and rendered RFC 6838 templates; IANA registration is a separate step | populated |
+| `HOST-replay-trust` | The public verifier checks the required nonce but owns no state. Every adopting authority runtime must select trusted keys and reserve the nonce and invocation before any effect, and enforce its own revocation and authorization policy. | host obligation |
+| `RELEASE-immutable` | A release is qualified as one exact source commit, package checksum, corpus and provenance record. See [verifying a release](https://github.com/baselabs/bounded_authority_protocol/blob/main/SECURITY.md). | release qualification |
 
 “Populated” means the repository contains executable evidence for the public-library obligation. It
 does not claim live replay reservation, revocation, trust selection, or a business effect; those

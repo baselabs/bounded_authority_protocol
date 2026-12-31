@@ -7,8 +7,8 @@ defmodule BoundedAuthorityProtocol.ChainArchiveMutationGate do
     %{
       name: "canonical-row-equality",
       path: "lib/bounded_authority_protocol/v1/consumption_chain.ex",
-      from: "{:ok, %EncodedConsumptionEntry{bytes: ^bytes} = encoded} <- encode(entry, bounds)",
-      to: "{:ok, %EncodedConsumptionEntry{} = encoded} <- encode(entry, bounds)",
+      from: "%EncodedConsumptionEntry{bytes: ^bytes} = encoded",
+      to: "%EncodedConsumptionEntry{} = encoded",
       command: ["mix", "test", "test/bounded_authority_protocol/v1/consumption_chain_test.exs"]
     },
     %{
@@ -77,9 +77,9 @@ defmodule BoundedAuthorityProtocol.ChainArchiveMutationGate do
     %{
       name: "raw-archive-input",
       path: "lib/bounded_authority_protocol/v1/anchored_export_codec.ex",
-      from: "def verify(_archived, _key_chain, _expected), do: {:error, :invalid}",
+      from: "def verify(_archived, _key_chain, _expected, _mode), do: {:error, :invalid}",
       to:
-        "def verify(%EncodedAnchoredExport{} = archived, key_chain, expected),\n    do:\n      verify(\n        %ArchivedObject{chunks: archived.chunks, version: expected.object_version},\n        key_chain,\n        expected\n      )\n\n  def verify(_archived, _key_chain, _expected), do: {:error, :invalid}",
+        "def verify(%EncodedAnchoredExport{} = archived, key_chain, expected, mode),\n    do:\n      verify(\n        %ArchivedObject{chunks: archived.chunks, version: expected.object_version},\n        key_chain,\n        expected,\n        mode\n      )\n\n  def verify(_archived, _key_chain, _expected, _mode), do: {:error, :invalid}",
       command: ["mix", "test", "test/bounded_authority_protocol/v1/anchored_export_test.exs"]
     },
     %{
@@ -490,8 +490,7 @@ defmodule BoundedAuthorityProtocol.ChainArchiveMutationGate do
 
   # Baseline non-vacuity: before any mutation, the entry's UNMUTATED command must run green in a
   # clean scratch. Without this, a deleted or drifted target test makes `mix test` exit non-zero
-  # and the battery scores the red as "caught": the deleted-test false-green the 2026-08-20
-  # gate-integrity review named. Cached per unique command so shared targets pay once per run.
+  # and the battery scores the red as "caught": a false green. Cached per unique command so shared targets pay once per run.
   defp baseline_green!(mutation) do
     key = {:baseline_green, mutation.command}
 

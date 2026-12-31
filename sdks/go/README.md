@@ -15,28 +15,24 @@ private-key access or custody and reads no clock.
 
 Its behavior is defined by the specifications ([v1](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v1.md),
 [v2](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v2.md), [v3](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v3.md), and the sibling profiles under
-[`spec/`](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/)) and the certified conformance corpora; source comments cite
-the tracked normative specifications and independent conformance corpora.
+[`spec/`](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/)) and the certified conformance corpora.
 
 ## Status
 
 **Not published.** There is no tagged module version and the Go module proxy does not serve
-this module, so `go get github.com/baselabs/bounded_authority_protocol_go` fails. The module
-moves to its own repository when it is first published
-with its self-contained tests and corpus inputs. Until then, use it
-from a checkout of this repository.
+this module, so `go get github.com/baselabs/bounded_authority_protocol_go` fails. Use it from a
+checkout of this repository.
 
-- Go **1.25** or later (`go.mod`). CI installs exactly Go **1.25.0** for the declared floor.
-  The module advisory scan separately uses patched Go 1.27.5 and checks the complete module
-  set, including the standard library, with `govulncheck` 1.1.4.
+- Go **1.25** or later (`go.mod`). The suite runs on exactly Go **1.25.0**, the declared floor.
+  Build with a current patch release to get standard-library security fixes.
 - **No third-party dependencies**: only the standard library (`crypto/ed25519`, `crypto/ecdsa`,
   `crypto/elliptic`, `crypto/sha256`, `crypto/subtle`, `math/big`, and pure parsing and
   formatting packages). `tools/license_check.sh` asserts the module graph stays empty.
 - **64-bit platforms only**: the bounds hold 9,007,199,254,740,991 in an `int`.
-- **Erratum 3 (producer canonicality) is implemented.** Compact assembly and anchored-export encoding for every profile refuse a signature no
+- **Producer canonicality (erratum 3).** Compact assembly and anchored-export encoding for every profile refuse a signature no
   conforming signer emits under spec/bap-v1.md §16 and spec/bap-v3.md §3.2. The certified
   `bap-producer-canonicality/1` corpus (75 cases) runs with this SDK's conformance suite.
-- **Erratum 6 (selector float-zero) is implemented.** Grant decode for contract-majors 1, 2,
+- **Selector float zero (erratum 6).** Grant decode for contract-majors 1, 2,
   and 3 rejects an `equals` value or `one_of` member holding a float-tagged zero at any depth
   (any sign or spelling; range bounds and inert `all` members are unchanged), and the grant
   signing-input producer refuses any float-tagged integral selector value, range bounds
@@ -62,8 +58,6 @@ go mod edit -replace=github.com/baselabs/bounded_authority_protocol_go=./upstrea
 ```
 
 Save the quickstart below as `quickstart_test.go`, then run `go test -v .`.
-CI executes these commands and that example in an empty project. The SDK root includes its
-complete tests and conformance inputs.
 
 ## Quickstart
 
@@ -233,7 +227,7 @@ the authenticated `ChainHash()` and `KeyFingerprint()` digests as 32-byte values
 All formatting verbs, flags, pointer forms, and nested containers preserve redaction. Go's
 `fmt` can skip methods for an unexported containing field or a bad verb, but its fallback
 sees only the private closure, never the stored values. It may print pointer or type
-metadata instead of the fixed rendering. Facts are no longer comparable with `==`;
+metadata instead of the fixed rendering. Facts cannot be compared with `==`;
 compare the named values that matter to the caller.
 
 **Decoded diagnostics.** Grants and role attestations use the specified inspection
@@ -267,6 +261,32 @@ When the effect is external to that transaction, use a durable intent, destinati
 and reconciliation. The approval contract specifies the full matching and disclosure rules.
 [Action approval specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-action-approval-v1.md)
 
+## Other profiles
+
+Each profile below has its own artifact type and its own verifier. Choose one from trusted host
+configuration; a verifier refuses every other profile's bytes. The guides use Elixir, and the
+functions here take the same inputs.
+
+| Profile | Main functions | Read |
+|---|---|---|
+| Detached artifact | `CheckDetachedArtifactEnvelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/detached-artifact.md) |
+| Tool call | `PrepareToolCall` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/tool-call-artifact.md) |
+| Query projection | `ProjectQuery`, `QueryArtifact` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/query-projection.md) |
+| Consumption record | `CheckConsumptionRecord` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/detached-artifact.md) |
+| Permission answer | `CheckPermissionAnswerEnvelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/permission-answer.md) |
+| Session bounds | `CheckBoundsStatement`, `CheckSessionProof` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/session-bounds.md) |
+| Delegated grant | `CheckDelegationChain`, `CheckDelegationEnvelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/delegation.md) |
+| Offline grant | `VerifyOfflineGrant`, `CheckOfflineEnvelope` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/offline-grant.md) |
+| Offline chain | `CheckOfflineChain`, `VerifyOfflineAnchoredExport` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/offline-chain.md) |
+| Budget assertion | `VerifyBudgetAssertion`, `BudgetAssertionHeadroom` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/budget-assertion.md) |
+| Budget window | `VerifyBudgetWindow`, `AllotmentHeadroom` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/budget-assertion.md) |
+| Signed response | `VerifySignedResponse` | [specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-signed-response-http-v1.md) |
+| Approval document and answer | `DecodeApprovalDocument`, `VerifyApprovalAnswer` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/approve-a-grant-with-a-passkey.md) |
+| Effect statement | `VerifyEffectStatement` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/approve-a-grant-with-a-passkey.md) |
+
+Every verifier returns facts or one refusal without a reason. Your service still reserves replay,
+checks revocation, counts use and decides whether to act.
+
 ## Strict Ed25519
 
 Every Ed25519 signature check goes through one function (`verifyEd25519` in `ed25519.go`) that applies rule S1 of
@@ -278,11 +298,10 @@ key enrollment, at trust install, and before any deny-list or revocation compari
 
 ## Conformance
 
-`conformance/priv/conformance/` bundles byte-identical copies of ten corpora from the Hex
-package's `priv/conformance/` tree, along with schemas and focused vectors. Its
-`verdict-digests.json` contains the Hex manifest entries for those ten corpora.
+`conformance/priv/conformance/` holds byte-identical copies of the corpora in this table from the
+Hex package's `priv/conformance/` tree, along with schemas and focused vectors. Its
+`verdict-digests.json` contains the package's manifest entries for those corpora.
 Copying the SDK directory alone is sufficient to run the certified suite.
-The manifest was introduced in 1.1.0.
 
 | Corpus | Cases |
 |---|---:|
@@ -294,6 +313,17 @@ The manifest was introduced in 1.1.0.
 | Selector float zero | 161 |
 | Strict Ed25519 | 2,410 |
 | StringOrURI identifiers | 24 |
+| Detached artifact | 118 (112 proof, 6 digest) |
+| Tool call | 745 |
+| Permission answer | 115 (96 proof, 19 digest) |
+| Session bounds | 287 |
+| Budget window | 205 |
+| Signed response | 206 (193 response, 13 body digest) |
+| Approval document | 170 |
+| Effect statement | 24 |
+
+The tree also holds the query projection, delegated grant, offline grant, offline chain, budget
+assertion and consumption record corpora.
 
 Each runner pins its index, hashes every indexed file, including `.raw` inputs, and rejects
 extra or missing files, duplicate IDs, and skipped cases. It records computed outcomes,
@@ -313,21 +343,14 @@ Run from this SDK directory:
 go test ./...
 ```
 
-The module zip includes the complete `conformance/` tree. CI checks it with the official
-module zip tooling and runs the suite from an SDK directory copied alone.
-
-The monorepo's distribution job copies only this SDK root into a temporary directory,
-runs its full suite, checks its package, and removes the temporary artifacts afterward.
-A corpus update replaces the standalone projection from the verified Hex unpack in one change;
-individual case edits are not a supported update path. These checks do not publish the SDK.
+Do not edit individual cases. A corpus update replaces the whole bundled tree.
 
 ## What this SDK does not do
 
 No I/O, filesystem, clock, randomness, network, environment, or process access in the library
 (`tools/purity_check.sh` scans every non-test file and allowlists its imports). No trust
 discovery, key custody, signing, replay reservation, revocation state, issuance, or
-authorization decisions. No registry-publish setup: a pre-commit hook and a CI job reject it
-here.
+authorization decisions.
 
 ## Development
 
@@ -343,9 +366,7 @@ Deployment notes: [`documentation/how-to/go-sdk.md`](https://github.com/baselabs
 
 ## Migration from earlier source snapshots
 
-These SDKs are unpublished at version 0.1.0; there is no earlier supported registry major.
-When moving from an older source commit, apply these changes recorded in the monorepo
-[CHANGELOG](https://github.com/baselabs/bounded_authority_protocol/blob/main/CHANGELOG.md). The quickstart uses the current forms.
+When you move from an older source commit, apply these changes. The quickstart uses the current forms.
 
 | Earlier usage | Current usage |
 |---|---|

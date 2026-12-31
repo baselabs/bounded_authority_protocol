@@ -76,6 +76,9 @@ pub struct Bounds {
     archive_bytes: u64,
     object_version_bytes: u64,
     content_bytes: u64,
+    response_body_bytes: u64,
+    artifact_bytes: u64,
+    retention_location_bytes: u64,
 }
 
 impl Bounds {
@@ -119,6 +122,9 @@ impl Bounds {
     const MAX_ARCHIVE_BYTES: u64 = 270_820_384;
     const MAX_OBJECT_VERSION_BYTES: u64 = 512;
     const MAX_CONTENT_BYTES: u64 = 65_536;
+    const MAX_RESPONSE_BODY_BYTES: u64 = 16_777_216;
+    const MAX_ARTIFACT_BYTES: u64 = 1_073_741_824;
+    const MAX_RETENTION_LOCATION_BYTES: u64 = 8192;
 
     // ------------------------------------------------------------------------
     // Fixed cryptographic widths: REQ1-BOUNDS-fixed-widths.
@@ -177,6 +183,9 @@ impl Bounds {
             archive_bytes: Self::MAX_ARCHIVE_BYTES,
             object_version_bytes: Self::MAX_OBJECT_VERSION_BYTES,
             content_bytes: Self::MAX_CONTENT_BYTES,
+            response_body_bytes: Self::MAX_RESPONSE_BODY_BYTES,
+            artifact_bytes: Self::MAX_ARTIFACT_BYTES,
+            retention_location_bytes: Self::MAX_RETENTION_LOCATION_BYTES,
         }
     }
 
@@ -297,6 +306,17 @@ impl Bounds {
                 value,
             ),
             "content_bytes" => tighten(&mut self.content_bytes, Self::MAX_CONTENT_BYTES, value),
+            "response_body_bytes" => tighten(
+                &mut self.response_body_bytes,
+                Self::MAX_RESPONSE_BODY_BYTES,
+                value,
+            ),
+            "artifact_bytes" => tighten(&mut self.artifact_bytes, Self::MAX_ARTIFACT_BYTES, value),
+            "retention_location_bytes" => tighten(
+                &mut self.retention_location_bytes,
+                Self::MAX_RETENTION_LOCATION_BYTES,
+                value,
+            ),
             // --- Fixed cryptographic widths (REQ1-BOUNDS-fixed-widths) ---
             "digest_bytes" => fixed(Self::FIXED_DIGEST_BYTES, value),
             "public_key_bytes" => fixed(Self::FIXED_PUBLIC_KEY_BYTES, value),
@@ -454,6 +474,18 @@ impl Bounds {
     pub fn content_bytes(&self) -> u64 {
         self.content_bytes
     }
+    /// Response content bytes accepted by the signed-response profile.
+    pub fn response_body_bytes(&self) -> u64 {
+        self.response_body_bytes
+    }
+    /// Exact artifact bytes accepted by the detached artifact profile.
+    pub fn artifact_bytes(&self) -> u64 {
+        self.artifact_bytes
+    }
+    /// Opaque retained-object location UTF-8 bytes ceiling.
+    pub fn retention_location_bytes(&self) -> u64 {
+        self.retention_location_bytes
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -538,6 +570,7 @@ mod tests {
         assert_eq!(b.archive_chunks(), 65796);
         assert_eq!(b.archive_bytes(), 270_820_384);
         assert_eq!(b.object_version_bytes(), 512);
+        assert_eq!(b.retention_location_bytes(), 8192);
     }
 
     // ------------------------------------------------------------------

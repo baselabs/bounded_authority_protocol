@@ -11,6 +11,6 @@ defmodule BoundedAuthorityProtocol.V1.ChainInput do
   @enforce_keys [:rows]
   defstruct @enforce_keys
 
-  @typedoc "Raw rows for the façade's `check_chain/2` (for example `BoundedAuthorityProtocol.V1.check_chain/2`)."
+  @typedoc "Raw rows for `check_chain/2` (for example `BoundedAuthorityProtocol.V1.check_chain/2`)."
   @type t :: %__MODULE__{rows: [binary()]}
 end

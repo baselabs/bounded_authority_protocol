@@ -761,7 +761,7 @@ function familyGrant(major) {
   return cases;
 }
 
-// ---- BOM parity (independent review finding F1) -------------------------------------------------
+// ---- BOM parity -------------------------------------------------
 // A leading U+FEFF inside a JSON string value or member name is ordinary string content: no
 // conforming decoder strips it (REQ1-JSON-no-normalization). These grants are honestly signed (the
 // generator asserts the Ed25519 layer accepts them), so their only defect is the BOM-prefixed

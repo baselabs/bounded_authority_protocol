@@ -22,7 +22,7 @@
 //! single closed error shape and discarded.
 
 // `verify` is `pub(crate)` and is wired by the v1 facade: `verify_grant` and
-// `check_envelope` (Task 12) call it for the grant and holder-proof Ed25519
+// `check_envelope` call it for the grant and holder-proof Ed25519
 // signatures. The crate-level `#![forbid(unsafe_code)]` is unaffected.
 //
 // # Rule S1 (strict verification)
@@ -167,6 +167,8 @@ pub(crate) fn signature_gate(signature: &[u8; 64]) -> bool {
 /// 64-byte pattern is a syntactically valid signature encoding; an invalid
 /// signature is rejected by `verify`, not by construction.
 pub(crate) fn verify(public_key: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> Result<()> {
+    #[cfg(test)]
+    VERIFICATION_CALLS.with(|count| count.set(count.get() + 1));
     if !strict_gate(signature, public_key) {
         return Err(Invalid);
     }
@@ -222,6 +224,15 @@ pub fn torsion_free(public_key: &[u8]) -> bool {
         Ok(vk) => vk.to_edwards().is_torsion_free(),
         Err(_) => false,
     }
+}
+
+#[cfg(test)]
+std::thread_local! {
+    static VERIFICATION_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+#[cfg(test)]
+pub(crate) fn verification_calls() -> usize {
+    VERIFICATION_CALLS.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]

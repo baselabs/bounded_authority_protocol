@@ -257,10 +257,8 @@ implement and certify the surface before the first package release bearing it
 verifier MUST retain issuance/consumption receipts, including content-digest equality,
 against the exact immutable candidate (`REQ-CA1-CONFORMANCE-receipts`).
 
-The first publication requires a new pre-1.0 minor, immutable source/package/corpus
-identities, completed package gates, and owner authorization for the exact release.
-Companion dependency admission follows its own existing policy
-(`REQ-CA1-RELEASE-immutable`).
+A release that carries this profile MUST have immutable source, package, and corpus
+identities and completed package gates (`REQ-CA1-RELEASE-immutable`).
 
 ## 9. IANA considerations
 

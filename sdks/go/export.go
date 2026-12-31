@@ -13,8 +13,7 @@ import (
 //
 // with UINT32_BE(nonzero_length) || bytes frames. Verification validates the
 // complete expected context BEFORE hashing the archive (expected-context validation before
-// archive hashing (spec/bap-v1.md §§15-17) and
-// its 2026-08-18 resolution), scans the bounded chunk list incrementally,
+// archive hashing (spec/bap-v1.md §§15-17)), scans the bounded chunk list incrementally,
 // requires exact EOF, hashes every raw byte, compares the digest, then
 // authenticates both anchors and every transition, re-checks all rows, and
 // requires the authenticated boundaries to equal the caller's.
@@ -184,7 +183,7 @@ func isWellFormedUTF8(s string) bool {
 
 // verifyAnchoredExportCore is the seam-bearing core; the public facade passes
 // defaultArchiveDigest and the white-box battery observes hash calls.
-func verifyAnchoredExportCore(obj ArchivedObject, keys HistoricalKeyChain, expected ExpectedAnchoredExport, digest archiveDigestFn) (AnchoredExportFacts, error) {
+func verifyAnchoredExportCore(obj ArchivedObject, keys HistoricalKeyChain, expected ExpectedAnchoredExport, digest archiveDigestFn, offline ...bool) (AnchoredExportFacts, error) {
 	b, err := resolveExportBounds(&expected)
 	if err != nil {
 		return AnchoredExportFacts{}, ErrInvalid
@@ -346,7 +345,7 @@ func verifyAnchoredExportCore(obj ArchivedObject, keys HistoricalKeyChain, expec
 	// re-check every row against the chain boundaries
 	var lastHash [32]byte
 	for i, rraw := range rowFrames {
-		row, err := parseCanonicalRow(rraw, b)
+		row, err := parseCanonicalRow(rraw, b, offline...)
 		if err != nil {
 			return AnchoredExportFacts{}, ErrInvalid
 		}
@@ -408,6 +407,10 @@ func VerifyAnchoredExport(obj ArchivedObject, keys HistoricalKeyChain, expected 
 // and the key path before constructing the archive (spec/bap-v1.md §§15-16,
 // REQ1-VERIFY-revalidate). It is a producer and verifies no signature.
 func EncodeAnchoredExport(input AnchoredExportInput, expected ExpectedAnchoredExport) (out EncodedExport, err error) {
+	return encodeAnchoredExportFor(input, expected, false)
+}
+
+func encodeAnchoredExportFor(input AnchoredExportInput, expected ExpectedAnchoredExport, offline bool) (out EncodedExport, err error) {
 	defer closedResult(&err)
 	b, err := resolveExportBounds(&expected)
 	if err != nil {
@@ -426,7 +429,7 @@ func EncodeAnchoredExport(input AnchoredExportInput, expected ExpectedAnchoredEx
 	}
 	var lastHash [32]byte
 	for i, raw := range input.Rows {
-		row, err := parseCanonicalRow(raw, b)
+		row, err := parseCanonicalRow(raw, b, offline)
 		if err != nil {
 			return EncodedExport{}, ErrInvalid
 		}
@@ -532,12 +535,12 @@ func EncodeAnchoredExport(input AnchoredExportInput, expected ExpectedAnchoredEx
 	}
 	archive = appendFrame(archive, []byte(input.EndAnchor))
 	// aggregate archive bounds: chunks count CHUNKS (magic + frames), bytes
-	// count bytes (cross-vendor F11: the two bounds are distinct ceilings)
+	// count bytes (the two bounds are distinct ceilings)
 	chunkCount := 1 + 1 + 1 + len(input.Transitions) + len(input.Rows) + 1
 	if int64(len(archive)) > int64(b.ArchiveBytes) || chunkCount > b.ArchiveChunks {
 		return EncodedExport{}, ErrInvalid
 	}
-	// the producer derives its own digest (cross-vendor F12): expected.Digest
+	// the producer derives its own digest: expected.Digest
 	// is shape-validated by the hoist; it is not a predeclared output contract
 	digestRaw := sha256.Sum256(archive)
 	return EncodedExport{Archive: archive, Digest: digestRaw, ByteCount: int64(len(archive))}, nil

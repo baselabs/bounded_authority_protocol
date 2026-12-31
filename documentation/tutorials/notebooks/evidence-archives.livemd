@@ -1,0 +1,322 @@
+<!-- livebook:{"persist_outputs":true} -->
+
+# Evidence archives
+
+Use this notebook to produce a signed evidence archive and check it offline as its recipient.
+
+Download this `.livemd` file, open it in [Livebook](https://livebook.dev), and choose
+**Open → Import from file**, then **Run all**. Use a [supported Elixir and Erlang/OTP toolchain](../../topics/reference/compatibility.md)
+with access to Hex. No secrets or external services are needed.
+
+Produce two signed captures of audit records, then check them offline as the recipient.
+Refuse a changed part, a missing part, a withheld generation, and the wrong signer key.
+
+The recipient gets the signer's public key and window from a source outside the archive.
+Success proves what the signer declared at capture. It never proves that the signer declared
+everything it held, and it authorizes nothing. No processes or files are created.
+
+[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.1.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Fevidence-archives.livemd).
+
+## Setup
+
+Install the exact published package. Fixed evaluation times keep the results reproducible;
+only safe semantic values are persisted, never keys, signatures, or digests.
+
+```elixir
+Mix.install([{:bounded_authority_protocol, "== 2.1.0"}])
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+:ok
+```
+
+## Generate the inventory signer key
+
+The signer attests each capture with a content assertion. Keep the private half outside all
+protocol calls. Assertion times are in seconds, and record and capture times are in microseconds.
+
+```elixir
+alias BoundedAuthorityProtocol.ContentAssertion.V1, as: Assertion
+alias BoundedAuthorityProtocol.EvidenceArchive, as: Archive
+alias BoundedAuthorityProtocol.V1.HistoricalPublicKey
+
+{signer_public, signer_private} = :crypto.generate_key(:eddsa, :ed25519)
+
+now = 1_800_001_000
+:signer_ready
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+:signer_ready
+```
+
+## Encode a page of audit records
+
+A page holds records of one kind. An allowed decision has no reason, and a denied one must name
+its reason. Members the producer does not know are `nil`, not omitted.
+
+```elixir
+decision = fn ref, verdict, reason ->
+  %Archive.Record{
+    kind: :decision,
+    ref: ref,
+    values: %{
+      at_us: now * 1_000_000,
+      verdict: verdict,
+      reason: reason,
+      execution: "not_started",
+      verification: "verified",
+      grant: "grant-1",
+      invocation: nil,
+      request: nil,
+      binding: nil,
+      binding_kind: nil,
+      proof: nil,
+      verifier: nil,
+      artifact_format: nil
+    }
+  }
+end
+
+records = [
+  decision.("decision-1", :allow, nil),
+  decision.("decision-2", :deny, "outside_grant")
+]
+
+{:ok, page} = Archive.encode_records(:decision, records, %{})
+{:ok, {page_digest, page_length}} = Archive.measure_part([page], %{})
+
+length(records)
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+2
+```
+
+## Declare the capture in an inventory
+
+The inventory names every part by reference, kind, digest, length and record count, in ascending
+reference order. One subject and schedule form one lineage.
+
+```elixir
+inventory = %Archive.Inventory{
+  subject: "subject-1",
+  schedule: "daily",
+  run: "run-1",
+  captured_at_us: now * 1_000_000,
+  more: false,
+  amends: nil,
+  parts: [
+    %Archive.Part{
+      ref: "decisions-1",
+      kind: :decision,
+      digest: page_digest,
+      length: page_length,
+      records: 2
+    }
+  ]
+}
+
+{:ok, inventory_bytes} = Archive.encode_inventory(inventory, %{})
+:inventory_encoded
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+:inventory_encoded
+```
+
+## Sign generation one
+
+The assertion binds the exact inventory bytes to the lineage. Generation one uses the all-zero
+predecessor digest.
+
+```elixir
+{:ok, lineage} = Archive.lineage_subject("subject-1", "daily", %{})
+
+sign = fn bytes, generation, previous, at ->
+  {:ok, content_digest} = Assertion.content_digest(bytes, %{})
+
+  {:ok, input} =
+    Assertion.assertion_signing_input(
+      %Assertion.ContentAssertion{
+        attestor_key_id: "archive-signer-1",
+        jti: "urn:example:capture:#{generation}",
+        iss: "urn:example:producer",
+        aud: "urn:example:recipient",
+        sub: lineage,
+        profile: "io.bounded-authority/evidence-archive",
+        profile_digest: Archive.profile_digest(),
+        content_digest: content_digest,
+        gen: generation,
+        prev: previous,
+        iat: at,
+        nbf: at,
+        exp: at + 300
+      },
+      %{}
+    )
+
+  signature = :crypto.sign(:eddsa, :none, input.message, [signer_private, :ed25519])
+  {:ok, compact} = Assertion.assemble_compact(input, signature)
+  compact
+end
+
+first_assertion = sign.(inventory_bytes, 1, <<0::256>>, now)
+:generation_one_signed
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+:generation_one_signed
+```
+
+## Verify generation one as the recipient
+
+`:asserted` checks the assertion at the time its signer declared, which is what an archive read
+years later needs. It cannot expose a retired key used to backdate an inventory. Use
+`{:at, seconds}` when you have a time you trust.
+
+```elixir
+expected = %Archive.ExpectedGeneration{
+  signer: %HistoricalPublicKey{
+    key_id: "archive-signer-1",
+    public_key: signer_public,
+    valid_from: now - 600,
+    valid_before: now + 172_800
+  },
+  issuer: "urn:example:producer",
+  audience: "urn:example:recipient",
+  subject: "subject-1",
+  schedule: "daily",
+  time: :asserted,
+  bounds: %{}
+}
+
+{:ok, first_facts} = Archive.verify_generation(inventory_bytes, first_assertion, expected)
+
+Map.take(first_facts, [:time, :history_from, :run_state, :trust])
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+%{time: :asserted, history_from: 1, run_state: {:closed, "run-1"}, trust: :not_evaluated}
+```
+
+## Check the held parts and read the records
+
+Measure every part you hold and compare the whole set. Then read each page against the verified
+inventory.
+
+```elixir
+{:ok, held} = Archive.measure_part([page], %{})
+:ok = Archive.verify_parts(first_facts, [{"decisions-1", held}])
+
+{:ok, read} = Archive.read_records(first_facts, "decisions-1", page, %{})
+
+Enum.map(read, &{&1.ref, &1.values.verdict, &1.values.reason})
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+[{"decision-1", :allow, nil}, {"decision-2", :deny, "outside_grant"}]
+```
+
+## Continue the lineage with an empty capture
+
+The next capture names generation one by the digest of its assertion. An inventory with no parts
+still records that the run happened. Keep the returned facts as the next checkpoint:
+`history_from: 1` means the whole lineage was checked.
+
+```elixir
+later = now + 86_400
+
+{:ok, empty_bytes} =
+  Archive.encode_inventory(
+    %{inventory | run: "run-2", captured_at_us: later * 1_000_000, parts: []},
+    %{}
+  )
+
+second_assertion = sign.(empty_bytes, 2, first_facts.assertion.digest, later)
+{:ok, second_facts} = Archive.verify_generation(empty_bytes, second_assertion, expected)
+{:ok, checkpoint} = Archive.verify_next(first_facts, second_facts, %{})
+
+%{
+  alone: second_facts.history_from,
+  checked: checkpoint.history_from,
+  run_state: checkpoint.run_state
+}
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+%{alone: 2, checked: 1, run_state: {:closed, "run-2"}}
+```
+
+## Refuse changed and missing parts
+
+One extra byte changes the part's measurement. A declared part that is not held also refuses.
+
+```elixir
+{:ok, changed} = Archive.measure_part([page, " "], %{})
+{:error, :invalid} = Archive.verify_parts(first_facts, [{"decisions-1", changed}])
+{:error, :invalid} = Archive.read_records(first_facts, "decisions-1", page <> " ", %{})
+{:error, :invalid} = Archive.verify_parts(first_facts, [])
+
+[:changed_part, :changed_page, :missing_part]
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+[:changed_part, :changed_page, :missing_part]
+```
+
+## Refuse a withheld generation and the wrong signer
+
+Generation three verifies on its own, but it does not follow generation one, so the checkpoint
+exposes the gap. A key that did not sign the inventory refuses it.
+
+```elixir
+{:ok, third_bytes} =
+  Archive.encode_inventory(
+    %{inventory | run: "run-3", captured_at_us: (later + 60) * 1_000_000, parts: []},
+    %{}
+  )
+
+third_assertion = sign.(third_bytes, 3, second_facts.assertion.digest, later + 60)
+{:ok, third_facts} = Archive.verify_generation(third_bytes, third_assertion, expected)
+{:error, :invalid} = Archive.verify_next(first_facts, third_facts, %{})
+{:ok, _checkpoint} = Archive.verify_next(checkpoint, third_facts, %{})
+
+{other_public, _other_private} = :crypto.generate_key(:eddsa, :ed25519)
+
+{:error, :invalid} =
+  Archive.verify_generation(inventory_bytes, first_assertion, %{
+    expected
+    | signer: %{expected.signer | public_key: other_public}
+  })
+
+[:withheld_generation, :wrong_signer]
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+[:withheld_generation, :wrong_signer]
+```
+
+See [Produce and verify an evidence archive](../../how-to/verify-an-evidence-archive.md)
+for consumption-chain segments and late witness receipts. The caller's trusted chain keys and
+windows, not the archive, decide whether a segment's first key is pinned.

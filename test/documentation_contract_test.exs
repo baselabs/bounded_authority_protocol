@@ -302,7 +302,18 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
       BoundedAuthorityProtocol.HolderCustodyAttestation.V1,
       BoundedAuthorityProtocol.ContentAssertion.V1,
       BoundedAuthorityProtocol.ContentAssertion.ES256.V1,
-      BoundedAuthorityProtocol.ApplicationProfile.LocalLoopbackHttp.V1
+      BoundedAuthorityProtocol.ApplicationProfile.LocalLoopbackHttp.V1,
+      BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact,
+      BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ConsumptionRecord,
+      BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer,
+      BoundedAuthorityProtocol.OfflineGrant,
+      BoundedAuthorityProtocol.Delegation,
+      BoundedAuthorityProtocol.BudgetAssertion,
+      BoundedAuthorityProtocol.BudgetWindow.V1,
+      BoundedAuthorityProtocol.SignedResponse.V1,
+      BoundedAuthorityProtocol.SessionBounds,
+      BoundedAuthorityProtocol.QueryProjection,
+      BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ToolCall
     ]
 
     for module <- modules do
@@ -327,7 +338,14 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
               name not in [:normalize_low_s, :der_to_raw] ->
             assert signature =~ "boolean()"
 
+          name in [:within_bounds?, :equivocation?] ->
+            assert signature =~ "boolean()"
+
           name == :match_all ->
+            assert signature =~ ":ok | {:error, :invalid}"
+
+          module == BoundedAuthorityProtocol.BudgetWindow.V1 and name == :verify_successor ->
+            assert arity == 3
             assert signature =~ ":ok | {:error, :invalid}"
 
           name == :verify_successor ->
@@ -335,6 +353,19 @@ defmodule BoundedAuthorityProtocol.DocumentationContractTest do
             assert signature =~ "{:ok,"
             assert signature =~ "Succession.t()"
             assert signature =~ "{:error, :invalid}"
+
+          (module == BoundedAuthorityProtocol.BudgetAssertion and name == :headroom) or
+              (module == BoundedAuthorityProtocol.BudgetWindow.V1 and name == :allotment_headroom) ->
+            assert signature =~ "{:ok, non_neg_integer()}"
+            assert signature =~ "{:error, :exceeded}"
+            refute signature =~ "{:error, :invalid}"
+
+          module ==
+            BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ConsumptionRecord and
+              name == :check ->
+            assert signature =~ "{:ok,"
+            assert signature =~ "{:error, :invalid}"
+            assert signature =~ "{:error, :delegated_record_unsupported}"
 
           true ->
             assert signature =~ "{:ok,"

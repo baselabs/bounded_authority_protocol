@@ -293,8 +293,8 @@ defmodule BoundedAuthorityProtocol.PublicationConfigurationTest do
     assert security =~ "SHA256SUMS"
     assert security =~ "release.cdx.json"
 
-    procedure = File.read!("documentation/how-to/release-candidate-contract.md")
-    assert procedure =~ "(../../SECURITY.md#supply-chain-verification)"
+    procedure = File.read!("CONTRIBUTING.md")
+    assert procedure =~ "(SECURITY.md#supply-chain-verification)"
 
     for source <- [security, procedure] do
       refute source =~ "gh run download"

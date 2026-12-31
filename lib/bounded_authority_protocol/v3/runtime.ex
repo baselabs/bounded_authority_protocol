@@ -1,6 +1,8 @@
 defmodule BoundedAuthorityProtocol.V3.Runtime do
   @moduledoc false
 
+  alias BoundedAuthorityProtocol.HolderAdmission
+
   alias BoundedAuthorityProtocol.V1.{
     AnchoredExportInput,
     ArchivedObject,
@@ -15,6 +17,8 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
     ExpectedChain,
     ExpectedExport,
     ExpectedGrant,
+    ExpectedHolder,
+    ExpectedInvocation,
     ExpectedKeyTransition,
     ExpectedRequest,
     HistoricalKeyChain,
@@ -42,6 +46,7 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
     GrantFacts,
     KeyTransitionCodec,
     Operation,
+    OutsideFacts,
     Proof,
     RequestDigest,
     Selector
@@ -195,8 +200,8 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
            :ok <- validate_trusted_issuer(trusted, bounds),
            :ok <- validate_expected_grant(expected, bounds),
            {:ok, parsed} <- parse_grant(compact, bounds),
-           :ok <- verify_grant_parsed(parsed, trusted, expected, bounds) do
-        {:ok, grant_facts(parsed.decoded, trusted.public_key, expected.audience, bounds)}
+           {:ok, fingerprint} <- verify_grant_parsed(parsed, trusted, expected, bounds) do
+        {:ok, grant_facts(parsed.decoded, fingerprint, expected.audience)}
       end
     end)
   end
@@ -210,30 +215,108 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
       when is_binary(grant) and is_binary(proof) do
     fixed(fn ->
       with {:ok, bounds} <- Bounds.coerce(expected.bounds),
-           :ok <- validate_expected_request(expected, bounds),
-           grant_expected = %ExpectedGrant{
-             issuer: expected.issuer,
-             audience: expected.audience,
-             evaluation_time: expected.evaluation_time,
-             clock_skew: expected.clock_skew,
-             bounds: bounds
-           },
-           {:ok, grant_parsed} <- parse_grant(grant, bounds),
-           :ok <-
-             verify_grant_parsed(
-               grant_parsed,
-               expected.trusted_issuer,
-               grant_expected,
-               bounds
-             ),
-           {:ok, proof_parsed} <- parse_proof(proof, bounds),
-           :ok <- verify_proof_parsed(proof_parsed, grant, grant_parsed, expected, bounds) do
-        {:ok, envelope_facts(grant_parsed, proof_parsed, expected, bounds)}
+           :ok <- validate_expected_holder(expected, bounds),
+           {:ok, request_hash} <- validate_expected_invocation(expected, bounds),
+           {:ok, admission} <- admit_holder(grant, proof, expected, bounds),
+           {:ok, context} <- HolderAdmission.context(admission, 3, :standard) do
+        bind_request(context, expected, request_hash)
       end
     end)
   end
 
   def check_envelope(_credentials, _expected), do: {:error, :invalid}
+
+  def verify_holder(
+        %Credentials{grant: grant, proof: proof} = credentials,
+        %ExpectedHolder{} = expected
+      )
+      when is_binary(grant) and is_binary(proof) and map_size(credentials) == 3 and
+             map_size(expected) == 11 do
+    fixed(fn ->
+      with %TrustedIssuer{} = issuer when map_size(issuer) == 3 <- expected.trusted_issuer,
+           {:ok, bounds} <- Bounds.coerce(expected.bounds),
+           :ok <- validate_expected_holder(expected, bounds) do
+        admit_holder(grant, proof, expected, bounds)
+      else
+        _failure -> {:error, :invalid}
+      end
+    end)
+  end
+
+  def verify_holder(_credentials, _expected), do: {:error, :invalid}
+
+  def check_request(admission, expected),
+    do: covered(classify_request(admission, expected))
+
+  def classify_request(admission, %ExpectedInvocation{} = expected)
+      when map_size(expected) == 4 do
+    fixed(fn ->
+      with {:ok, {_grant, _proof, _audience, _fingerprint, bounds} = context} <-
+             HolderAdmission.context(admission, 3, :standard),
+           {:ok, request_hash} <- validate_expected_invocation(expected, bounds) do
+        classify_binding(context, expected, request_hash)
+      end
+    end)
+  end
+
+  def classify_request(_admission, _expected), do: {:error, :invalid}
+
+  defp admit_holder(grant, proof, expected, bounds) do
+    with {:ok, checked_grant, proof_parsed, fingerprint} <-
+           parse_holder(grant, proof, expected, bounds),
+         :ok <- verify_proof_target(proof_parsed.decoded, grant, checked_grant, expected, bounds),
+         :ok <- verify_proof_time(proof_parsed.decoded, expected),
+         :ok <- verify_holder_signature(proof_parsed) do
+      admission =
+        HolderAdmission.new(
+          3,
+          :standard,
+          checked_grant,
+          proof_parsed.decoded,
+          expected.audience,
+          fingerprint,
+          bounds
+        )
+
+      {:ok, admission}
+    end
+  end
+
+  defp bind_request(context, expected, request_hash),
+    do: covered(classify_binding(context, expected, request_hash))
+
+  defp covered({:ok, facts}), do: {:ok, facts}
+  defp covered(_refused), do: {:error, :invalid}
+
+  # The grant is consulted only after the proof is bound to this exact request.
+  defp classify_binding({grant, proof, audience, fingerprint, bounds}, expected, request_hash) do
+    with :ok <- verify_request_digest(proof, expected, request_hash) do
+      facts = envelope_facts(grant, proof, audience, fingerprint)
+
+      case classify_operation(grant, expected, bounds) do
+        :match -> {:ok, facts}
+        :outside -> {:outside, struct!(OutsideFacts, Map.from_struct(facts))}
+        {:error, :invalid} -> {:error, :invalid}
+      end
+    end
+  end
+
+  defp parse_holder(grant, proof, expected, bounds) do
+    grant_expected = %ExpectedGrant{
+      issuer: expected.issuer,
+      audience: expected.audience,
+      evaluation_time: expected.evaluation_time,
+      clock_skew: expected.clock_skew,
+      bounds: bounds
+    }
+
+    with {:ok, grant_parsed} <- parse_grant(grant, bounds),
+         {:ok, fingerprint} <-
+           verify_grant_parsed(grant_parsed, expected.trusted_issuer, grant_expected, bounds),
+         {:ok, proof_parsed} <- parse_proof(proof, bounds) do
+      {:ok, grant_parsed.decoded, proof_parsed, fingerprint}
+    end
+  end
 
   defp parse_grant(compact, limits) do
     case parse_grant_validated(compact, limits) do
@@ -297,8 +380,15 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
     with {:string, "ES256"} <- header["alg"],
          {:string, "ba+cap"} <- header["typ"],
          {:string, key_id} <- header["kid"],
-         true <- valid_key_id?(key_id, bounds),
-         {:integer, 3} <- payload["v"],
+         true <- valid_key_id?(key_id, bounds) do
+      decode_grant_payload(payload, key_id, bounds)
+    else
+      _failure -> {:error, :invalid}
+    end
+  end
+
+  defp decode_grant_payload(payload, key_id, bounds) do
+    with {:integer, 3} <- payload["v"],
          {:string, issuer} <- payload["iss"],
          true <- valid_identifier?(issuer, bounds),
          {:string, grant_id} <- payload["jti"],
@@ -383,6 +473,34 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
     end
   end
 
+  # The approval profile uses the same standard payload rules with no JWS header.
+  @doc false
+  def approval_grant_payload(members, %Bounds{} = bounds) do
+    with {:ok, payload} <- closed_map(members, @grant_payload_keys) do
+      decode_grant_payload(payload, nil, bounds)
+    end
+  end
+
+  @doc false
+  def approval_grant_signing_input(payload, key_id, %Bounds{} = bounds) do
+    with true <- valid_key_id?(key_id, bounds),
+         {:ok, protected} <- Jcs.encode(grant_header(key_id), bounds),
+         true <- byte_size(protected) <= bounds.decoded_segment_bytes do
+      signing_input(:grant, protected, payload, bounds)
+    else
+      _failure -> {:error, :invalid}
+    end
+  end
+
+  defp grant_header(key_id) do
+    {:object,
+     [
+       {"alg", {:string, "ES256"}},
+       {"kid", {:string, key_id}},
+       {"typ", {:string, "ba+cap"}}
+     ]}
+  end
+
   defp grant_json(grant, bounds) do
     with true <- valid_key_id?(grant.key_id, bounds),
          true <- valid_identifier?(grant.issuer, bounds),
@@ -394,13 +512,7 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
            is_binary(grant.holder_thumbprint) and
              byte_size(grant.holder_thumbprint) == bounds.digest_bytes,
          {:ok, operation_values} <- encode_operations(grant.operations, bounds) do
-      header =
-        {:object,
-         [
-           {"alg", {:string, "ES256"}},
-           {"kid", {:string, grant.key_id}},
-           {"typ", {:string, "ba+cap"}}
-         ]}
+      header = grant_header(grant.key_id)
 
       payload =
         {:object,
@@ -486,43 +598,60 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
          true <- grant.not_before <= expected.evaluation_time + expected.clock_skew,
          true <- grant.expires_at > expected.evaluation_time - expected.clock_skew,
          true <- verify_signature(parsed.message, parsed.signature, trusted.public_key),
-         {:ok, _fingerprint} <- EcJwk.public_key_thumbprint_raw(trusted.public_key, bounds) do
+         {:ok, fingerprint} <- EcJwk.public_key_thumbprint_raw(trusted.public_key, bounds) do
+      {:ok, fingerprint}
+    else
+      _failure -> {:error, :invalid}
+    end
+  end
+
+  defp verify_proof_target(proof, grant_compact, grant, expected, bounds) do
+    with true <- secure_equal?(proof.holder_thumbprint, grant.holder_thumbprint),
+         {:ok, grant_hash} <- CompactJws.hash(grant_compact, bounds),
+         true <- secure_equal?(proof.grant_hash, grant_hash),
+         true <- secure_equal?(proof.method, expected.method),
+         true <- secure_equal?(proof.target_uri, expected.target_uri) do
       :ok
     else
       _failure -> {:error, :invalid}
     end
   end
 
-  defp verify_proof_parsed(proof_parsed, grant_compact, grant_parsed, expected, bounds) do
-    proof = proof_parsed.decoded
-    grant = grant_parsed.decoded
+  defp verify_proof_time(proof, expected) do
+    if proof.issued_at >=
+         expected.evaluation_time - expected.proof_max_age - expected.clock_skew and
+         proof.issued_at <= expected.evaluation_time + expected.clock_skew and
+         nonce_matches?(proof.nonce, expected.nonce),
+       do: :ok,
+       else: {:error, :invalid}
+  end
 
-    with true <- secure_equal?(proof.holder_thumbprint, grant.holder_thumbprint),
-         {:ok, grant_hash} <- CompactJws.hash(grant_compact, bounds),
-         true <- secure_equal?(proof.grant_hash, grant_hash),
-         true <- secure_equal?(proof.method, expected.method),
-         true <- secure_equal?(proof.target_uri, expected.target_uri),
-         true <- secure_equal?(proof.invocation_id, expected.invocation_id),
-         true <- secure_equal?(proof.operation, expected.operation),
-         {:ok, request_hash} <-
-           RequestDigest.digest_raw(expected.operation, expected.cast_arguments, bounds),
-         true <- secure_equal?(proof.request_hash, request_hash),
-         true <-
-           proof.issued_at >=
-             expected.evaluation_time - expected.proof_max_age - expected.clock_skew,
-         true <- proof.issued_at <= expected.evaluation_time + expected.clock_skew,
-         true <- nonce_matches?(proof.nonce, expected.nonce),
-         {:ok, operation} <- unique_operation(grant.operations, expected.operation),
-         :ok <- Selector.match_all(operation.selectors, expected.cast_arguments, bounds),
-         true <-
-           verify_signature(
-             proof_parsed.message,
-             proof_parsed.signature,
-             proof.holder_public_key
-           ) do
-      :ok
-    else
-      _failure -> {:error, :invalid}
+  defp verify_holder_signature(%{
+         message: message,
+         signature: signature,
+         decoded: %{holder_public_key: public_key}
+       }) do
+    if verify_signature(message, signature, public_key),
+      do: :ok,
+      else: {:error, :invalid}
+  end
+
+  defp verify_request_digest(proof, expected, request_hash) do
+    if secure_equal?(proof.invocation_id, expected.invocation_id) and
+         secure_equal?(proof.operation, expected.operation) and
+         secure_equal?(proof.request_hash, request_hash),
+       do: :ok,
+       else: {:error, :invalid}
+  end
+
+  # Decoding admits each operation name once, so an absent name is the only lookup failure.
+  defp classify_operation(grant, expected, bounds) do
+    case unique_operation(grant.operations, expected.operation) do
+      {:ok, operation} ->
+        Selector.classify(operation.selectors, expected.cast_arguments, bounds)
+
+      {:error, :invalid} ->
+        :outside
     end
   end
 
@@ -546,7 +675,7 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
     end
   end
 
-  defp validate_expected_request(%ExpectedRequest{} = expected, bounds) do
+  defp validate_expected_holder(expected, bounds) do
     grant_expected = %ExpectedGrant{
       issuer: expected.issuer,
       audience: expected.audience,
@@ -560,10 +689,6 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
          true <- valid_method?(expected.method, bounds),
          {:ok, normalized_uri} <- Uri.normalize(expected.target_uri, bounds),
          true <- normalized_uri == expected.target_uri,
-         true <- valid_uuid?(expected.invocation_id),
-         true <- valid_operation?(expected.operation, bounds),
-         {:ok, _digest} <-
-           RequestDigest.digest_raw(expected.operation, expected.cast_arguments, bounds),
          true <-
            is_integer(expected.proof_max_age) and expected.proof_max_age > 0 and
              expected.proof_max_age <= bounds.proof_max_age,
@@ -574,9 +699,16 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
     end
   end
 
-  defp grant_facts(grant, public_key, audience, bounds) do
-    {:ok, fingerprint} = EcJwk.public_key_thumbprint_raw(public_key, bounds)
+  defp validate_expected_invocation(expected, bounds) do
+    with true <- valid_uuid?(expected.invocation_id),
+         true <- valid_operation?(expected.operation, bounds) do
+      RequestDigest.digest_raw(expected.operation, expected.cast_arguments, bounds)
+    else
+      _failure -> {:error, :invalid}
+    end
+  end
 
+  defp grant_facts(grant, fingerprint, audience) do
     %GrantFacts{
       version: 3,
       issuer: grant.issuer,
@@ -591,20 +723,14 @@ defmodule BoundedAuthorityProtocol.V3.Runtime do
     }
   end
 
-  defp envelope_facts(grant_parsed, proof_parsed, expected, bounds) do
-    grant = grant_parsed.decoded
-    proof = proof_parsed.decoded
-
-    {:ok, fingerprint} =
-      EcJwk.public_key_thumbprint_raw(expected.trusted_issuer.public_key, bounds)
-
+  defp envelope_facts(grant, proof, audience, fingerprint) do
     %EnvelopeFacts{
       version: 3,
       issuer: grant.issuer,
       grant_id: grant.grant_id,
       issuer_key_fingerprint: fingerprint,
       holder_thumbprint: grant.holder_thumbprint,
-      matched_audience: expected.audience,
+      matched_audience: audience,
       issued_at: grant.issued_at,
       not_before: grant.not_before,
       expires_at: grant.expires_at,

@@ -18,6 +18,9 @@ defmodule BoundedAuthorityProtocol.Conformance.Report do
     1 => "bounded-authority-protocol-v1-conformance-report",
     2 => "bounded-authority-protocol-v2-conformance-report",
     3 => "bounded-authority-protocol-v3-conformance-report",
+    :detached_artifact => "bounded-authority-protocol-detached-artifact-conformance-report",
+    :permission_answer => "bounded-authority-protocol-permission-answer-conformance-report",
+    :session_bounds => "bounded-authority-protocol-session-bounds-conformance-report",
     :strict_ed25519 => "bounded-authority-protocol-strict-ed25519-conformance-report",
     :producer_canonicality =>
       "bounded-authority-protocol-producer-canonicality-conformance-report",

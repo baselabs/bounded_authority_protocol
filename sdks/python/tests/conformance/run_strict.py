@@ -21,8 +21,6 @@ import sys
 from pathlib import Path
 from typing import Any, NoReturn
 
-from bounded_authority_verifier.error import _unwrap
-
 _HERE = Path(__file__).resolve()
 _CORPUS_ROOT = _HERE.parents[2] / "conformance"
 _SRC = _HERE.parents[2] / "src"
@@ -48,6 +46,7 @@ from bounded_authority_verifier import (  # noqa: E402
     verify_attestation,
 )
 from bounded_authority_verifier.base64url import base64url_decode  # noqa: E402
+from bounded_authority_verifier.error import _unwrap  # noqa: E402
 from bounded_authority_verifier.json_alg import str_utf8  # noqa: E402
 from corpus_support import CorpusRun, canonical, computed, integrity, outcome  # noqa: E402
 

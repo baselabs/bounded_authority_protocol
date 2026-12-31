@@ -32,7 +32,7 @@ defmodule BoundedAuthorityProtocol.V1.ExpectedAnchoredExport do
   ]
   defstruct @enforce_keys
 
-  @typedoc "Expected context for the façade's `verify_anchored_export/3` (for example `BoundedAuthorityProtocol.V1.verify_anchored_export/3`)."
+  @typedoc "Expected context for `verify_anchored_export/3` (for example `BoundedAuthorityProtocol.V1.verify_anchored_export/3`)."
   @type t :: %__MODULE__{
           chain: ExpectedChain.t(),
           start_anchor: ExpectedAnchor.t(),

@@ -63,6 +63,8 @@ defmodule BoundedAuthorityProtocol.V1.Bounds do
   @maximum %{
     compact_bytes: 65_536,
     content_bytes: 65_536,
+    response_body_bytes: 16_777_216,
+    artifact_bytes: 1_073_741_824,
     encoded_segment_bytes: 32_768,
     decoded_segment_bytes: 24_576,
     json_bytes: 65_536,
@@ -99,6 +101,7 @@ defmodule BoundedAuthorityProtocol.V1.Bounds do
     archive_chunks: 65_796,
     archive_bytes: 270_820_384,
     object_version_bytes: 512,
+    retention_location_bytes: 8_192,
     key_transitions: 256
   }
 
@@ -111,6 +114,8 @@ defmodule BoundedAuthorityProtocol.V1.Bounds do
   @type t :: %__MODULE__{
           compact_bytes: pos_integer(),
           content_bytes: pos_integer(),
+          response_body_bytes: pos_integer(),
+          artifact_bytes: pos_integer(),
           encoded_segment_bytes: pos_integer(),
           decoded_segment_bytes: pos_integer(),
           json_bytes: pos_integer(),
@@ -147,6 +152,7 @@ defmodule BoundedAuthorityProtocol.V1.Bounds do
           archive_chunks: pos_integer(),
           archive_bytes: pos_integer(),
           object_version_bytes: pos_integer(),
+          retention_location_bytes: pos_integer(),
           key_transitions: pos_integer()
         }
 

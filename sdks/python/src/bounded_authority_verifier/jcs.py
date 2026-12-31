@@ -45,7 +45,7 @@ _SHORT_ESCAPES: dict[int, bytes] = {
 
 
 def jcs_encode(value: Tagged, bounds: Bounds = MAXIMUM_BOUNDS) -> Result[bytes]:
-    # Cross-vendor F2: re-validate caller-supplied bounds (a hand-crafted Bounds can widen limits past
+    # Re-validate caller-supplied bounds (a hand-crafted Bounds can widen limits past
     # MAXIMA, bypassing bounds_new). Revalidate caller bounds
     # (spec/bap-v1.md §16, REQ1-VERIFY-revalidate).
     """Encode tagged JSON using canonical JCS bytes, or return the closed invalid result."""

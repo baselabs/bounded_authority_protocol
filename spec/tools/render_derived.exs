@@ -1,5 +1,5 @@
 defmodule BoundedAuthorityProtocol.RenderDerived do
-  # Derived-view generator (spec-decoupling L3, ticket 09). docs/protocol-v1.md is no longer
+  # Derived-view generator. docs/protocol-v1.md is no longer
   # authored: it is a GENERATED package-facing view of the normative authority spec/bap-v1.md.
   # The derivation is mechanical and byte-deterministic: strip the kramdown-rfc front matter,
   # normalize the citation syntax to plain-markdown references, and append the generation

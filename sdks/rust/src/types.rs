@@ -43,6 +43,14 @@ pub enum SigningKind {
     Proof,
     /// A byte-distinct literal-loopback HTTP proof (`typ: "ba+loopback-proof"`).
     LocalLoopbackHttpProof,
+    /// A detached artifact proof (`typ: "ba+artifact-proof"`).
+    DetachedArtifactProof,
+    /// An ACP permission-answer proof.
+    PermissionAnswerProof,
+    /// A signed session-bounds statement.
+    SessionBounds,
+    /// A host enforcement acknowledgment.
+    EnforcementAcknowledgment,
     /// A role attestation (`typ: "ba+role-attestation"`): the standalone
     /// sibling attestation profile, parsed by no contract-major facade.
     RoleAttestation,
@@ -50,6 +58,10 @@ pub enum SigningKind {
     ContentAssertion,
     /// An ES256 content assertion (`typ: "ba+content-assertion-es256"`).
     ContentAssertionEs256,
+    /// A signed HTTP response (`typ: "ba+signed-response"`).
+    SignedResponse,
+    /// A budget-window attestation (`typ: "ba+budget-window"`).
+    BudgetWindow,
     /// A signed consumption-chain boundary anchor.
     ChainAnchor,
     /// A signed historical-key transition.
@@ -72,9 +84,15 @@ impl SigningKind {
             "grant" => Self::Grant,
             "proof" => Self::Proof,
             "local_loopback_http_proof" => Self::LocalLoopbackHttpProof,
+            "detached_artifact_proof" => Self::DetachedArtifactProof,
+            "permission_answer_proof" => Self::PermissionAnswerProof,
+            "session_bounds" => Self::SessionBounds,
+            "enforcement_acknowledgment" => Self::EnforcementAcknowledgment,
             "role_attestation" => Self::RoleAttestation,
             "content_assertion" => Self::ContentAssertion,
             "content_assertion_es256" => Self::ContentAssertionEs256,
+            "signed_response" => Self::SignedResponse,
+            "budget_window" => Self::BudgetWindow,
             "chain_anchor" => Self::ChainAnchor,
             "key_transition" => Self::KeyTransition,
             _ => return Err(Invalid),

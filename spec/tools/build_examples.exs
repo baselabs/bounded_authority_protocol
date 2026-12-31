@@ -1,5 +1,5 @@
 defmodule BoundedAuthorityProtocol.BuildExamples do
-  # Spec Appendix A generator (spec-decoupling L3). Selects representative conformance-corpus
+  # Spec Appendix A generator. Selects representative conformance-corpus
   # cases by id and embeds their exact public artifacts (compact bytes, public keys, expected
   # facts or the single rejection outcome) into spec/bap-v1.md between the examples markers.
   # Corpus PUBLIC keys only (critical rule 6: no private material can appear, since the corpus

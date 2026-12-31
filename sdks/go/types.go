@@ -16,6 +16,10 @@ const (
 	KindRoleAttestation        Kind = "role_attestation"
 	KindContentAssertion       Kind = "content_assertion"
 	KindContentAssertionES256  Kind = "content_assertion_es256"
+	KindSignedResponse         Kind = "signed_response"
+	KindBudgetWindow           Kind = "budget_window"
+	KindDetachedArtifactProof  Kind = "detached_artifact_proof"
+	KindPermissionAnswerProof  Kind = "permission_answer_proof"
 )
 
 // SigningInput is a canonical JWS signing-input pair: the exact canonical

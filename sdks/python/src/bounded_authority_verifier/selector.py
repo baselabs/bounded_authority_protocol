@@ -57,6 +57,7 @@ class SelEquals:
         path: tuple[str, ...].
         value: Tagged.
     """
+
     path: tuple[str, ...]
     value: Tagged
 
@@ -69,6 +70,7 @@ class SelOneOf:
         path: tuple[str, ...].
         values: tuple[Tagged, ...].
     """
+
     path: tuple[str, ...]
     values: tuple[Tagged, ...]
 

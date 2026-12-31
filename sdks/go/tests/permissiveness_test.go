@@ -1,4 +1,4 @@
-// Package verifier_test is the BAP-16 per-language permissiveness
+// Package verifier_test is the per-language permissiveness
 // mutation-gate battery. It proves the spec/bap-v1.md §§15-17 guards fail
 // when their checks are removed (documentation/topics/implementers/conformance-contract.md). Every leg is
 // red-capable: mechanically removing the closure or gate it pins makes the
@@ -495,7 +495,7 @@ func loadCorpusEnvelopeValid(t *testing.T) (v.Credentials, v.ExpectedRequest) {
 	return v.Credentials{}, v.ExpectedRequest{}
 }
 
-// ---- (j) overflow fail-closure (the i64::MIN class from the BAP-15 arc) ----
+// ---- (j) overflow fail-closure (the i64::MIN class) ----
 
 func TestPermissiveOverflowFailClosed(t *testing.T) {
 	// extreme boundary values must reject without panicking

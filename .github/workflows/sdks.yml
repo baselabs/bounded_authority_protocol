@@ -41,8 +41,8 @@ jobs:
       - name: Refuse Python version drift
         run: scripts/toolchain.sh --installed python=${{ steps.toolchain.outputs.python }}
 
-      # The TypeScript SDK graduated to its own repository on first publication
-      # (sdks/README.md publication boundary, 2026-09-14): baselabs/bounded_authority_protocol_typescript
+      # The TypeScript SDK is developed in its own repository
+      # (sdks/README.md publication boundary): baselabs/bounded_authority_protocol_typescript
       # carries its CI, conformance, and npm releases now.
 
       # --- Python SDK gate ---
@@ -127,7 +127,7 @@ jobs:
       - name: Enforce approval verification p99
         run: sdks/python/.venv/bin/python sdks/python/candidate/benchmark_approval.py
 
-  # TypeScript runs in its graduated repository. The independent Node runner uses the
+  # TypeScript runs in its own repository. The independent Node runner uses the
   # shared toolchain reader outputs in ci.yml's quality-corpus, quality-tests,
   # quality-conformance and quality-mutations jobs, matching its strict-Ed25519
   # backend evidence; SDK jobs here have no Node dependency.
@@ -168,6 +168,7 @@ jobs:
         run: |
           cargo install cargo-audit --version 0.22.2 --locked
           cargo audit --file sdks/rust/Cargo.lock
+          cargo audit --file sdks/rust/wasm/host/Cargo.lock
 
       - name: "Rust: closure removal must fail"
         run: python3 scripts/check_sdk_closures.py rust
@@ -304,17 +305,17 @@ jobs:
   isolated-distribution:
     name: Isolated SDK and unpacked package (${{ matrix.sdk }})
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.timeout }} # Rust 245s + 295s (44138809033), Python 142s + 158s (46014367606), Go 69s + 231s (46320432592).
+    timeout-minutes: ${{ matrix.timeout }} # Provisional for the added corpora; earlier greens took up to 245s.
     strategy:
       fail-fast: false
       matrix:
         include:
           - sdk: python
-            timeout: 5
+            timeout: 25
           - sdk: rust
-            timeout: 9
+            timeout: 20
           - sdk: go
-            timeout: 5
+            timeout: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

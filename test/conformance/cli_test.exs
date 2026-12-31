@@ -13,6 +13,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CliTest do
   alias BoundedAuthorityProtocol.Conformance.Corpus
   alias BoundedAuthorityProtocol.Conformance.ProfileRunner
   alias BoundedAuthorityProtocol.Conformance.Report
+  alias BoundedAuthorityProtocol.Conformance.Runner
   alias BoundedAuthorityProtocol.TestSupport.Portable
 
   @moduletag timeout: 600_000
@@ -21,6 +22,33 @@ defmodule BoundedAuthorityProtocol.Conformance.CliTest do
   @shipped_corpus Path.expand("../../priv/conformance/v1/corpus", __DIR__)
   @shipped_v2_corpus Path.expand("../../priv/conformance/v2/corpus", __DIR__)
   @shipped_v3_corpus Path.expand("../../priv/conformance/v3/corpus", __DIR__)
+  @session_bounds_corpus Path.expand(
+                           "../../priv/conformance/attestation-profiles/session-bounds",
+                           __DIR__
+                         )
+
+  test "session-bounds CLI reports all cases and refuses a different certified snapshot" do
+    report_path = unique_tmp("session-bounds-report")
+    dir = unique_tmp("session-bounds-corpus") |> Path.dirname()
+    on_exit(fn -> File.rm_rf!(Path.dirname(report_path)) end)
+    on_exit(fn -> File.rm_rf!(dir) end)
+
+    assert Cli.run(["--corpus", @session_bounds_corpus, "--report", report_path]) == 0
+    report = :json.decode(File.read!(report_path))
+    assert report["format"] == "bounded-authority-protocol-session-bounds-conformance-report"
+    assert report["total"] == 287
+    assert report["agreed"] == 287
+    assert report["exit_status"] == 0
+
+    File.cp_r!(@session_bounds_corpus, dir)
+    index = Path.join(dir, "index.json")
+    File.write!(index, File.read!(index) <> "\n")
+    files = Map.new(Path.wildcard(dir <> "/*.json"), &{Path.basename(&1), File.read!(&1)})
+    assert {:ok, corpus} = Corpus.load_session_bounds(files)
+    assert Report.build(corpus, Runner.run(corpus)).agreement
+    assert Cli.run(["--corpus", dir]) == 1
+  end
+
   @priv_conformance Path.expand("../../priv/conformance", __DIR__)
   @custody_root "attestation-profiles/holder-custody-attestation/v1"
   @role_corpus Path.expand(

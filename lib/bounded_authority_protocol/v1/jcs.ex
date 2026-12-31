@@ -16,10 +16,19 @@ defmodule BoundedAuthorityProtocol.V1.Jcs do
   """
   @spec encode(BoundedAuthorityProtocol.V1.Json.value(), Bounds.t() | map()) ::
           {:ok, binary()} | {:error, :invalid}
-  def encode(value, limits) do
+  def encode(value, limits), do: process(value, limits, :encode)
+
+  # Raw validation precedes typed projection. Output byte limits belong to
+  # the final encoder; this walk emits and sorts nothing.
+  @doc false
+  @spec validate_value(BoundedAuthorityProtocol.V1.Json.value(), Bounds.t() | map()) ::
+          :ok | {:error, :invalid}
+  def validate_value(value, limits), do: process(value, limits, :validate)
+
+  defp process(value, limits, mode) do
     case Bounds.coerce(limits) do
       {:ok, bounds} ->
-        encode_bounded(value, bounds)
+        run(value, bounds, mode)
 
       {:error, :invalid} ->
         {:error, :invalid}
@@ -29,17 +38,21 @@ defmodule BoundedAuthorityProtocol.V1.Jcs do
   @doc false
   def encode_approval_record(value, bytes, string_bytes, resource_count)
       when bytes in 1..65_536 and string_bytes in 1..1_024 and resource_count in 1..4_096 do
-    encode_bounded(value, %{
-      depth: 2,
-      object_members: 7,
-      array_items: resource_count,
-      total_nodes: resource_count + 8,
-      string_bytes: max(string_bytes, 43),
-      key_bytes: 15,
-      jcs_bytes: bytes,
-      integer_magnitude: 1,
-      float_magnitude: 1
-    })
+    run(
+      value,
+      %{
+        depth: 2,
+        object_members: 7,
+        array_items: resource_count,
+        total_nodes: resource_count + 8,
+        string_bytes: max(string_bytes, 43),
+        key_bytes: 15,
+        jcs_bytes: bytes,
+        integer_magnitude: 1,
+        float_magnitude: 1
+      },
+      :encode
+    )
   end
 
   def encode_approval_record(_, _, _, _), do: {:error, :invalid}
@@ -61,90 +74,144 @@ defmodule BoundedAuthorityProtocol.V1.Jcs do
   defp escaped_size(<<_byte, rest::binary>>, size, allowance),
     do: escaped_size(rest, size + 1, allowance)
 
-  defp encode_bounded(value, bounds) do
-    {encoded, _nodes} = encode_value(value, bounds, 0, 0)
-    {:ok, :erlang.iolist_to_binary(encoded)}
+  defp run(value, bounds, mode) do
+    {encoded, _nodes} = encode_value(value, bounds, 0, 0, mode)
+
+    case mode do
+      :encode -> {:ok, :erlang.iolist_to_binary(encoded)}
+      :validate -> :ok
+    end
   rescue
     _error in [Violation, ArgumentError, ErlangError] -> {:error, :invalid}
   end
 
-  defp encode_value(:null, bounds, level, nodes) do
+  defp encode_value(:null, bounds, level, nodes, mode) do
     require_valid!(level <= bounds.depth)
-    {bounded(<<"null">>, bounds), next_node!(nodes, bounds)}
+    {scalar_bytes(:null, bounds, mode), next_node!(nodes, bounds)}
   end
 
-  defp encode_value({:boolean, value}, bounds, level, nodes) when is_boolean(value) do
+  defp encode_value({:boolean, value} = tagged, bounds, level, nodes, mode)
+       when is_boolean(value) do
     require_valid!(level <= bounds.depth)
-    encoded = if value, do: <<"true">>, else: <<"false">>
-    {bounded(encoded, bounds), next_node!(nodes, bounds)}
+    {scalar_bytes(tagged, bounds, mode), next_node!(nodes, bounds)}
   end
 
-  defp encode_value({:integer, value}, bounds, level, nodes) when is_integer(value) do
+  defp encode_value({:integer, value} = tagged, bounds, level, nodes, mode)
+       when is_integer(value) do
     require_valid!(
       level <= bounds.depth and value >= -bounds.integer_magnitude and
         value <= bounds.integer_magnitude
     )
 
-    {bounded(Integer.to_string(value), bounds), next_node!(nodes, bounds)}
+    {scalar_bytes(tagged, bounds, mode), next_node!(nodes, bounds)}
   end
 
-  defp encode_value({:float, value}, bounds, level, nodes) when is_float(value) do
+  defp encode_value({:float, value} = tagged, bounds, level, nodes, mode)
+       when is_float(value) do
     require_valid!(
       level <= bounds.depth and value >= -bounds.float_magnitude and
         value <= bounds.float_magnitude
     )
 
-    {bounded(ecmascript_number(value), bounds), next_node!(nodes, bounds)}
+    {scalar_bytes(tagged, bounds, mode), next_node!(nodes, bounds)}
   end
 
-  defp encode_value({:string, value}, bounds, level, nodes) when is_binary(value) do
+  defp encode_value({:string, value} = tagged, bounds, level, nodes, mode)
+       when is_binary(value) do
     require_valid!(
       level <= bounds.depth and byte_size(value) <= bounds.string_bytes and String.valid?(value)
     )
 
-    {bounded(escape_string(value), bounds), next_node!(nodes, bounds)}
+    {scalar_bytes(tagged, bounds, mode), next_node!(nodes, bounds)}
   end
 
-  defp encode_value({:array, values}, bounds, level, nodes) when is_list(values) do
+  defp encode_value({:array, values}, bounds, level, nodes, mode) when is_list(values) do
     require_valid!(level < bounds.depth and length_bounded?(values, bounds.array_items))
     nodes = next_node!(nodes, bounds)
 
-    {parts, nodes} =
-      Enum.map_reduce(values, nodes, fn value, count ->
-        encode_value(value, bounds, level + 1, count)
-      end)
+    case mode do
+      :validate ->
+        count =
+          Enum.reduce(values, nodes, fn value, count ->
+            {_ignored, next} = encode_value(value, bounds, level + 1, count, :validate)
+            next
+          end)
 
-    {bounded([?[, join(parts, ?,), ?]], bounds), nodes}
+        {nil, count}
+
+      :encode ->
+        {parts, count} =
+          Enum.map_reduce(values, nodes, fn value, count ->
+            encode_value(value, bounds, level + 1, count, :encode)
+          end)
+
+        {bounded([?[, join(parts, ?,), ?]], bounds), count}
+    end
   end
 
-  defp encode_value({:object, members}, bounds, level, nodes) when is_list(members) do
+  defp encode_value({:object, members}, bounds, level, nodes, mode) when is_list(members) do
     require_valid!(level < bounds.depth and length_bounded?(members, bounds.object_members))
     nodes = next_node!(nodes, bounds)
+    validate_member_keys!(members, bounds)
 
-    sorted =
-      Enum.map(members, fn
-        {key, value} when is_binary(key) ->
-          require_valid!(byte_size(key) <= bounds.key_bytes and String.valid?(key))
-          {utf16_key(key), key, value}
+    case mode do
+      :validate ->
+        count =
+          Enum.reduce(members, nodes, fn {_key, value}, count ->
+            {_ignored, next} = encode_value(value, bounds, level + 1, count, :validate)
+            next
+          end)
 
-        _invalid ->
-          raise Violation
-      end)
-      |> Enum.sort_by(&elem(&1, 0))
+        {nil, count}
 
-    keys = Enum.map(sorted, &elem(&1, 1))
-    require_valid!(MapSet.size(MapSet.new(keys)) == length(keys))
+      :encode ->
+        sorted =
+          members
+          |> Enum.map(fn {key, value} -> {utf16_key(key), key, value} end)
+          |> Enum.sort_by(&elem(&1, 0))
 
-    {parts, nodes} =
-      Enum.map_reduce(sorted, nodes, fn {_sort_key, key, value}, count ->
-        {encoded, next_count} = encode_value(value, bounds, level + 1, count)
-        {[escape_string(key), ?:, encoded], next_count}
-      end)
+        {parts, count} =
+          Enum.map_reduce(sorted, nodes, fn {_sort_key, key, value}, count ->
+            {encoded, next} = encode_value(value, bounds, level + 1, count, :encode)
+            {[escape_string(key), ?:, encoded], next}
+          end)
 
-    {bounded([?{, join(parts, ?,), ?}], bounds), nodes}
+        {bounded([?{, join(parts, ?,), ?}], bounds), count}
+    end
   end
 
-  defp encode_value(_value, _bounds, _level, _nodes), do: raise(Violation)
+  defp encode_value(_value, _bounds, _level, _nodes, _mode), do: raise(Violation)
+
+  defp validate_member_keys!(members, bounds) do
+    _seen =
+      Enum.reduce(members, MapSet.new(), fn
+        {key, _value}, seen when is_binary(key) ->
+          require_valid!(byte_size(key) <= bounds.key_bytes and String.valid?(key))
+          require_valid!(not MapSet.member?(seen, key))
+          MapSet.put(seen, key)
+
+        _invalid, _seen ->
+          raise Violation
+      end)
+
+    :ok
+  end
+
+  defp scalar_bytes(_value, _bounds, :validate), do: nil
+
+  defp scalar_bytes(value, bounds, :encode) do
+    encoded =
+      case value do
+        :null -> <<"null">>
+        {:boolean, true} -> <<"true">>
+        {:boolean, false} -> <<"false">>
+        {:integer, number} -> Integer.to_string(number)
+        {:float, number} -> ecmascript_number(number)
+        {:string, string} -> escape_string(string)
+      end
+
+    bounded(encoded, bounds)
+  end
 
   defp next_node!(nodes, bounds) do
     next = nodes + 1

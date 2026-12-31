@@ -1,0 +1,35 @@
+{
+  "name": "@baselabs/bap-browser-profiles",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "bundle": "node bundle.mjs",
+    "prepare": "npm run bundle",
+    "test": "node --test test/bundle.test.mjs && npm run build && node --test test/profiles.test.mjs test/approval-document.test.mjs && node --conditions=bap-portable --test test/profiles.test.mjs test/approval-document.test.mjs"
+  },
+  "dependencies": {
+    "@bounded-authority-protocol/verifier": "2.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
+  },
+  "packageManager": "npm@10.9.8"
+}

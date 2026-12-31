@@ -51,7 +51,7 @@ class CompactSegments:
 def _parse_compact(data: bytes, bounds: Bounds = MAXIMUM_BOUNDS) -> CompactSegments:
     """Parse + bound a compact input into 3 segments. Validates the segment count, bounds, canonical
     base64url of each segment, and decodes protected + payload (signature kept raw after decode)."""
-    # Cross-vendor F2: re-validate caller-supplied bounds (a hand-crafted Bounds can widen limits past
+    # Re-validate caller-supplied bounds (a hand-crafted Bounds can widen limits past
     # MAXIMA, bypassing bounds_new). Revalidate at each public boundary
     # (spec/bap-v1.md §16, REQ1-VERIFY-revalidate).
     b = _unwrap(coerce_bounds(bounds))
@@ -147,6 +147,12 @@ _KINDS = (
     "key_transition",
     "role_attestation",
     "content_assertion",
+    "signed_response",
+    "budget_window",
+    "detached_artifact_proof",
+    "permission_answer_proof",
+    "session_bounds",
+    "enforcement_acknowledgment",
 )
 
 
@@ -192,7 +198,18 @@ def assemble_segments_es256(signing_input: SigningInput, signature: bytes) -> Re
     try:
         signing_input = _normalize_arg(signing_input, SigningInput)
         signature = _bytes(signature)
-        if signing_input.kind not in ("grant", "proof", "boundary_anchor", "key_transition", "content_assertion_es256"):
+        if signing_input.kind not in (
+            "grant",
+            "proof",
+            "boundary_anchor",
+            "key_transition",
+            "content_assertion_es256",
+            "signed_response",
+            "budget_window",
+            "detached_artifact",
+            "permission_answer",
+            "session_bounds",
+        ):
             _fail("assemble_segments: kind closed set")
         _require(len(signature) == 64, "assemble_segments: signature width 64")
         sig_b64 = _unwrap(base64url_encode(signature))

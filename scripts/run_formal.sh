@@ -9,8 +9,8 @@ set -euo pipefail
 #   3. findings ledger: every F<n> entry in spec/formal/FINDINGS.md carries exactly one
 #      terminal disposition (refuted | documented | escalated).
 #
-# Any escalated disposition is printed loudly: it blocks the program's done-claim until the
-# owner rules (routed via SECURITY.md).
+# Any escalated disposition is printed loudly: it blocks a release until the
+# maintainers resolve it (see SECURITY.md).
 script_dir=$(dirname "$0")
 cd "$script_dir/.."
 
@@ -120,7 +120,7 @@ if problems:
     sys.exit(1)
 print(f"run_formal: ledger ok ({len(entries)} findings, all terminally dispositioned, {escalated} escalated)")
 if escalated:
-    print(f"run_formal: *** {escalated} ESCALATED finding(s): BLOCKS the program done-claim until the owner rules (SECURITY.md routing) ***", file=sys.stderr)
+    print(f"run_formal: *** {escalated} ESCALATED finding(s): BLOCKS a release until resolved (see SECURITY.md) ***", file=sys.stderr)
 PYEOF
 exit "$missing"
 )

@@ -187,12 +187,18 @@ der = :crypto.sign(:ecdsa, :sha256, "message", [es_priv, :prime256v1])
 
 The value is `{64, true}`.
 
-## Released evidence profiles
+## Other verifiers
 
 | Evidence | Verifier | Expected inputs |
 |---|---|---|
+| Exact file, message or payload | `ApplicationProfile.DetachedArtifact.check_envelope/2` | Raw credentials, artifact digest and format, request context, time |
+| Delegated grant | `Delegation.check_chain/2` | Every grant in the chain, trusted root keys, withdrawal list, time |
+| Offline grant | `OfflineGrant.verify_grant/3` | Trusted issuer, audience, time |
+| Ceiling on total use | `BudgetAssertion.verify/3`, then `headroom/3` | The root grant, trusted keys, minimum sequence, time |
+| Agent permission answer | `ApplicationProfile.PermissionAnswer.check_envelope/2` | The pending request, allowed options, time |
 | P-256 content or lineage | `ContentAssertion.ES256.V1.verify_assertion/2` | Enrolled attestor, exact content digest, context, time |
 | Holder key custody | `HolderCustodyAttestation.V1.verify_attestation/2` | Enrolled attestor, holder key and ID, time |
 | Approval of an exact request revision | `ActionApproval.V1.verify_eddsa/3` or `verify_es256/3` | Canonical record, assertion, host-selected suite and approval context |
 
-See the [recipes](../../how-to/recipes.md#verify-an-es256-content-assertion) for host inputs and safe error handling.
+See the [recipes](../../how-to/recipes.md#verify-an-es256-content-assertion) for host inputs and safe error handling, and
+[Choosing a profile](../profiles/choosing-a-profile.md) for the full list.

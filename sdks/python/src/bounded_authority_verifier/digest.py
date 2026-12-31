@@ -109,7 +109,12 @@ def _request_digest_with_prefix(
     The prefix is a module constant, never caller-supplied (REQ1-SIGNING-digest-prefix: the
     domain separator is fixed per profile major).
     """
-    # Cross-vendor F2: re-validate caller-supplied bounds (a hand-crafted Bounds can widen limits).
+    return _unwrap(sha256(prefix, _request_jcs(operation, cast_arguments, bounds)))
+
+
+def _request_jcs(operation: str, cast_arguments: Tagged, bounds: Bounds) -> bytes:
+    """Return the bounded JCS request bytes; callers prepend their own domain."""
+    # Re-validate caller-supplied bounds (a hand-crafted Bounds can widen limits).
     b = _unwrap(coerce_bounds(bounds))
     op_bytes = _unwrap(str_utf8(operation))
     if not (1 <= len(op_bytes) <= _unwrap(bounds_resolve(b, "operation_bytes"))):
@@ -129,7 +134,7 @@ def _request_digest_with_prefix(
     jcs = _unwrap(jcs_encode(array, b))
     if len(jcs) > _unwrap(bounds_resolve(b, "jcs_bytes")):
         _fail("request_digest: jcs_bytes")
-    return _unwrap(sha256(prefix, jcs))
+    return jcs
 
 
 def _within_tagged_bounds(v: Tagged, level: int, bounds: Bounds) -> bool:
@@ -180,7 +185,7 @@ def request_digest_b64url(
 ) -> Result[str]:
     """base64url-encoded form (for comparison against proof.ba_req which is base64url).
 
-    Returns Ok<str> | Err (cross-vendor #21 + the bounds-ignored note: bounds threaded into the digest).
+    Returns Ok<str> | Err (bounds threaded into the digest).
     """
     try:
         operation = _text(operation)

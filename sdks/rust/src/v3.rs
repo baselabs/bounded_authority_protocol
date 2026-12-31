@@ -39,10 +39,11 @@
 //! profile is bound to contract-major 1, spec/bap-v3.md §2): the
 //! byte-distinct loopback kinds stay closed out of this facade.
 
+use crate::approval_document::GrantTerms as GrantPayload;
 use crate::base64url::{base64url_decode, base64url_encode};
 use crate::bounds::Bounds;
 use crate::compact;
-use crate::digest;
+use crate::digest::{self, validate_operation_name};
 use crate::error::{Invalid, Result};
 use crate::es256;
 use crate::facts::{
@@ -58,7 +59,8 @@ use crate::types::{
     ExpectedGrant, ExpectedKeyTransition, GrantDecoded, GrantInput, KeyLocator, NonceMode,
     ProducedSigningInput, ProofDecoded, SigningInput, SigningKind, ValidityUpperBound,
 };
-use crate::uri::{uri_normalize, validate_identifier_authority};
+use crate::uri::uri_normalize;
+use crate::v2::validate_uuid;
 
 use sha2::{Digest, Sha256};
 
@@ -936,7 +938,14 @@ pub fn assemble_compact(
         SigningKind::RoleAttestation => {
             return Err(Invalid);
         }
-        SigningKind::ContentAssertion | SigningKind::ContentAssertionEs256 => {
+        SigningKind::ContentAssertion
+        | SigningKind::ContentAssertionEs256
+        | SigningKind::SignedResponse
+        | SigningKind::BudgetWindow
+        | SigningKind::DetachedArtifactProof
+        | SigningKind::PermissionAnswerProof
+        | SigningKind::SessionBounds
+        | SigningKind::EnforcementAcknowledgment => {
             return Err(Invalid);
         }
         SigningKind::ChainAnchor => {
@@ -1931,7 +1940,7 @@ pub fn encode_anchored_export(
         .chain(input.transitions.iter())
     {
         // The same ceilings the gated parses enforce, BEFORE any decoding: an oversized framed
-        // compact rejects without the parse allocation (review round: the loop must not become
+        // compact rejects without the parse allocation (the loop must not become
         // the unbounded path).
         if framed.len() as u64 > bounds.compact_bytes()
             || framed.len() as u64 > bounds.anchor_bytes()
@@ -3369,23 +3378,10 @@ fn validate_proof_header(
     jwk_decode_public(&jwk_bytes)
 }
 
-/// Intermediate grant-payload decode (the fields GrantDecoded carries).
-struct GrantPayload {
-    operations: Vec<JsonValue>,
-    version: i64,
-    issuer: String,
-    grant_id: String,
-    audiences: Vec<String>,
-    holder_thumbprint: [u8; 32],
-    issued_at: i64,
-    not_before: i64,
-    expires_at: i64,
-}
-
 /// Validates the grant payload against the closed claim table
 /// (`REQ1-CLAIM-closed-set` incorporated, `REQ3-CLAIM-v`). All nine claims
 /// are required and no other claim is accepted.
-fn validate_grant_payload(payload: &JsonValue, bounds: &Bounds) -> Result<GrantPayload> {
+pub(crate) fn validate_grant_payload(payload: &JsonValue, bounds: &Bounds) -> Result<GrantPayload> {
     let members = match payload {
         JsonValue::Object(m) => m,
         _ => return Err(Invalid),
@@ -3568,60 +3564,10 @@ fn take_string_or_uri(value: Option<&JsonValue>, bounds: &Bounds) -> Result<Stri
     Ok(s.clone())
 }
 
-/// Validates a StringOrURI / identifier scalar: a colon-free value is a
-/// PLAIN string (any valid UTF-8: automatic for a Rust `&str`); a
-/// colon-bearing value is a URI whose scheme is valid and whose every byte
-/// is alphanumeric, a URI punctuation byte
-/// (`-._~:/?#[]@!$&'()*+,;=`), or part of a well-formed `%HH` escape.
+/// Reuse the shared StringOrURI validator, including URI structure,
+/// percent escapes, fragments, IP literals, userinfo, and plain UTF-8 strings.
 fn validate_identifier(s: &str, bounds: &Bounds) -> Result<()> {
-    if s.is_empty() || s.len() as u64 > bounds.identifier_bytes() {
-        return Err(Invalid);
-    }
-    match s.find(':') {
-        None => Ok(()), // plain string: any valid UTF-8
-        Some(colon) => {
-            validate_scheme(&s[..colon])?;
-            validate_uri_bytes(s.as_bytes())?;
-            validate_identifier_authority(s)
-        }
-    }
-}
-
-/// Validate URI bytes and percent escapes (spec/bap-v1.md §11; RFC 3986 §2;
-/// incorporated by spec/bap-v3.md §2). Reject braces, whitespace, control bytes,
-/// non-ASCII bytes, and malformed escapes.
-fn validate_uri_bytes(bytes: &[u8]) -> Result<()> {
-    const URI_PUNCT: &[u8] = b"-._~:/?#[]@!$&'()*+,;=";
-    let mut i = 0;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b.is_ascii_alphanumeric() || URI_PUNCT.contains(&b) {
-            i += 1;
-        } else if b == b'%' && i + 2 < bytes.len() && is_hex(bytes[i + 1]) && is_hex(bytes[i + 2]) {
-            i += 3;
-        } else {
-            return Err(Invalid);
-        }
-    }
-    Ok(())
-}
-
-fn is_hex(b: u8) -> bool {
-    b.is_ascii_digit() || (0x41..=0x46).contains(&b) || (0x61..=0x66).contains(&b)
-}
-
-/// RFC 3986 scheme: `ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`.
-fn validate_scheme(scheme: &str) -> Result<()> {
-    let bytes = scheme.as_bytes();
-    if bytes.is_empty() || !bytes[0].is_ascii_alphabetic() {
-        return Err(Invalid);
-    }
-    for &b in bytes {
-        if !(b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.')) {
-            return Err(Invalid);
-        }
-    }
-    Ok(())
+    crate::role_attestation::validate_identifier(s, bounds)
 }
 
 /// Extracts the `aud` claim: one StringOrURI or a nonempty unique array of
@@ -3793,20 +3739,6 @@ fn take_operation_name(value: Option<&JsonValue>, bounds: &Bounds) -> Result<Str
     Ok(s.clone())
 }
 
-/// Validates an operation name: non-empty, <= `operation_bytes`, printable
-/// ASCII (0x20-0x7E).
-fn validate_operation_name(s: &str, bounds: &Bounds) -> Result<()> {
-    if s.is_empty() || s.len() as u64 > bounds.operation_bytes() {
-        return Err(Invalid);
-    }
-    for &b in s.as_bytes() {
-        if !is_printable_ascii(b) {
-            return Err(Invalid);
-        }
-    }
-    Ok(())
-}
-
 /// Extracts a canonical unpadded base64url SHA-256 string (decodes to 32
 /// bytes). Used for `ath` and `ba_req`. `None` → `Invalid`.
 fn take_digest_b64u(value: Option<&JsonValue>, bounds: &Bounds) -> Result<[u8; 32]> {
@@ -3834,32 +3766,6 @@ fn take_uuid(value: Option<&JsonValue>) -> Result<String> {
     };
     validate_uuid(s)?;
     Ok(s.clone())
-}
-
-/// Validates a lowercase RFC 4122 UUID: exactly
-/// `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` (36 chars, hyphens at 8/13/18/23,
-/// all other bytes lowercase hex).
-fn validate_uuid(s: &str) -> Result<()> {
-    const UUID_LEN: usize = 36;
-    if s.len() != UUID_LEN {
-        return Err(Invalid);
-    }
-    let bytes = s.as_bytes();
-    for (i, &b) in bytes.iter().enumerate() {
-        match i {
-            8 | 13 | 18 | 23 => {
-                if b != b'-' {
-                    return Err(Invalid);
-                }
-            }
-            _ => {
-                if !b.is_ascii_digit() && !matches!(b, b'a'..=b'f') {
-                    return Err(Invalid); // lowercase hex only
-                }
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Validates a `kid`: 1-`kid_bytes`, each byte an ASCII letter, digit, or
@@ -3903,11 +3809,6 @@ fn is_htm_byte(b: u8) -> bool {
                 | b'|'
                 | b'~'
         )
-}
-
-/// Printable ASCII (0x20-0x7E), the JSON-Schema VCHAR range.
-fn is_printable_ascii(b: u8) -> bool {
-    (0x20..=0x7e).contains(&b)
 }
 
 // ============================================================================

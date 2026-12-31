@@ -14,6 +14,7 @@ keywords = ["authentication", "authorization", "dpop", "ed25519", "security"]
 categories = ["cryptography", "authentication"]
 
 [dependencies]
+crypto-bigint = { version = "=0.7.11", default-features = false }
 ed25519-dalek = { version = "3.0", default-features = false }
 # The v3 ES256 backend (contract-major 3, `BAP3-ES256-SHA256`): ECDSA over
 # NIST P-256 with SHA-256, verify-only. `default-features = false` matches the
@@ -32,7 +33,7 @@ serde = { version = "1", features = ["derive"] }
 # files through serde_json and must see the correctly-rounded value.
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
-# The BAP-15 T14 conformance runner: the acceptance gate that vendors the 283-
+# The conformance runner: the acceptance gate that vendors the 283-
 # case corpus, dispatches all 28 surfaces through the public facade, SHA-binds
 # the vendored index.json, and runs the two-boundary key census. It is an
 # integration test living outside `src/` (so it can exercise ONLY the public
@@ -86,3 +87,28 @@ path = "tests/content_assertion.rs"
 [[test]]
 name = "conformance_approval"
 path = "conformance/run_approval.rs"
+
+[[test]]
+name = "signed_response"
+path = "tests/signed_response.rs"
+
+[[test]]
+name = "budget_window"
+path = "tests/budget_window.rs"
+
+# Keep the guest and its core dependency below one workspace root so Cargo
+# hashes repository-relative package paths in independent release builds.
+[workspace]
+members = ["wasm/guest"]
+default-members = ["."]
+exclude = ["wasm/host"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = "symbols"
+incremental = false

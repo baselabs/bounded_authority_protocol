@@ -75,6 +75,22 @@ authoritative execution record longer. A proof's freshness window is not a safe 
 period, since the holder can sign another proof for the same invocation. The
 [service notebook](../../tutorials/notebooks/service-integration.livemd) executes that case.
 
+### Can a service accept a grant without a connection to the issuer?
+
+Every check runs without a connection. An ordinary grant says nothing about offline use, though, so
+accept requests while disconnected only under an [offline grant](../../how-to/offline-grant.md). It
+carries the issuer's limits for that case, and your service counts the use.
+
+### Can a holder pass a grant to someone else?
+
+Only by signing a [delegated grant](../../how-to/delegation.md), which can narrow the original and
+never widen it. The issuer can withdraw any link in the chain.
+
+### Does a signed budget stop overspending?
+
+Not alone. A [budget assertion or budget window](../../how-to/budget-assertion.md) states a signed
+amount. Your service records each use and reserves the amount before it acts.
+
 ### How do I rotate issuer keys?
 
 Trust both keys during an overlap, select the key by the grant's `kid` from your own key ring,
@@ -85,9 +101,9 @@ then remove the old key. See [Recipes](../../how-to/recipes.md#rotate-issuer-key
 Yes, if your routing decides which one each request uses, for example from the client's
 registration. Never try one and fall back to another after a rejection.
 
-### Will 1.x break my code?
+### Will a minor release break my code?
 
-No: within package 1.x, the stable surface keeps its modules, functions, struct fields, return
+No: within a package major, the stable surface keeps its modules, functions, struct fields, return
 shapes, and error value. See [API stability and versioning](api-stability.md).
 
 ### What happens when a verifier bug is found?

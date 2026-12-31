@@ -147,8 +147,8 @@ A conforming implementation exposes five separately named surfaces: URI normaliz
 assembly, proof decode, and envelope verification. It admits only literal `127.0.0.1` and `[::1]` HTTP authorities, requires a nonce,
 signs protected `typ: "ba+loopback-proof"`, and never infers or retries the standard profile. Pin the exact profile index SHA-256
 (`10fc4cf05affcddc9e6340ff392c247e25ab038cd938f2557829a7ce63b1a5e4`), verify the declared two-file set and per-file hashes, execute all
-36 URI and 8 proof cases, then prove both directions of cross-profile rejection. The repository's real-socket drill additionally
-exercises IPv4 and IPv6 listeners plus a verifier-bypass mutation; self-round-trip corpus agreement alone is not transport evidence.
+36 URI and 8 proof cases, then prove both directions of cross-profile rejection. Test your HTTP listener separately on
+IPv4 and IPv6, because the corpus does not cover transport.
 
 ## 10. Implementing the role-attestation sibling profile
 
@@ -243,9 +243,7 @@ permissiveness mutants, not only with corpus verdicts.
 ## 13. Producer surfaces: assembly and export encoding
 
 Compact assembly and anchored-export encoding are producer surfaces, governed by erratum 3 in
-the [errata registry](../project/errata.md). The Elixir implementation and the corpus below are part of
-release 0.9.0. These surfaces hold no key and verify no
-signature, but they refuse a signature that no conforming signer emits and they never rewrite
+the [errata registry](../project/errata.md). These surfaces hold no key and verify no signature, but they refuse a signature that no conforming signer emits and they never rewrite
 the bytes they accept:
 
 - Under contract-major 3, refuse any framed signature outside `0 < r < n`, `0 < s <= floor(n/2)`
@@ -297,6 +295,34 @@ require exact file and case ID sets, and reject skipped execution. Compute the s
 from actual results in index order using the [projection contract](corpus-verdict-digests.md).
 A language package must carry the tests and inputs its isolated suite needs.
 
+## 15. The other profiles
+
+Each profile below has its own specification and its own corpus. Build only the ones you need. For
+each one, pin the SHA-256 of its `index.json` from the release you test against, run every case, and prove that your other
+verifiers refuse its bytes.
+
+| Profile | Specification | Corpus under `priv/conformance/` |
+|---|---|---|
+| Detached artifact | [Specification](../../../spec/bap-detached-artifact.md) | `application-profiles/detached-artifact` and `application-profiles/detached-artifact-digests` |
+| Tool call | [Specification](../../../spec/bap-tool-call-artifact.md) | `application-profiles/tool-call-artifact` |
+| Query projection | [Projection table](query-reprojection.md) | `application-profiles/query-projection` |
+| Host projection | [Specification](../../../spec/bap-host-projection.md) | `application-profiles/host-projection` |
+| Consumption record | [Specification](../../../spec/bap-consumption-record.md) | `application-profiles/consumption-record` |
+| Permission answer | [Specification](../../../spec/bap-permission-answer.md) | `application-profiles/permission-answer` |
+| Session bounds | [Specification](../../../spec/bap-session-bounds.md) | `attestation-profiles/session-bounds` |
+| Delegated grant | [Specification](../../../spec/bap-delegated-grant.md) | `application-profiles/delegated-grant` |
+| Offline grant | [Specification](../../../spec/bap-offline-grant.md) | `application-profiles/offline-grant` |
+| Offline chain | [Specification](../../../spec/bap-offline-chain.md) | `application-profiles/offline-chain` |
+| Budget assertion | [Specification](../../../spec/bap-budget-assertion.md) | `attestation-profiles/budget-assertion` |
+| Budget window | [Specification](../../../spec/bap-budget-window-v1.md) | `attestation-profiles/budget-window` |
+| Signed response | [Specification](../../../spec/bap-signed-response-http-v1.md) | `attestation-profiles/signed-response-http` |
+| Approval document | [Specification](../../../spec/bap-approval-document.md) | `application-profiles/approval-document` |
+| Effect statement | [Specification](../../../spec/bap-effect-statement.md) | `application-profiles/effect-statement` |
+| Evidence archive | [Specification](../../../spec/bap-evidence-archive.md) | `application-profiles/evidence-archive` |
+
+The `application-profiles/cross-surface` corpus checks that the profiles agree with each other on
+shared inputs. Run it when you support more than one of them.
+
 ## ES256 content assertion, holder custody, and action approval corpora
 
 Pin the index and exact files cited in each specification. Run all 223 cases for
@@ -305,7 +331,6 @@ separation from contract-major 3. Run the 76 custody cases, including the signin
 separation. For [action approval](../../../spec/bap-action-approval-v1.md#7-conformance-and-release), run the 202 pure
 verifier cases and exercise all 129 SDK-owned predicate and presentation cases where the SDK exposes those helpers. See the
 [digest contract](corpus-verdict-digests.md) for the projection and the two case counts.
-
 
 ## Authenticated succession
 

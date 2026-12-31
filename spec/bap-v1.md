@@ -996,7 +996,7 @@ The Elixir bindings map the tagged algebra as: `:null`, `{:boolean, b}`, `{:inte
 certified index digest and monotone revision integer in its `revision.json` sidecar), the additive
 strict-Ed25519 corpus (2,410 cases, [§ 14.1](#strict-ed25519)), the
 structural JSON Schemas (Draft 2020-12), the requirement-to-conformance map (REQ1-* to corpus
-cells), the registries document, and the standards-track charter. The corpus is the
+cells), the registries document, and the protocol-versions document. The corpus is the
 machine-checked oracle; requirement identifiers and their evidence cells are enumerated in
 Appendix D.
 

@@ -117,6 +117,19 @@ reordered, or edited row, a truncated head, an anchor outside its key's window, 
 signed by the wrong key, a trailing byte, another object version, and a missing key in the
 history.
 
+## Requests accepted offline
+
+A contract-major 1 chain can mark rows for requests that a service accepted while it could not reach
+the issuer. [Offline chains](../../how-to/offline-chain.md) use their own functions, and the ordinary
+chain functions refuse a marked row.
+
+## Evidence for an offline recipient
+
+An evidence archive packages anchored exports with typed records under one signed inventory per
+capture, for a recipient who has no access to your systems. See
+[Produce and verify an evidence archive](../../how-to/verify-an-evidence-archive.md)
+and the [notebook](../../tutorials/notebooks/evidence-archives.livemd).
+
 ## What the host owns
 
 The package checks evidence; it does not keep it. The host:

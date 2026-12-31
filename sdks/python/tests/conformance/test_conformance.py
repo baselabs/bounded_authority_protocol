@@ -1,4 +1,4 @@
-"""Pytest wrapper for the conformance runner (BAP-09 T9). Runs the full 283-case corpus + census."""
+"""Pytest wrapper for the conformance runner. Runs the full 283-case corpus + census."""
 
 from __future__ import annotations
 

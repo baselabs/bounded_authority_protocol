@@ -1853,44 +1853,49 @@ class ContentAssertionFacts(_Facts):
     __str__ = __repr__
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, ContentAssertionFacts) and type(self) is type(other) and (
-            self._version,
-            self._attestor_key_id,
-            self._attestor_key_fingerprint,
-            self._jti,
-            self._iss,
-            self._aud,
-            self._sub,
-            self._profile,
-            self._profile_digest,
-            self._content_digest,
-            self._gen,
-            self._prev,
-            self._iat,
-            self._nbf,
-            self._exp,
-            self._digest,
-            self._verification,
-            self._trust,
-        ) == (
-            other._version,
-            other._attestor_key_id,
-            other._attestor_key_fingerprint,
-            other._jti,
-            other._iss,
-            other._aud,
-            other._sub,
-            other._profile,
-            other._profile_digest,
-            other._content_digest,
-            other._gen,
-            other._prev,
-            other._iat,
-            other._nbf,
-            other._exp,
-            other._digest,
-            other._verification,
-            other._trust,
+        return (
+            isinstance(other, ContentAssertionFacts)
+            and type(self) is type(other)
+            and (
+                self._version,
+                self._attestor_key_id,
+                self._attestor_key_fingerprint,
+                self._jti,
+                self._iss,
+                self._aud,
+                self._sub,
+                self._profile,
+                self._profile_digest,
+                self._content_digest,
+                self._gen,
+                self._prev,
+                self._iat,
+                self._nbf,
+                self._exp,
+                self._digest,
+                self._verification,
+                self._trust,
+            )
+            == (
+                other._version,
+                other._attestor_key_id,
+                other._attestor_key_fingerprint,
+                other._jti,
+                other._iss,
+                other._aud,
+                other._sub,
+                other._profile,
+                other._profile_digest,
+                other._content_digest,
+                other._gen,
+                other._prev,
+                other._iat,
+                other._nbf,
+                other._exp,
+                other._digest,
+                other._verification,
+                other._trust,
+            )
         )
 
     def __hash__(self) -> int:
@@ -1924,7 +1929,9 @@ class Es256ContentAssertionDecoded(ContentAssertionDecoded):
     __slots__ = ()
 
     def __repr__(self) -> str:
-        return "#BoundedAuthorityProtocol.ContentAssertion.ES256.V1.DecodedContentAssertion<redacted>"
+        return (
+            "#BoundedAuthorityProtocol.ContentAssertion.ES256.V1.DecodedContentAssertion<redacted>"
+        )
 
     __str__ = __repr__
 
@@ -1938,3 +1945,1140 @@ class Es256ContentAssertionFacts(ContentAssertionFacts):
         return "#BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertionFacts<redacted>"
 
     __str__ = __repr__
+
+
+class SignedResponseDecoded(_Facts):
+    """Value-bearing projection; verification never grants authority."""
+
+    __slots__ = (
+        "_version",
+        "_responder_key_id",
+        "_iss",
+        "_aud",
+        "_iat",
+        "_status",
+        "_request_digest",
+        "_body_digest",
+        "_context_digest",
+        "_provenance",
+        "_verification",
+    )
+    _version: int
+    _responder_key_id: str
+    _iss: str
+    _aud: str
+    _iat: int
+    _status: int
+    _request_digest: bytes
+    _body_digest: bytes
+    _context_digest: bytes
+    _provenance: tuple[str, ...]
+    _verification: str
+
+    def __init__(
+        self,
+        version: int,
+        responder_key_id: str,
+        iss: str,
+        aud: str,
+        iat: int,
+        status: int,
+        request_digest: bytes,
+        body_digest: bytes,
+        context_digest: bytes,
+        provenance: tuple[str, ...],
+        verification: str = "not_evaluated",
+    ) -> None:
+        if hasattr(self, "_version"):
+            raise TypeError("Facts cannot be initialized twice")
+        object.__setattr__(self, "_version", version)
+        object.__setattr__(self, "_responder_key_id", responder_key_id)
+        object.__setattr__(self, "_iss", iss)
+        object.__setattr__(self, "_aud", aud)
+        object.__setattr__(self, "_iat", iat)
+        object.__setattr__(self, "_status", status)
+        object.__setattr__(self, "_request_digest", request_digest)
+        object.__setattr__(self, "_body_digest", body_digest)
+        object.__setattr__(self, "_context_digest", context_digest)
+        object.__setattr__(self, "_provenance", provenance)
+        object.__setattr__(self, "_verification", verification)
+
+    @property
+    def version(self) -> int:
+        """Contract-major or sibling-profile version carried by this value."""
+
+        return self._version
+
+    @property
+    def responder_key_id(self) -> str:
+        """Signed responder public-key identifier."""
+
+        return self._responder_key_id
+
+    @property
+    def iss(self) -> str:
+        """Signed issuer identifier."""
+
+        return self._iss
+
+    @property
+    def aud(self) -> str:
+        """Signed audience identifier."""
+
+        return self._aud
+
+    @property
+    def iat(self) -> int:
+        """Signed issuance time in Unix seconds."""
+
+        return self._iat
+
+    @property
+    def status(self) -> int:
+        """Signed HTTP response status code."""
+
+        return self._status
+
+    @property
+    def request_digest(self) -> bytes:
+        """Raw digest binding the expected request."""
+
+        return self._request_digest
+
+    @property
+    def body_digest(self) -> bytes:
+        """Raw domain-separated digest of the response body bytes."""
+
+        return self._body_digest
+
+    @property
+    def context_digest(self) -> bytes:
+        """Raw digest binding the caller-supplied response context."""
+
+        return self._context_digest
+
+    @property
+    def provenance(self) -> tuple[str, ...]:
+        """Signed provenance tokens; verification does not establish their real-world truth."""
+
+        return self._provenance
+
+    @property
+    def verification(self) -> str:
+        """Diagnostic verification marker; never an execution decision."""
+
+        return self._verification
+
+    def __repr__(self) -> str:
+        return "#BoundedAuthorityProtocol.SignedResponseDecoded<redacted>"
+
+    __str__ = __repr__
+
+
+class SignedResponseFacts(_Facts):
+    """Value-bearing projection; verification never grants authority."""
+
+    __slots__ = (
+        "_version",
+        "_responder_key_id",
+        "_responder_key_fingerprint",
+        "_iss",
+        "_aud",
+        "_iat",
+        "_status",
+        "_request_digest",
+        "_body_digest",
+        "_context_digest",
+        "_provenance",
+        "_digest",
+        "_verification",
+        "_trust",
+    )
+    _version: int
+    _responder_key_id: str
+    _responder_key_fingerprint: bytes
+    _iss: str
+    _aud: str
+    _iat: int
+    _status: int
+    _request_digest: bytes
+    _body_digest: bytes
+    _context_digest: bytes
+    _provenance: tuple[str, ...]
+    _digest: bytes
+    _verification: str
+    _trust: str
+
+    def __init__(
+        self,
+        version: int,
+        responder_key_id: str,
+        responder_key_fingerprint: bytes,
+        iss: str,
+        aud: str,
+        iat: int,
+        status: int,
+        request_digest: bytes,
+        body_digest: bytes,
+        context_digest: bytes,
+        provenance: tuple[str, ...],
+        digest: bytes,
+        verification: str = "signature_and_binding",
+        trust: str = "not_evaluated",
+    ) -> None:
+        if hasattr(self, "_version"):
+            raise TypeError("Facts cannot be initialized twice")
+        object.__setattr__(self, "_version", version)
+        object.__setattr__(self, "_responder_key_id", responder_key_id)
+        object.__setattr__(self, "_responder_key_fingerprint", responder_key_fingerprint)
+        object.__setattr__(self, "_iss", iss)
+        object.__setattr__(self, "_aud", aud)
+        object.__setattr__(self, "_iat", iat)
+        object.__setattr__(self, "_status", status)
+        object.__setattr__(self, "_request_digest", request_digest)
+        object.__setattr__(self, "_body_digest", body_digest)
+        object.__setattr__(self, "_context_digest", context_digest)
+        object.__setattr__(self, "_provenance", provenance)
+        object.__setattr__(self, "_digest", digest)
+        object.__setattr__(self, "_verification", verification)
+        object.__setattr__(self, "_trust", trust)
+
+    @property
+    def version(self) -> int:
+        """Contract-major or sibling-profile version carried by this value."""
+
+        return self._version
+
+    @property
+    def responder_key_id(self) -> str:
+        """Signed responder public-key identifier."""
+
+        return self._responder_key_id
+
+    @property
+    def responder_key_fingerprint(self) -> bytes:
+        """Raw SHA-256 fingerprint of the verified responder public key."""
+
+        return self._responder_key_fingerprint
+
+    @property
+    def iss(self) -> str:
+        """Signed issuer identifier."""
+
+        return self._iss
+
+    @property
+    def aud(self) -> str:
+        """Signed audience identifier."""
+
+        return self._aud
+
+    @property
+    def iat(self) -> int:
+        """Signed issuance time in Unix seconds."""
+
+        return self._iat
+
+    @property
+    def status(self) -> int:
+        """Signed HTTP response status code."""
+
+        return self._status
+
+    @property
+    def request_digest(self) -> bytes:
+        """Raw digest binding the expected request."""
+
+        return self._request_digest
+
+    @property
+    def body_digest(self) -> bytes:
+        """Raw domain-separated digest of the response body bytes."""
+
+        return self._body_digest
+
+    @property
+    def context_digest(self) -> bytes:
+        """Raw digest binding the caller-supplied response context."""
+
+        return self._context_digest
+
+    @property
+    def provenance(self) -> tuple[str, ...]:
+        """Signed provenance tokens; verification does not establish their real-world truth."""
+
+        return self._provenance
+
+    @property
+    def digest(self) -> bytes:
+        """Raw SHA-256 digest of the exact verified compact bytes."""
+
+        return self._digest
+
+    @property
+    def verification(self) -> str:
+        """Diagnostic verification marker; never an execution decision."""
+
+        return self._verification
+
+    @property
+    def trust(self) -> str:
+        """Fixed not_evaluated marker; trust selection remains with the caller."""
+
+        return self._trust
+
+    def __repr__(self) -> str:
+        return "#BoundedAuthorityProtocol.SignedResponseFacts<redacted>"
+
+    __str__ = __repr__
+
+
+class BudgetWindowDecoded(_Facts):
+    """Value-bearing projection; verification never grants authority."""
+
+    __slots__ = (
+        "_version",
+        "_attestor_key_id",
+        "_jti",
+        "_iss",
+        "_aud",
+        "_budget",
+        "_grant_digest",
+        "_unit",
+        "_allot",
+        "_seq",
+        "_window_start",
+        "_window_end",
+        "_iat",
+        "_nbf",
+        "_exp",
+        "_verification",
+    )
+    _version: int
+    _attestor_key_id: str
+    _jti: str
+    _iss: str
+    _aud: str
+    _budget: str
+    _grant_digest: bytes
+    _unit: str
+    _allot: int
+    _seq: int
+    _window_start: int
+    _window_end: int
+    _iat: int
+    _nbf: int
+    _exp: int
+    _verification: str
+
+    def __init__(
+        self,
+        version: int,
+        attestor_key_id: str,
+        jti: str,
+        iss: str,
+        aud: str,
+        budget: str,
+        grant_digest: bytes,
+        unit: str,
+        allot: int,
+        seq: int,
+        window_start: int,
+        window_end: int,
+        iat: int,
+        nbf: int,
+        exp: int,
+        verification: str = "not_evaluated",
+    ) -> None:
+        if hasattr(self, "_version"):
+            raise TypeError("Facts cannot be initialized twice")
+        object.__setattr__(self, "_version", version)
+        object.__setattr__(self, "_attestor_key_id", attestor_key_id)
+        object.__setattr__(self, "_jti", jti)
+        object.__setattr__(self, "_iss", iss)
+        object.__setattr__(self, "_aud", aud)
+        object.__setattr__(self, "_budget", budget)
+        object.__setattr__(self, "_grant_digest", grant_digest)
+        object.__setattr__(self, "_unit", unit)
+        object.__setattr__(self, "_allot", allot)
+        object.__setattr__(self, "_seq", seq)
+        object.__setattr__(self, "_window_start", window_start)
+        object.__setattr__(self, "_window_end", window_end)
+        object.__setattr__(self, "_iat", iat)
+        object.__setattr__(self, "_nbf", nbf)
+        object.__setattr__(self, "_exp", exp)
+        object.__setattr__(self, "_verification", verification)
+
+    @property
+    def version(self) -> int:
+        """Contract-major or sibling-profile version carried by this value."""
+
+        return self._version
+
+    @property
+    def attestor_key_id(self) -> str:
+        """Signed attestor public-key identifier."""
+
+        return self._attestor_key_id
+
+    @property
+    def jti(self) -> str:
+        """Signed attestation identifier."""
+
+        return self._jti
+
+    @property
+    def iss(self) -> str:
+        """Signed issuer identifier."""
+
+        return self._iss
+
+    @property
+    def aud(self) -> str:
+        """Signed audience identifier."""
+
+        return self._aud
+
+    @property
+    def budget(self) -> str:
+        """Signed budget identifier."""
+
+        return self._budget
+
+    @property
+    def grant_digest(self) -> bytes:
+        """Raw digest binding the referenced grant."""
+
+        return self._grant_digest
+
+    @property
+    def unit(self) -> str:
+        """Signed allotment unit identifier."""
+
+        return self._unit
+
+    @property
+    def allot(self) -> int:
+        """Signed total allotment for the budget window."""
+
+        return self._allot
+
+    @property
+    def seq(self) -> int:
+        """Signed sequence number; no live sequence state is consulted."""
+
+        return self._seq
+
+    @property
+    def window_start(self) -> int:
+        """Inclusive start of the signed budget window in Unix seconds."""
+
+        return self._window_start
+
+    @property
+    def window_end(self) -> int:
+        """Exclusive end of the signed budget window in Unix seconds."""
+
+        return self._window_end
+
+    @property
+    def iat(self) -> int:
+        """Signed issuance time in Unix seconds."""
+
+        return self._iat
+
+    @property
+    def nbf(self) -> int:
+        """Signed not-before time in Unix seconds."""
+
+        return self._nbf
+
+    @property
+    def exp(self) -> int:
+        """Signed expiration time in Unix seconds."""
+
+        return self._exp
+
+    @property
+    def verification(self) -> str:
+        """Diagnostic verification marker; never an execution decision."""
+
+        return self._verification
+
+    def __repr__(self) -> str:
+        return "#BoundedAuthorityProtocol.BudgetWindowDecoded<redacted>"
+
+    __str__ = __repr__
+
+
+class BudgetWindowFacts(_Facts):
+    """Value-bearing projection; verification never grants authority."""
+
+    __slots__ = (
+        "_version",
+        "_attestor_key_id",
+        "_attestor_key_fingerprint",
+        "_jti",
+        "_iss",
+        "_aud",
+        "_budget",
+        "_grant_digest",
+        "_unit",
+        "_allot",
+        "_seq",
+        "_window_start",
+        "_window_end",
+        "_iat",
+        "_nbf",
+        "_exp",
+        "_digest",
+        "_verification",
+        "_trust",
+    )
+    _version: int
+    _attestor_key_id: str
+    _attestor_key_fingerprint: bytes
+    _jti: str
+    _iss: str
+    _aud: str
+    _budget: str
+    _grant_digest: bytes
+    _unit: str
+    _allot: int
+    _seq: int
+    _window_start: int
+    _window_end: int
+    _iat: int
+    _nbf: int
+    _exp: int
+    _digest: bytes
+    _verification: str
+    _trust: str
+
+    def __init__(
+        self,
+        version: int,
+        attestor_key_id: str,
+        attestor_key_fingerprint: bytes,
+        jti: str,
+        iss: str,
+        aud: str,
+        budget: str,
+        grant_digest: bytes,
+        unit: str,
+        allot: int,
+        seq: int,
+        window_start: int,
+        window_end: int,
+        iat: int,
+        nbf: int,
+        exp: int,
+        digest: bytes,
+        verification: str = "signature_and_window",
+        trust: str = "not_evaluated",
+    ) -> None:
+        if hasattr(self, "_version"):
+            raise TypeError("Facts cannot be initialized twice")
+        object.__setattr__(self, "_version", version)
+        object.__setattr__(self, "_attestor_key_id", attestor_key_id)
+        object.__setattr__(self, "_attestor_key_fingerprint", attestor_key_fingerprint)
+        object.__setattr__(self, "_jti", jti)
+        object.__setattr__(self, "_iss", iss)
+        object.__setattr__(self, "_aud", aud)
+        object.__setattr__(self, "_budget", budget)
+        object.__setattr__(self, "_grant_digest", grant_digest)
+        object.__setattr__(self, "_unit", unit)
+        object.__setattr__(self, "_allot", allot)
+        object.__setattr__(self, "_seq", seq)
+        object.__setattr__(self, "_window_start", window_start)
+        object.__setattr__(self, "_window_end", window_end)
+        object.__setattr__(self, "_iat", iat)
+        object.__setattr__(self, "_nbf", nbf)
+        object.__setattr__(self, "_exp", exp)
+        object.__setattr__(self, "_digest", digest)
+        object.__setattr__(self, "_verification", verification)
+        object.__setattr__(self, "_trust", trust)
+
+    @property
+    def version(self) -> int:
+        """Contract-major or sibling-profile version carried by this value."""
+
+        return self._version
+
+    @property
+    def attestor_key_id(self) -> str:
+        """Signed attestor public-key identifier."""
+
+        return self._attestor_key_id
+
+    @property
+    def attestor_key_fingerprint(self) -> bytes:
+        """Raw SHA-256 fingerprint of the verified attestor public key."""
+
+        return self._attestor_key_fingerprint
+
+    @property
+    def jti(self) -> str:
+        """Signed attestation identifier."""
+
+        return self._jti
+
+    @property
+    def iss(self) -> str:
+        """Signed issuer identifier."""
+
+        return self._iss
+
+    @property
+    def aud(self) -> str:
+        """Signed audience identifier."""
+
+        return self._aud
+
+    @property
+    def budget(self) -> str:
+        """Signed budget identifier."""
+
+        return self._budget
+
+    @property
+    def grant_digest(self) -> bytes:
+        """Raw digest binding the referenced grant."""
+
+        return self._grant_digest
+
+    @property
+    def unit(self) -> str:
+        """Signed allotment unit identifier."""
+
+        return self._unit
+
+    @property
+    def allot(self) -> int:
+        """Signed total allotment for the budget window."""
+
+        return self._allot
+
+    @property
+    def seq(self) -> int:
+        """Signed sequence number; no live sequence state is consulted."""
+
+        return self._seq
+
+    @property
+    def window_start(self) -> int:
+        """Inclusive start of the signed budget window in Unix seconds."""
+
+        return self._window_start
+
+    @property
+    def window_end(self) -> int:
+        """Exclusive end of the signed budget window in Unix seconds."""
+
+        return self._window_end
+
+    @property
+    def iat(self) -> int:
+        """Signed issuance time in Unix seconds."""
+
+        return self._iat
+
+    @property
+    def nbf(self) -> int:
+        """Signed not-before time in Unix seconds."""
+
+        return self._nbf
+
+    @property
+    def exp(self) -> int:
+        """Signed expiration time in Unix seconds."""
+
+        return self._exp
+
+    @property
+    def digest(self) -> bytes:
+        """Raw SHA-256 digest of the exact verified compact bytes."""
+
+        return self._digest
+
+    @property
+    def verification(self) -> str:
+        """Diagnostic verification marker; never an execution decision."""
+
+        return self._verification
+
+    @property
+    def trust(self) -> str:
+        """Fixed not_evaluated marker; trust selection remains with the caller."""
+
+        return self._trust
+
+    def __repr__(self) -> str:
+        return "#BoundedAuthorityProtocol.BudgetWindowFacts<redacted>"
+
+    __str__ = __repr__
+
+
+class DetachedArtifactProofDecoded(_Facts):
+    """Value-bearing projection; verification never grants authority."""
+
+    __slots__ = (
+        "_version",
+        "_proof_id",
+        "_holder_public_key",
+        "_holder_thumbprint",
+        "_nonce",
+        "_invocation_id",
+        "_operation",
+        "_grant_hash",
+        "_request_hash",
+        "_proof_issued_at",
+        "_artifact_digest",
+        "_artifact_format",
+        "_verification",
+    )
+    _version: int
+    _proof_id: str
+    _holder_public_key: bytes
+    _holder_thumbprint: bytes
+    _nonce: str | None
+    _invocation_id: str
+    _operation: str
+    _grant_hash: bytes
+    _request_hash: bytes
+    _proof_issued_at: int
+    _artifact_digest: bytes
+    _artifact_format: str
+    _verification: str
+
+    def __init__(
+        self,
+        version: int,
+        proof_id: str,
+        holder_public_key: bytes,
+        holder_thumbprint: bytes,
+        nonce: str | None,
+        invocation_id: str,
+        operation: str,
+        grant_hash: bytes,
+        request_hash: bytes,
+        proof_issued_at: int,
+        artifact_digest: bytes,
+        artifact_format: str,
+        verification: str = "not_evaluated",
+    ) -> None:
+        if hasattr(self, "_version"):
+            raise TypeError("Facts cannot be initialized twice")
+        object.__setattr__(self, "_version", version)
+        object.__setattr__(self, "_proof_id", proof_id)
+        object.__setattr__(self, "_holder_public_key", holder_public_key)
+        object.__setattr__(self, "_holder_thumbprint", holder_thumbprint)
+        object.__setattr__(self, "_nonce", nonce)
+        object.__setattr__(self, "_invocation_id", invocation_id)
+        object.__setattr__(self, "_operation", operation)
+        object.__setattr__(self, "_grant_hash", grant_hash)
+        object.__setattr__(self, "_request_hash", request_hash)
+        object.__setattr__(self, "_proof_issued_at", proof_issued_at)
+        object.__setattr__(self, "_artifact_digest", artifact_digest)
+        object.__setattr__(self, "_artifact_format", artifact_format)
+        object.__setattr__(self, "_verification", verification)
+
+    @property
+    def version(self) -> int:
+        """Contract-major or sibling-profile version carried by this value."""
+
+        return self._version
+
+    @property
+    def proof_id(self) -> str:
+        """Signed holder-proof identifier."""
+
+        return self._proof_id
+
+    @property
+    def holder_public_key(self) -> bytes:
+        """Raw Ed25519 holder public-key bytes."""
+
+        return self._holder_public_key
+
+    @property
+    def holder_thumbprint(self) -> bytes:
+        """Raw RFC 7638 thumbprint of the bound holder public key."""
+
+        return self._holder_thumbprint
+
+    @property
+    def nonce(self) -> str | None:
+        """Signed nonce, or None when the proof carries none."""
+
+        return self._nonce
+
+    @property
+    def invocation_id(self) -> str:
+        """Signed invocation UUID bound to the expected request."""
+
+        return self._invocation_id
+
+    @property
+    def operation(self) -> str:
+        """Signed operation identifier bound to the expected request."""
+
+        return self._operation
+
+    @property
+    def grant_hash(self) -> bytes:
+        """Raw SHA-256 digest of the exact grant compact bytes."""
+
+        return self._grant_hash
+
+    @property
+    def request_hash(self) -> bytes:
+        """Raw domain-separated digest of the canonical typed request."""
+
+        return self._request_hash
+
+    @property
+    def proof_issued_at(self) -> int:
+        """Signed holder-proof issuance time in Unix seconds."""
+
+        return self._proof_issued_at
+
+    @property
+    def artifact_digest(self) -> bytes:
+        """Raw domain-separated digest of the bound artifact bytes."""
+
+        return self._artifact_digest
+
+    @property
+    def artifact_format(self) -> str:
+        """Signed artifact projection-format identifier."""
+
+        return self._artifact_format
+
+    @property
+    def verification(self) -> str:
+        """Diagnostic verification marker; never an execution decision."""
+
+        return self._verification
+
+    def __repr__(self) -> str:
+        return "#BoundedAuthorityProtocol.DetachedArtifactProofDecoded<redacted>"
+
+    __str__ = __repr__
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, DetachedArtifactProofDecoded):
+            return NotImplemented
+        return (
+            self._version,
+            self._proof_id,
+            self._holder_public_key,
+            self._holder_thumbprint,
+            self._nonce,
+            self._invocation_id,
+            self._operation,
+            self._grant_hash,
+            self._request_hash,
+            self._proof_issued_at,
+            self._artifact_digest,
+            self._artifact_format,
+            self._verification,
+        ) == (
+            other._version,
+            other._proof_id,
+            other._holder_public_key,
+            other._holder_thumbprint,
+            other._nonce,
+            other._invocation_id,
+            other._operation,
+            other._grant_hash,
+            other._request_hash,
+            other._proof_issued_at,
+            other._artifact_digest,
+            other._artifact_format,
+            other._verification,
+        )
+
+    def __hash__(self) -> int:
+        return hash(
+            (
+                self._version,
+                self._proof_id,
+                self._holder_public_key,
+                self._holder_thumbprint,
+                self._nonce,
+                self._invocation_id,
+                self._operation,
+                self._grant_hash,
+                self._request_hash,
+                self._proof_issued_at,
+                self._artifact_digest,
+                self._artifact_format,
+                self._verification,
+            )
+        )
+
+
+class ArtifactFacts(_Facts):
+    """Value-bearing projection; verification never grants authority."""
+
+    __slots__ = (
+        "_version",
+        "_issuer",
+        "_grant_id",
+        "_issuer_key_fingerprint",
+        "_holder_thumbprint",
+        "_matched_audience",
+        "_issued_at",
+        "_not_before",
+        "_expires_at",
+        "_proof_id",
+        "_invocation_id",
+        "_operation",
+        "_grant_hash",
+        "_request_hash",
+        "_proof_issued_at",
+        "_artifact_digest",
+        "_artifact_format",
+        "_authorization",
+    )
+    _version: int
+    _issuer: str
+    _grant_id: str
+    _issuer_key_fingerprint: bytes
+    _holder_thumbprint: bytes
+    _matched_audience: str
+    _issued_at: int
+    _not_before: int
+    _expires_at: int
+    _proof_id: str
+    _invocation_id: str
+    _operation: str
+    _grant_hash: bytes
+    _request_hash: bytes
+    _proof_issued_at: int
+    _artifact_digest: bytes
+    _artifact_format: str
+    _authorization: str
+
+    def __init__(
+        self,
+        version: int,
+        issuer: str,
+        grant_id: str,
+        issuer_key_fingerprint: bytes,
+        holder_thumbprint: bytes,
+        matched_audience: str,
+        issued_at: int,
+        not_before: int,
+        expires_at: int,
+        proof_id: str,
+        invocation_id: str,
+        operation: str,
+        grant_hash: bytes,
+        request_hash: bytes,
+        proof_issued_at: int,
+        artifact_digest: bytes,
+        artifact_format: str,
+        authorization: str = "not_evaluated",
+    ) -> None:
+        if hasattr(self, "_version"):
+            raise TypeError("Facts cannot be initialized twice")
+        object.__setattr__(self, "_version", version)
+        object.__setattr__(self, "_issuer", issuer)
+        object.__setattr__(self, "_grant_id", grant_id)
+        object.__setattr__(self, "_issuer_key_fingerprint", issuer_key_fingerprint)
+        object.__setattr__(self, "_holder_thumbprint", holder_thumbprint)
+        object.__setattr__(self, "_matched_audience", matched_audience)
+        object.__setattr__(self, "_issued_at", issued_at)
+        object.__setattr__(self, "_not_before", not_before)
+        object.__setattr__(self, "_expires_at", expires_at)
+        object.__setattr__(self, "_proof_id", proof_id)
+        object.__setattr__(self, "_invocation_id", invocation_id)
+        object.__setattr__(self, "_operation", operation)
+        object.__setattr__(self, "_grant_hash", grant_hash)
+        object.__setattr__(self, "_request_hash", request_hash)
+        object.__setattr__(self, "_proof_issued_at", proof_issued_at)
+        object.__setattr__(self, "_artifact_digest", artifact_digest)
+        object.__setattr__(self, "_artifact_format", artifact_format)
+        object.__setattr__(self, "_authorization", authorization)
+
+    @property
+    def version(self) -> int:
+        """Contract-major or sibling-profile version carried by this value."""
+
+        return self._version
+
+    @property
+    def issuer(self) -> str:
+        """Signed issuer identifier."""
+
+        return self._issuer
+
+    @property
+    def grant_id(self) -> str:
+        """Signed grant identifier."""
+
+        return self._grant_id
+
+    @property
+    def issuer_key_fingerprint(self) -> bytes:
+        """Raw SHA-256 fingerprint of the verified issuer public key."""
+
+        return self._issuer_key_fingerprint
+
+    @property
+    def holder_thumbprint(self) -> bytes:
+        """Raw RFC 7638 thumbprint of the bound holder public key."""
+
+        return self._holder_thumbprint
+
+    @property
+    def matched_audience(self) -> str:
+        """Caller-supplied audience matched by verification."""
+
+        return self._matched_audience
+
+    @property
+    def issued_at(self) -> int:
+        """Signed grant issuance time in Unix seconds."""
+
+        return self._issued_at
+
+    @property
+    def not_before(self) -> int:
+        """Inclusive grant validity-window start in Unix seconds."""
+
+        return self._not_before
+
+    @property
+    def expires_at(self) -> int:
+        """Exclusive grant validity-window end in Unix seconds."""
+
+        return self._expires_at
+
+    @property
+    def proof_id(self) -> str:
+        """Signed holder-proof identifier."""
+
+        return self._proof_id
+
+    @property
+    def invocation_id(self) -> str:
+        """Signed invocation UUID bound to the expected request."""
+
+        return self._invocation_id
+
+    @property
+    def operation(self) -> str:
+        """Signed operation identifier bound to the expected request."""
+
+        return self._operation
+
+    @property
+    def grant_hash(self) -> bytes:
+        """Raw SHA-256 digest of the exact grant compact bytes."""
+
+        return self._grant_hash
+
+    @property
+    def request_hash(self) -> bytes:
+        """Raw domain-separated digest of the canonical typed request."""
+
+        return self._request_hash
+
+    @property
+    def proof_issued_at(self) -> int:
+        """Signed holder-proof issuance time in Unix seconds."""
+
+        return self._proof_issued_at
+
+    @property
+    def artifact_digest(self) -> bytes:
+        """Raw domain-separated digest of the bound artifact bytes."""
+
+        return self._artifact_digest
+
+    @property
+    def artifact_format(self) -> str:
+        """Signed artifact projection-format identifier."""
+
+        return self._artifact_format
+
+    @property
+    def authorization(self) -> str:
+        """Fixed not_evaluated marker; successful verification grants no authority."""
+
+        return self._authorization
+
+    def __repr__(self) -> str:
+        return "#BoundedAuthorityProtocol.ArtifactFacts<redacted>"
+
+    __str__ = __repr__
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, ArtifactFacts):
+            return NotImplemented
+        return (
+            self._version,
+            self._issuer,
+            self._grant_id,
+            self._issuer_key_fingerprint,
+            self._holder_thumbprint,
+            self._matched_audience,
+            self._issued_at,
+            self._not_before,
+            self._expires_at,
+            self._proof_id,
+            self._invocation_id,
+            self._operation,
+            self._grant_hash,
+            self._request_hash,
+            self._proof_issued_at,
+            self._artifact_digest,
+            self._artifact_format,
+            self._authorization,
+        ) == (
+            other._version,
+            other._issuer,
+            other._grant_id,
+            other._issuer_key_fingerprint,
+            other._holder_thumbprint,
+            other._matched_audience,
+            other._issued_at,
+            other._not_before,
+            other._expires_at,
+            other._proof_id,
+            other._invocation_id,
+            other._operation,
+            other._grant_hash,
+            other._request_hash,
+            other._proof_issued_at,
+            other._artifact_digest,
+            other._artifact_format,
+            other._authorization,
+        )
+
+    def __hash__(self) -> int:
+        return hash(
+            (
+                self._version,
+                self._issuer,
+                self._grant_id,
+                self._issuer_key_fingerprint,
+                self._holder_thumbprint,
+                self._matched_audience,
+                self._issued_at,
+                self._not_before,
+                self._expires_at,
+                self._proof_id,
+                self._invocation_id,
+                self._operation,
+                self._grant_hash,
+                self._request_hash,
+                self._proof_issued_at,
+                self._artifact_digest,
+                self._artifact_format,
+                self._authorization,
+            )
+        )

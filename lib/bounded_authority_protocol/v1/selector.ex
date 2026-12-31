@@ -44,18 +44,30 @@ defmodule BoundedAuthorityProtocol.V1.Selector do
   """
   @spec match_all([t()], BoundedAuthorityProtocol.V1.Json.value(), Bounds.t() | map()) ::
           :ok | {:error, :invalid}
-  def match_all(selectors, arguments, limits) when is_list(selectors) do
+  def match_all(selectors, arguments, limits) do
+    case classify(selectors, arguments, limits) do
+      :match -> :ok
+      _refused -> {:error, :invalid}
+    end
+  end
+
+  @doc false
+  # Every selector's form is checked before any is compared, so a mismatch never hides a
+  # malformed selector.
+  @spec classify([t()], BoundedAuthorityProtocol.V1.Json.value(), Bounds.t() | map()) ::
+          :match | :outside | {:error, :invalid}
+  def classify(selectors, arguments, limits) when is_list(selectors) do
     with {:ok, bounds} <- Bounds.coerce(limits),
          true <- nonempty_bounded?(selectors, bounds.selectors),
          {:ok, _encoded} <- Jcs.encode(arguments, bounds),
-         true <- Enum.all?(selectors, &matches?(&1, arguments, bounds)) do
-      :ok
+         true <- Enum.all?(selectors, &well_formed?(&1, bounds)) do
+      if Enum.all?(selectors, &matches?(&1, arguments)), do: :match, else: :outside
     else
       _failure -> {:error, :invalid}
     end
   end
 
-  def match_all(_selectors, _arguments, _limits), do: {:error, :invalid}
+  def classify(_selectors, _arguments, _limits), do: {:error, :invalid}
 
   @doc false
   @spec semantic_equal?(
@@ -118,26 +130,33 @@ defmodule BoundedAuthorityProtocol.V1.Selector do
 
   def integral_float_free?(_value), do: true
 
-  defp matches?(:all, _arguments, _bounds), do: true
+  defp well_formed?(:all, _bounds), do: true
 
-  defp matches?({:equals, path, expected}, arguments, bounds) do
-    valid_path?(path, bounds) and valid_json?(expected, bounds) and
-      case traverse(arguments, path) do
-        {:ok, actual} -> semantic_equal?(actual, expected)
-        :error -> false
-      end
-  end
+  defp well_formed?({:equals, path, expected}, bounds),
+    do: valid_path?(path, bounds) and valid_json?(expected, bounds)
 
-  defp matches?({:one_of, path, values}, arguments, bounds) do
+  defp well_formed?({:one_of, path, values}, bounds) do
     valid_path?(path, bounds) and nonempty_bounded?(values, bounds.one_of_values) and
-      Enum.all?(values, &valid_json?(&1, bounds)) and
-      case traverse(arguments, path) do
-        {:ok, actual} -> Enum.any?(values, &semantic_equal?(actual, &1))
-        :error -> false
-      end
+      Enum.all?(values, &valid_json?(&1, bounds))
   end
 
-  defp matches?(_selector, _arguments, _bounds), do: false
+  defp well_formed?(_selector, _bounds), do: false
+
+  defp matches?(:all, _arguments), do: true
+
+  defp matches?({:equals, path, expected}, arguments) do
+    case traverse(arguments, path) do
+      {:ok, actual} -> semantic_equal?(actual, expected)
+      :error -> false
+    end
+  end
+
+  defp matches?({:one_of, path, values}, arguments) do
+    case traverse(arguments, path) do
+      {:ok, actual} -> Enum.any?(values, &semantic_equal?(actual, &1))
+      :error -> false
+    end
+  end
 
   defp traverse(value, []), do: {:ok, value}
 

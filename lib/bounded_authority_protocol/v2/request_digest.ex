@@ -9,31 +9,55 @@ defmodule BoundedAuthorityProtocol.V2.RequestDigest do
   @doc "Returns the canonical base64url SHA-256 request digest."
   @spec digest(binary(), BoundedAuthorityProtocol.V1.Json.value(), Bounds.t() | map()) ::
           {:ok, binary()} | {:error, :invalid}
-  def digest(operation, cast_arguments, limits) when is_binary(operation) do
-    with {:ok, bounds} <- Bounds.coerce(limits),
-         true <- valid_operation?(operation, bounds),
-         {:ok, projected, _nodes} <- typed(cast_arguments, bounds, 1, 2),
-         {:ok, canonical} <-
-           Jcs.encode({:array, [{:string, operation}, projected]}, bounds) do
-      {:ok, :crypto.hash(:sha256, [@prefix, canonical]) |> Base.url_encode64(padding: false)}
-    else
-      _failure -> {:error, :invalid}
+  def digest(operation, cast_arguments, limits) do
+    with {:ok, raw} <- digest_raw(operation, cast_arguments, limits) do
+      {:ok, Base.url_encode64(raw, padding: false)}
     end
   end
-
-  def digest(_operation, _cast_arguments, _limits), do: {:error, :invalid}
 
   @doc false
   @spec digest_raw(binary(), BoundedAuthorityProtocol.V1.Json.value(), Bounds.t() | map()) ::
           {:ok, binary()} | {:error, :invalid}
   def digest_raw(operation, cast_arguments, limits) do
-    with {:ok, encoded} <- digest(operation, cast_arguments, limits),
-         {:ok, raw} <- Base.url_decode64(encoded, padding: false) do
-      {:ok, raw}
+    with {:ok, canonical} <- canonical_bytes(operation, cast_arguments, limits) do
+      digest_raw_from_canonical(canonical)
+    end
+  end
+
+  @doc false
+  @spec canonical_bytes(binary(), BoundedAuthorityProtocol.V1.Json.value(), Bounds.t() | map()) ::
+          {:ok, binary()} | {:error, :invalid}
+  def canonical_bytes(operation, cast_arguments, limits) when is_binary(operation) do
+    with {:ok, bounds} <- Bounds.coerce(limits),
+         true <- valid_operation?(operation, bounds),
+         {:ok, projected, _nodes} <- typed(cast_arguments, bounds, 1, 2) do
+      Jcs.encode({:array, [{:string, operation}, projected]}, bounds)
     else
       _failure -> {:error, :invalid}
     end
   end
+
+  def canonical_bytes(_operation, _cast_arguments, _limits), do: {:error, :invalid}
+
+  @doc false
+  @spec typed_projection(BoundedAuthorityProtocol.V1.Json.value(), Bounds.t() | map()) ::
+          {:ok, BoundedAuthorityProtocol.V1.Json.value(), binary()} | {:error, :invalid}
+  def typed_projection(value, limits) do
+    with {:ok, bounds} <- Bounds.coerce(limits),
+         {:ok, projected, _nodes} <- typed(value, bounds, 0, 0),
+         {:ok, bytes} <- Jcs.encode(projected, bounds) do
+      {:ok, projected, bytes}
+    else
+      _failure -> {:error, :invalid}
+    end
+  end
+
+  @doc false
+  @spec digest_raw_from_canonical(binary()) :: {:ok, binary()} | {:error, :invalid}
+  def digest_raw_from_canonical(canonical) when is_binary(canonical),
+    do: {:ok, :crypto.hash(:sha256, [@prefix, canonical])}
+
+  def digest_raw_from_canonical(_canonical), do: {:error, :invalid}
 
   # The projection is bounded while it is built. Jcs.encode/2 later checks the projected tree
   # node by node; every check below is one of those checks, made before the walk descends, so the

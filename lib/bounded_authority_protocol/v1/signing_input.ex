@@ -25,12 +25,21 @@ defmodule BoundedAuthorityProtocol.V1.SigningInput do
             :grant
             | :proof
             | :local_loopback_http_proof
+            | :detached_artifact_proof
+            | :permission_answer_proof
             | :boundary_anchor
             | :key_transition
             | :role_attestation
             | :holder_custody_attestation
             | :content_assertion
-            | :content_assertion_es256,
+            | :content_assertion_es256
+            | :signed_response
+            | :session_bounds
+            | :enforcement_acknowledgment
+            | :budget_window
+            | :offline_grant
+            | :delegated_grant
+            | :budget_assertion,
           protected_segment: binary(),
           payload_segment: binary(),
           message: binary()

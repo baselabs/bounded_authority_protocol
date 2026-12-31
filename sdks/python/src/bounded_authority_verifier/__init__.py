@@ -15,9 +15,24 @@ Facts are value-bearing and non-authorizing.
 
 from __future__ import annotations
 
-from . import v2
+from . import detached_artifact, query_projection, v2
 from .base64url import base64url_decode, base64url_encode
 from .bounds import MAXIMA, MAXIMUM_BOUNDS, Bounds, bounds_maximum, bounds_new, coerce_bounds
+from .budget_window import (
+    BUDGET_WINDOW_PROFILE,
+    BUDGET_WINDOW_TYP,
+    BudgetWindow,
+    ExpectedBudgetWindow,
+    allotment_headroom,
+    assemble_budget_window_compact,
+    budget_window_digest,
+    budget_window_grant_digest,
+    budget_window_signing_input,
+    decode_budget_window,
+    equivocation,
+    verify_budget_window,
+    verify_budget_window_successor,
+)
 from .compact import SigningInput
 from .content_assertion import (
     CONTENT_ASSERTION_PROFILE,
@@ -39,17 +54,23 @@ from .error import Err, InvalidError, Ok, Result, err, ok
 from .facts import (
     AnchoredExportFacts,
     AnchorFacts,
+    ArtifactFacts,
     AttestationDecoded,
     AttestationFacts,
+    BudgetWindowDecoded,
+    BudgetWindowFacts,
     ChainFacts,
     ContentAssertionDecoded,
     ContentAssertionFacts,
+    DetachedArtifactProofDecoded,
     EnvelopeFacts,
     GrantDecoded,
     GrantFacts,
     KeyLocator,
     KeyTransitionFacts,
     ProofDecoded,
+    SignedResponseDecoded,
+    SignedResponseFacts,
 )
 from .jcs import jcs_encode
 from .json_alg import (
@@ -86,6 +107,18 @@ from .role_attestation import (
     verify_attestation,
 )
 from .selector import Selector, parse_selector, selector_matches, semantic_identity
+from .signed_response import (
+    SIGNED_RESPONSE_PROFILE,
+    SIGNED_RESPONSE_TYP,
+    ExpectedSignedResponse,
+    SignedResponse,
+    assemble_signed_response_compact,
+    body_digest,
+    decode_response,
+    response_digest,
+    response_signing_input,
+    verify_response,
+)
 from .uri import local_loopback_http_uri_normalize, uri_normalize
 from .v1 import (
     ALG,
@@ -269,6 +302,65 @@ __all__ = [
     "ContentAssertionFacts",
     "CONTENT_ASSERTION_TYP",
     "CONTENT_ASSERTION_PROFILE",
+    # error + result
+    "InvalidError",
+    "Ok",
+    "Err",
+    "Result",
+    "ok",
+    "err",
+    # tagged algebra types
+    "Tagged",
+    "JNull",
+    "JBool",
+    "JInt",
+    "JFloat",
+    "JString",
+    "JArray",
+    "JObject",
+    # facts
+    "GrantFacts",
+    "EnvelopeFacts",
+    "ChainFacts",
+    "AnchorFacts",
+    "KeyTransitionFacts",
+    "AnchoredExportFacts",
+    "GrantDecoded",
+    "ProofDecoded",
+    "KeyLocator",
+    # signed-response sibling profile (``bap-signed-response/http/1``)
+    "response_signing_input",
+    "assemble_signed_response_compact",
+    "decode_response",
+    "verify_response",
+    "body_digest",
+    "response_digest",
+    "SignedResponse",
+    "ExpectedSignedResponse",
+    "SignedResponseDecoded",
+    "SignedResponseFacts",
+    "SIGNED_RESPONSE_TYP",
+    "SIGNED_RESPONSE_PROFILE",
+    # budget-window sibling profile (``bap-budget-window/1``)
+    "budget_window_signing_input",
+    "assemble_budget_window_compact",
+    "decode_budget_window",
+    "verify_budget_window",
+    "allotment_headroom",
+    "budget_window_grant_digest",
+    "budget_window_digest",
+    "verify_budget_window_successor",
+    "equivocation",
+    "BudgetWindow",
+    "ExpectedBudgetWindow",
+    "BudgetWindowDecoded",
+    "BudgetWindowFacts",
+    "BUDGET_WINDOW_TYP",
+    "BUDGET_WINDOW_PROFILE",
+    "detached_artifact",
+    "query_projection",
+    "ArtifactFacts",
+    "DetachedArtifactProofDecoded",
     # error + result
     "InvalidError",
     "Ok",

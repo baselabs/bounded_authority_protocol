@@ -180,11 +180,15 @@ class VerifiedApprovalFacts(_Facts):
     __str__ = __repr__
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, VerifiedApprovalFacts) and type(self) is type(other) and (
-            self.suite == other.suite
-            and self.trust_domain == other.trust_domain
-            and self.record == other.record
-            and self.assertion == other.assertion
+        return (
+            isinstance(other, VerifiedApprovalFacts)
+            and type(self) is type(other)
+            and (
+                self.suite == other.suite
+                and self.trust_domain == other.trust_domain
+                and self.record == other.record
+                and self.assertion == other.assertion
+            )
         )
 
 
@@ -204,7 +208,9 @@ ApprovalResult = Approved | Diagnostic
 
 
 _CONTEXT_FIELDS = tuple(field.name for field in fields(ApprovalContext) if field.name != "snapshot")
-_HELPER_CONTEXT_FIELDS = tuple(name for name in _CONTEXT_FIELDS if name not in {"now", "max_lifetime"})
+_HELPER_CONTEXT_FIELDS = tuple(
+    name for name in _CONTEXT_FIELDS if name not in {"now", "max_lifetime"}
+)
 _SNAPSHOT_FIELDS = tuple(field.name for field in fields(TrustSnapshot))
 _ENTRY_FIELDS = tuple(field.name for field in fields(TrustEntry))
 _KEY_FIELDS = tuple(field.name for field in fields(HistoricalPublicKey))
@@ -275,7 +281,9 @@ def _snapshot(
         if type(entry) is not TrustEntry or not all(hasattr(entry, name) for name in _ENTRY_FIELDS):
             _fail()
         key = entry.key
-        if type(key) is not HistoricalPublicKey or not all(hasattr(key, name) for name in _KEY_FIELDS):
+        if type(key) is not HistoricalPublicKey or not all(
+            hasattr(key, name) for name in _KEY_FIELDS
+        ):
             _fail()
         _text(key.key_id, _unwrap(b.resolve("kid_bytes")))
         _kid(key.key_id, b)
@@ -464,7 +472,9 @@ def verify(
     if revoked is True:
         return Diagnostic.REVOKED_KEY
     if revoked is False:
-        replayed = _call_predicate(is_replayed, facts.trust_domain, facts.assertion.iss, facts.assertion.jti)
+        replayed = _call_predicate(
+            is_replayed, facts.trust_domain, facts.assertion.iss, facts.assertion.jti
+        )
         if replayed is True:
             return Diagnostic.REPLAYED
         if replayed is False:

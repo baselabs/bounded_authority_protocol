@@ -1,9 +1,8 @@
-//! BAP-15 Task 14: the conformance runner (acceptance gate).
+//! The conformance runner.
 //!
 //! This is an integration test living OUTSIDE `src/`, so it can call ONLY the
 //! crate's public surface. It is the consolidation of the per-surface corpus
-//! harnesses written into the `src/` test modules during Tasks 1–13 into one
-//! gate that:
+//! harnesses in the `src/` test modules into one gate that:
 //!
 //! 1. **SHA-binds** the vendored corpus snapshot (certified index SHA-256 binding
 //!    (documentation/topics/implementers/conformance-contract.md)): hashes

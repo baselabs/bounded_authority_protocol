@@ -1,4 +1,4 @@
-//! Permissiveness mutation-gate battery: BAP-15 Task 15.
+//! Permissiveness mutation-gate battery.
 //!
 //! Three families live here: the host-parser permissiveness closures (each test
 //! rejects the host-specific defect its closure prevents), the decode-path
@@ -284,7 +284,7 @@ fn closure_6_output_over_jcs_bytes_rejected() {
 fn closure_6_over_magnitude_and_duplicate_members_rejected() {
     // The scalar/members half of closure #6 (mirrors spec/bap-v1.md §8 JSON decoding and canonical
     // serialization encode_value
-    // guards that the closeout cross-vendor review found the Rust encoder was
+    // guards that an earlier Rust encoder was
     // missing). A hand-built integer above ±2^53−1, and a hand-built Object with
     // a duplicate member name, are both rejected at encode: a permissive encoder
     // would accept them. The decoded path cannot produce either (the decoder
@@ -587,7 +587,7 @@ fn signature_width_proof_decode_rejected() {
         proof_id: "proof-1".to_string(),
         method: "POST".to_string(),
         target_uri: "https://example.test/api".to_string(),
-        invocation_id: "01234567-89ab-cdef-0123-456789abcdef".to_string(),
+        invocation_id: "01234567-89ab-4def-8123-456789abcdef".to_string(),
         operation: "do.thing".to_string(),
         cast_arguments: JsonValue::Object(vec![(
             "q".to_string(),
@@ -627,9 +627,7 @@ fn signature_width_proof_decode_rejected() {
 fn signature_width_export_encode_start_anchor_rejected() {
     // The encode path parses the START anchor (decode_anchor_parts) and never
     // width-checks its signature segment elsewhere: this is the anchor width
-    // gate's one public flip (the plan-review F1 leg of bap-18). Rebuilt on the
-    // conformant fixture (the closeout cross-vendor blocking finding: the old
-    // garbage-end-anchor control locked in malformed-archive acceptance).
+    // gate's one public flip. It uses the conformant fixture as its control.
     let f = conformant_export();
     let segs: Vec<&[u8]> = f.input.start_anchor.split(|&b| b == b'.').collect();
     // Control: the conformant fixture encodes Ok.
@@ -698,7 +696,7 @@ fn canonical_exclusion_proof_reorder_still_decodes() {
         proof_id: "proof-1".to_string(),
         method: "POST".to_string(),
         target_uri: "https://example.test/api".to_string(),
-        invocation_id: "01234567-89ab-cdef-0123-456789abcdef".to_string(),
+        invocation_id: "01234567-89ab-4def-8123-456789abcdef".to_string(),
         operation: "do.thing".to_string(),
         cast_arguments: JsonValue::Object(vec![(
             "q".to_string(),
@@ -1099,8 +1097,7 @@ fn encode_expected_end_hash_binding_rejected() {
 
 // Leg 16: key-path end chronology: end.anchored_at BELOW the running time
 // (two-sided; the match passes; only the chronology clause fires). Mutation:
-// drop the end-chronology clause. (Gate-integrity BLOCKING: the clause was
-// mutation-invisible: plan-review F4 was resolved by rewording, not a leg.)
+// drop the end-chronology clause.
 #[test]
 fn encode_key_path_end_before_last_time_rejected() {
     let mut f = conformant_export();
@@ -1391,7 +1388,7 @@ fn encode_transition_signature_width_rejected() {
 
 // Leg 12: key-path no-cycle: a SELF-LOOP transition (next fingerprint ==
 // current): caught by the seen-list (current is always already in seen); also
-// covers the distinct-fingerprints semantic check by composition (design C4a).
+// covers the distinct-fingerprints semantic check by composition.
 // Hand-built (the producer refuses current==next public keys): take the valid
 // transition, set to_key_fingerprint := from_fingerprint, re-encode canonically.
 // Mutation: drop the seen-list check.
@@ -1539,17 +1536,16 @@ fn encode_key_path_non_chronology_rejected() {
     );
 }
 
-// Cross-vendor round-2 leg: the verify-side static expected↔chain bindings.
+// The verify-side static expected↔chain bindings.
 // (The anchor_bytes encode ceiling is TS/Python-specific at the default bounds:
 // Rust's identifier_bytes maximum (512) makes a valid anchor compact physically
 // unable to exceed the 8192 default anchor_bytes: the Rust pre-check at the
-// encode entry is unreachable-at-maximum defense-in-depth, Q4-class. The codex
-// probe was the caller-TIGHTENED case, which only the sibling SDKs accept today
-// and which the bounds-parity slice will bring to Rust with its own leg.)
+// encode entry is unreachable at the maximum bounds. The SDKs that accept a
+// caller-tightened anchor_bytes test that case.)
 
 #[test]
 fn verify_expected_anchor_chain_id_binding_rejected() {
-    // Verify-side static binding (round 2): the caller's expected end anchor
+    // Verify-side static binding: the caller's expected end anchor
     // carries a chain_id from another chain: one-sided expected tamper; the
     // static check fires before any parse.
     let f = conformant_export();
@@ -2151,7 +2147,7 @@ fn bounds_encode_tightened_chain_rows_count_rejects() {
 
 #[test]
 fn bounds_verify_nested_pin_mismatch_rejects() {
-    // The verify-side nested pin (F2): the corpus archive + expected at maximum
+    // The verify-side nested pin: the corpus archive + expected at maximum
     // verifies Ok; a mismatched chain nested under an absent outer rejects at
     // the verify-side pin.
     let f = corpus_export_verify_fixture();
@@ -2163,7 +2159,7 @@ fn bounds_verify_nested_pin_mismatch_rejects() {
 
 #[test]
 fn bounds_verify_absent_nested_under_tightened_outer_rejects() {
-    // The verify-side absent branch (F2): outer tightened + all nested None.
+    // The verify-side absent branch: outer tightened + all nested None.
     let f = corpus_export_verify_fixture();
     let mut v = f.expected.clone();
     v.bounds = Some(tight(&[("chain_row_bytes", 4000)]));
@@ -2180,7 +2176,7 @@ fn bounds_verify_identity_outer_absent_nested_accepts() {
     assert!(verify_anchored_export(&f.obj, &f.keys, &v).is_ok());
 }
 
-// Cross-vendor round-4 legs: the compact_bytes ceiling in the decoders + the
+// The compact_bytes ceiling in the decoders + the
 // key-window magnitude gates. Each names its red mutation.
 
 #[test]
@@ -2305,7 +2301,7 @@ fn bounds_standalone_anchor_key_window_magnitude_rejects() {
     assert!(verify_historical_anchor(&compact, &key, &expected).is_ok());
 }
 
-// Round-5 legs (the claude peer): the transition-path round-4 gates + the
+// The transition-path gates and the
 // valid_from half of the anchor magnitude family.
 
 #[test]
@@ -2517,8 +2513,7 @@ fn bounds_transition_next_valid_from_magnitude_rejects() {
 fn bounds_transition_corpus_fixture_control_verifies_ok() {
     // The green control for the three legs sharing corpus_transition_parts():
     // the UNTAMpered corpus transition verifies Ok (a construction defect in
-    // the loader would turn the legs red for the wrong reason: the closing
-    // cross-vendor note).
+    // the loader would turn the legs red for the wrong reason).
     let (compact, current, next, expected) = corpus_transition_parts();
     assert!(verify_key_transition(&compact, &current, &next, &expected).is_ok());
 }
@@ -2587,7 +2582,7 @@ fn corpus_transition_parts() -> (
     )
 }
 
-// The closing cross-vendor notes: the ordering leg (valid_before > valid_from,
+// The ordering leg (valid_before > valid_from,
 // spec/bap-v1.md §16): verdict-equivalent today (an inverted window
 // admits no time) but a gate reused without membership would inherit the gap.
 
@@ -2809,15 +2804,13 @@ fn assemble_compact_threads_caller_bounds() {
 }
 
 // =============================================================================
-// The round-12..14 pre-digest export gates: verdict-matrix regression pins (the
-// Rust half of the 2026-08-18 pin-debt payment). The red-capable WORK form of
-// these pins lives in the Python battery (verdict-subsumed gates; static calls
-// give Rust no sha256-count channel: the established convention from the
-// exception-2 hoist).
+// The pre-digest export gates: verdict regression tests. A later gate gives the
+// same verdict when one of these is removed, so the Python suite counts hash
+// calls to prove that each gate runs before the digest.
 // =============================================================================
 
 #[test]
-fn round12_14_predigest_export_gates_verdict_matrix() {
+fn predigest_export_gates_verdict_matrix() {
     use bounded_authority_protocol::{types::HistoricalPublicKey, verify_anchored_export};
     let f = corpus_export_verify_fixture();
     assert!(
@@ -3017,7 +3010,7 @@ fn proof_bytes_of_each_major_are_rejected_by_the_other() {
         proof_id: "proof-1".to_string(),
         method: "POST".to_string(),
         target_uri: "https://example.test/api".to_string(),
-        invocation_id: "01234567-89ab-cdef-0123-456789abcdef".to_string(),
+        invocation_id: "01234567-89ab-4def-8123-456789abcdef".to_string(),
         operation: "do.thing".to_string(),
         cast_arguments: JsonValue::Object(vec![(
             "q".to_string(),

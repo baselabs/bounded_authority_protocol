@@ -1,11 +1,8 @@
 # Threat model
 
 This threat model gives integrators and implementers the assumptions and failure cases for
-each profile the verifier supports.
-
-This model covers every profile the package verifies: contract-majors 1 and 2 (Ed25519),
-contract-major 3 (ES256 over P-256), the local-loopback HTTP proof profile, and the
-role-attestation and content-assertion profiles.
+each profile the verifier supports: the three contract-majors and every
+[sibling profile](../profiles/choosing-a-profile.md#sibling-profiles).
 
 ## Protected properties
 
@@ -49,6 +46,16 @@ role-attestation and content-assertion profiles.
 - A role attestation cannot outlive its attestor key's window or attest its own attestor key; a
   content assertion cannot verify for other content bytes, another context, or outside its window,
   and a successor cannot run backward or skip its predecessor's exact digest.
+- An artifact proof cannot verify for other bytes, another format name or an ordinary HTTP request.
+- A delegated grant cannot widen its parent's operations, selectors, audiences, time or depth, and a
+  holder key in the chain never becomes a trusted issuer.
+- An ordinary grant never verifies as an offline grant, and an offline mark on a chain row cannot be
+  added or removed without breaking the chain.
+- A budget assertion or budget window cannot be moved to another grant, service or time window.
+- A permission answer cannot verify for another request, session or option, and a session
+  acknowledgment cannot verify for other limits.
+- A passkey answer cannot approve another document, and a part cannot be added to, removed from or
+  changed in an evidence archive without failing the recipient's check.
 - The conformance CLI reads only the files a certified corpus index names, refuses symbolic links
   and over-size files, and exits `0` only when it executed every certified case exactly once.
 
@@ -78,6 +85,12 @@ role-attestation and content-assertion profiles.
   content assertion replayed for changed content or a reversed lineage.
 - an archive controller supplying a validly signed shorter history, relinked omission, stale object
   generation, incomplete chunk stream, or forged historical-key path.
+- a holder passing on more authority than it has, hiding a withdrawn link, or presenting an old
+  withdrawal list;
+- a device or caller exceeding an offline limit or a budget by replaying a request at several services,
+  or by presenting an older signed total;
+- an agent client changing the option a person chose, or a host acknowledging limits it did not apply.
+  The signature proves only what the host stated;
 - local malware or another same-host process attempting proof replay, alternate-host spelling,
   `Host`/forwarding-header confusion, or cross-profile fallback against a development listener.
 
@@ -112,6 +125,10 @@ role-attestation and content-assertion profiles.
   constant-time fixed-width hash/fingerprint comparisons.
 
 ## Adjacent controls outside this library
+
+Counting is the host's duty. The package reports signed limits, totals and offline counts; it never
+records a use. Two services that share one grant can together exceed a limit unless they share a
+durable count. A signed withdrawal list is only as current as the time you require of it.
 
 Trusted-key resolution, key custody, issuance, revocation ordering, replay reservation, execution
 claims, evidence appends, archive privileges, witnesses, readiness, transport authentication, and

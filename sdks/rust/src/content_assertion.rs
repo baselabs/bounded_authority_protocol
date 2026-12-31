@@ -643,6 +643,43 @@ fn parse_header(raw: &[u8], bounds: &Bounds) -> Result<(String, String, String)>
     }
 }
 
+/// The closed canonical `{alg: "EdDSA", kid, typ}` header shared by the Ed25519 sibling
+/// attestation profiles; `typ` is the profile's protected type.
+pub(crate) fn validate_sibling_header(
+    header: &JsonValue,
+    raw: &[u8],
+    bounds: &Bounds,
+    expected_typ: &str,
+) -> Result<String> {
+    let members = match header {
+        JsonValue::Object(members) if members.len() == 3 => members,
+        _ => return Err(Invalid),
+    };
+    let (mut alg, mut kid, mut typ) = (None, None, None);
+    for (name, value) in members {
+        match name.as_str() {
+            "alg" => alg = Some(value),
+            "kid" => kid = Some(value),
+            "typ" => typ = Some(value),
+            _ => return Err(Invalid),
+        }
+    }
+    if !matches!(alg, Some(JsonValue::String(value)) if value == "EdDSA")
+        || !matches!(typ, Some(JsonValue::String(value)) if value == expected_typ)
+    {
+        return Err(Invalid);
+    }
+    let kid = match kid {
+        Some(JsonValue::String(value)) => value,
+        _ => return Err(Invalid),
+    };
+    validate_kid(kid, bounds)?;
+    if jcs_encode(header, bounds)?.as_slice() != raw {
+        return Err(Invalid);
+    }
+    Ok(kid.clone())
+}
+
 fn validate_payload(payload: &JsonValue, raw: &[u8], bounds: &Bounds) -> Result<AssertionClaims> {
     let members = match payload {
         JsonValue::Object(members) if members.len() == 13 => members,
@@ -732,7 +769,7 @@ pub(crate) fn validate_magnitude(value: i64, bounds: &Bounds) -> Result<()> {
     }
 }
 
-fn take_identifier(value: Option<&JsonValue>, bounds: &Bounds) -> Result<String> {
+pub(crate) fn take_identifier(value: Option<&JsonValue>, bounds: &Bounds) -> Result<String> {
     let value = match value {
         Some(JsonValue::String(value)) => value,
         _ => return Err(Invalid),
@@ -741,7 +778,7 @@ fn take_identifier(value: Option<&JsonValue>, bounds: &Bounds) -> Result<String>
     Ok(value.clone())
 }
 
-fn take_digest(value: Option<&JsonValue>) -> Result<[u8; 32]> {
+pub(crate) fn take_digest(value: Option<&JsonValue>) -> Result<[u8; 32]> {
     let encoded = match value {
         Some(JsonValue::String(value)) => value,
         _ => return Err(Invalid),
@@ -750,7 +787,7 @@ fn take_digest(value: Option<&JsonValue>) -> Result<[u8; 32]> {
     raw.try_into().map_err(|_| Invalid)
 }
 
-fn take_integer(value: Option<&JsonValue>, bounds: &Bounds) -> Result<i64> {
+pub(crate) fn take_integer(value: Option<&JsonValue>, bounds: &Bounds) -> Result<i64> {
     let value = match value {
         Some(JsonValue::Int(value)) => *value,
         _ => return Err(Invalid),
@@ -759,7 +796,7 @@ fn take_integer(value: Option<&JsonValue>, bounds: &Bounds) -> Result<i64> {
     Ok(value)
 }
 
-fn build_produced(
+pub(crate) fn build_produced(
     header: &JsonValue,
     payload: &JsonValue,
     bounds: &Bounds,
@@ -793,7 +830,7 @@ fn build_produced(
     })
 }
 
-fn validate_compact_size(size: usize, bounds: &Bounds) -> Result<()> {
+pub(crate) fn validate_compact_size(size: usize, bounds: &Bounds) -> Result<()> {
     let size = u64::try_from(size).map_err(|_| Invalid)?;
     if size == 0 || size > bounds.compact_bytes() || size > bounds.anchor_bytes() {
         Err(Invalid)
@@ -802,14 +839,17 @@ fn validate_compact_size(size: usize, bounds: &Bounds) -> Result<()> {
     }
 }
 
-fn projected_compact_len(protected: usize, payload: usize) -> Result<usize> {
+pub(crate) fn projected_compact_len(protected: usize, payload: usize) -> Result<usize> {
     protected
         .checked_add(payload)
         .and_then(|n| n.checked_add(SIGNATURE_SEGMENT_BYTES + 2))
         .ok_or(Invalid)
 }
 
-fn split_compact<'a>(compact: &'a [u8], bounds: &Bounds) -> Result<(&'a [u8], &'a [u8], &'a [u8])> {
+pub(crate) fn split_compact<'a>(
+    compact: &'a [u8],
+    bounds: &Bounds,
+) -> Result<(&'a [u8], &'a [u8], &'a [u8])> {
     let mut segments = compact.split(|byte| *byte == b'.');
     let protected = segments.next().unwrap_or(&[]);
     let payload = segments.next().ok_or(Invalid)?;
@@ -827,7 +867,7 @@ fn split_compact<'a>(compact: &'a [u8], bounds: &Bounds) -> Result<(&'a [u8], &'
     Ok((protected, payload, signature))
 }
 
-fn decode_segment(segment: &[u8], bounds: &Bounds) -> Result<Vec<u8>> {
+pub(crate) fn decode_segment(segment: &[u8], bounds: &Bounds) -> Result<Vec<u8>> {
     if segment.len() as u64 > bounds.encoded_segment_bytes() {
         return Err(Invalid);
     }
@@ -842,7 +882,7 @@ fn decode_segment(segment: &[u8], bounds: &Bounds) -> Result<Vec<u8>> {
     Ok(decoded)
 }
 
-fn projected_decoded_len(encoded: usize) -> Result<usize> {
+pub(crate) fn projected_decoded_len(encoded: usize) -> Result<usize> {
     let tail = match encoded % 4 {
         0 => 0,
         2 => 1,
@@ -855,7 +895,7 @@ fn projected_decoded_len(encoded: usize) -> Result<usize> {
         .ok_or(Invalid)
 }
 
-fn b64_string(bytes: &[u8]) -> Result<String> {
+pub(crate) fn b64_string(bytes: &[u8]) -> Result<String> {
     String::from_utf8(base64url_encode(bytes)).map_err(|_| Invalid)
 }
 

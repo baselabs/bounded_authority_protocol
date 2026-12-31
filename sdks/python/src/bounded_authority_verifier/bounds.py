@@ -1,4 +1,4 @@
-"""The fixed BAP1 maxima plus the content-assertion byte ceiling.
+"""The fixed BAP maxima and the sibling-profile byte ceilings.
 
 Pinned by the corpus ``bounds.new`` cases so any mistyped constant fails. Fixed-width keys
 (REQ1-BOUNDS-fixed-widths, L395): ``digest_bytes``, ``public_key_bytes``, ``signature_bytes`` are the
@@ -15,8 +15,9 @@ from typing import cast
 from ._inputs import _mapping_items, _text
 from .error import InvalidError, Ok, Result, _fail, err
 
-# Profile maxima come from spec/bap-v1.md §17. The content-assertion profile adds
-# ``content_bytes`` under spec/bap-content-assertion-v1.md; existing maxima are unchanged.
+# Profile maxima come from spec/bap-v1.md §17. Two profiles add a limit of their own:
+# ``content_bytes`` (spec/bap-content-assertion-v1.md) and ``response_body_bytes``
+# (spec/bap-signed-response-http-v1.md). The other maxima are unchanged.
 MAXIMA: Mapping[str, int] = MappingProxyType(
     {
         "compact_bytes": 65536,
@@ -58,6 +59,9 @@ MAXIMA: Mapping[str, int] = MappingProxyType(
         "object_version_bytes": 512,
         "key_transitions": 256,
         "content_bytes": 65536,
+        "response_body_bytes": 16777216,
+        "artifact_bytes": 1073741824,
+        "retention_location_bytes": 8192,
     }
 )
 

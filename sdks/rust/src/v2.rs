@@ -27,10 +27,14 @@
 //! The v2 profile has no local-loopback application-proof typ: the
 //! byte-distinct loopback kinds stay closed out of this facade.
 
+use crate::approval_document::GrantTerms as GrantPayload;
 use crate::base64url::{base64url_decode, base64url_encode};
 use crate::bounds::Bounds;
 use crate::compact;
-use crate::digest;
+use crate::detached_artifact::{
+    ArtifactFacts, DetachedArtifactProofDecoded, DetachedArtifactProofInput, ExpectedArtifact,
+};
+use crate::digest::{self, validate_operation_name};
 use crate::ed25519;
 use crate::error::{Invalid, Result};
 use crate::facts::{
@@ -49,7 +53,7 @@ use crate::types::{
     ProducedSigningInput, ProofDecoded, ProofInput, SigningInput, SigningKind, TrustedIssuer,
     ValidityUpperBound,
 };
-use crate::uri::{uri_normalize, validate_identifier_authority};
+use crate::uri::uri_normalize;
 
 use sha2::{Digest, Sha256};
 
@@ -152,7 +156,19 @@ pub fn untrusted_key_locator(compact: &[u8], bounds: &Bounds) -> Result<KeyLocat
 /// (`REQ1-CLAIM-closed-set`). All three compact segments MUST be non-empty
 /// canonical base64url (via `compact::parse_compact`).
 pub fn decode_grant(compact: &[u8], bounds: &Bounds) -> Result<GrantDecoded> {
-    let g = decode_grant_parts(compact, bounds)?;
+    decode_grant_profile(compact, bounds, false)
+}
+
+pub(crate) fn decode_grant_profile(
+    compact: &[u8],
+    bounds: &Bounds,
+    offline: bool,
+) -> Result<GrantDecoded> {
+    decode_grant_mode(compact, bounds, u8::from(offline))
+}
+
+pub(crate) fn decode_grant_mode(compact: &[u8], bounds: &Bounds, mode: u8) -> Result<GrantDecoded> {
+    let g = decode_grant_mode_parts(compact, bounds, mode)?;
     Ok(GrantDecoded {
         operations: g.payload.operations,
         key_id: g.key_id,
@@ -205,7 +221,7 @@ pub fn decode_proof(compact: &[u8], bounds: &Bounds) -> Result<ProofDecoded> {
 }
 
 // ============================================================================
-// verify_grant: Facade C (Task 12): grant verification (the authz surface)
+// verify_grant: Facade C: grant verification (the authz surface)
 // ============================================================================
 //
 // This is the **silent-forgery surface**: a permissive verify silently accepts
@@ -242,6 +258,24 @@ pub fn verify_grant(
     issuer: &TrustedIssuer,
     expected: &ExpectedGrant,
 ) -> Result<GrantFacts> {
+    verify_grant_profile(compact, issuer, expected, false)
+}
+
+pub(crate) fn verify_grant_profile(
+    compact: &[u8],
+    issuer: &TrustedIssuer,
+    expected: &ExpectedGrant,
+    offline: bool,
+) -> Result<GrantFacts> {
+    verify_grant_mode(compact, issuer, expected, u8::from(offline))
+}
+
+pub(crate) fn verify_grant_mode(
+    compact: &[u8],
+    issuer: &TrustedIssuer,
+    expected: &ExpectedGrant,
+    mode: u8,
+) -> Result<GrantFacts> {
     // REQ1-VERIFY-time-bounds: the caller's skew MUST NOT exceed the profile
     // ceiling (spec/bap-v1.md §16 validates clock_skew <= bounds.
     // clock_skew). A value above the ceiling silently widens the time window
@@ -252,7 +286,7 @@ pub fn verify_grant(
         return Err(Invalid);
     }
 
-    let g = decode_grant_parts(compact, &expected.bounds)?;
+    let g = decode_grant_mode_parts(compact, &expected.bounds, mode)?;
 
     // REQ1-VERIFY-grant-exact: exact key ID, issuer, audience.
     if g.key_id != issuer.key_id {
@@ -307,7 +341,7 @@ pub fn verify_grant(
 }
 
 // ============================================================================
-// check_envelope: Facade C (Task 12): combined envelope verification
+// check_envelope: Facade C: combined envelope verification
 // ============================================================================
 //
 // The **highest-stakes silent-forgery surface**: a permissive check_envelope
@@ -338,6 +372,209 @@ pub fn check_envelope(
     credentials: &Credentials,
     expected: &ExpectedRequest,
 ) -> Result<EnvelopeFacts> {
+    check_http_envelope_profile(credentials, expected, false)
+}
+
+pub(crate) fn check_http_envelope_profile(
+    credentials: &Credentials,
+    expected: &ExpectedRequest,
+    offline: bool,
+) -> Result<EnvelopeFacts> {
+    check_http_envelope_mode(credentials, expected, u8::from(offline))
+}
+
+pub(crate) fn check_http_envelope_mode(
+    credentials: &Credentials,
+    expected: &ExpectedRequest,
+    mode: u8,
+) -> Result<EnvelopeFacts> {
+    let verified = check_envelope_mode_for(
+        credentials,
+        &ExpectedEnvelope {
+            issuer: &expected.issuer,
+            audience: &expected.audience,
+            evaluation_time: expected.evaluation_time,
+            skew: expected.skew,
+            bounds: expected.bounds,
+            invocation_id: &expected.invocation_id,
+            operation: &expected.operation,
+            cast_arguments: &expected.cast_arguments,
+            proof_max_age: expected.proof_max_age,
+            nonce_mode: expected.nonce_mode.clone(),
+            trusted_issuer: &expected.trusted_issuer,
+            target: ExpectedTarget::Http {
+                method: &expected.method,
+                uri: &expected.target_uri,
+            },
+        },
+        mode,
+    )?;
+    Ok(EnvelopeFacts {
+        grant: verified.grant,
+        proof_id: verified.payload.proof_id,
+        invocation_id: verified.payload.invocation_id,
+        operation: verified.payload.operation,
+        normalized_uri: verified.normalized_uri.ok_or(Invalid)?,
+        grant_hash: verified.grant_hash,
+        request_hash: verified.request_hash,
+        proof_iat: verified.payload.issued_at,
+        authorization: NotEvaluated,
+    })
+}
+
+#[derive(Clone, Copy)]
+enum ProofPolicy {
+    Http,
+    DetachedArtifact,
+    PermissionAnswer,
+}
+impl ProofPolicy {
+    fn typ(self) -> &'static str {
+        match self {
+            Self::Http => TYP_PROOF,
+            Self::DetachedArtifact => "ba+artifact-proof",
+            Self::PermissionAnswer => "ba+permission-answer-proof",
+        }
+    }
+}
+enum ExpectedTarget<'a> {
+    PermissionAnswer,
+    Http {
+        method: &'a str,
+        uri: &'a str,
+    },
+    Artifact {
+        digest: &'a [u8; 32],
+        format: &'a str,
+    },
+}
+impl ExpectedTarget<'_> {
+    fn policy(&self) -> ProofPolicy {
+        match self {
+            Self::Http { .. } => ProofPolicy::Http,
+            Self::Artifact { .. } => ProofPolicy::DetachedArtifact,
+            Self::PermissionAnswer => ProofPolicy::PermissionAnswer,
+        }
+    }
+}
+struct ExpectedEnvelope<'a> {
+    issuer: &'a str,
+    audience: &'a str,
+    evaluation_time: i64,
+    skew: u64,
+    bounds: Bounds,
+    invocation_id: &'a str,
+    operation: &'a str,
+    cast_arguments: &'a JsonValue,
+    proof_max_age: u64,
+    nonce_mode: NonceMode,
+    trusted_issuer: &'a TrustedIssuer,
+    target: ExpectedTarget<'a>,
+}
+struct VerifiedEnvelope {
+    grant: GrantFacts,
+    payload: ProofPayload,
+    normalized_uri: Option<String>,
+    grant_hash: [u8; 32],
+    request_hash: [u8; 32],
+}
+
+pub(crate) fn check_detached_artifact_envelope(
+    credentials: &Credentials,
+    expected: &ExpectedArtifact,
+) -> Result<ArtifactFacts> {
+    check_detached_artifact_envelope_profile(credentials, expected, false)
+}
+
+pub(crate) fn check_detached_artifact_envelope_profile(
+    credentials: &Credentials,
+    expected: &ExpectedArtifact,
+    offline: bool,
+) -> Result<ArtifactFacts> {
+    let bounds = &expected.bounds;
+    validate_nonzero_artifact_digest(&expected.artifact_digest)?;
+    validate_identifier(&expected.issuer, bounds)?;
+    validate_identifier(&expected.audience, bounds)?;
+    validate_kid(&expected.trusted_issuer.key_id, bounds)?;
+    validate_uuid(&expected.invocation_id)?;
+    validate_operation_name(&expected.operation, bounds)?;
+    validate_operation_name(&expected.artifact_format, bounds)?;
+    validate_nonce(expected.nonce.as_deref(), bounds)?;
+    // Validate typed arguments before verifying either signature.
+    digest::request_digest_successor(&expected.operation, &expected.cast_arguments, bounds)?;
+    if expected.clock_skew > bounds.clock_skew()
+        || expected.proof_max_age == 0
+        || expected.proof_max_age > bounds.proof_max_age()
+    {
+        return Err(Invalid);
+    }
+    let verified = check_envelope_profile_for(
+        credentials,
+        &ExpectedEnvelope {
+            issuer: &expected.issuer,
+            audience: &expected.audience,
+            evaluation_time: expected.evaluation_time,
+            skew: expected.clock_skew,
+            bounds: *bounds,
+            invocation_id: &expected.invocation_id,
+            operation: &expected.operation,
+            cast_arguments: &expected.cast_arguments,
+            proof_max_age: expected.proof_max_age,
+            nonce_mode: expected
+                .nonce
+                .clone()
+                .map_or(NonceMode::NotRequired, NonceMode::Required),
+            trusted_issuer: &expected.trusted_issuer,
+            target: ExpectedTarget::Artifact {
+                digest: &expected.artifact_digest,
+                format: &expected.artifact_format,
+            },
+        },
+        offline,
+    )?;
+    let grant = verified.grant;
+    Ok(ArtifactFacts {
+        version: grant.version,
+        issuer: grant.issuer,
+        grant_id: grant.grant_id,
+        issuer_key_fingerprint: grant.issuer_key_fingerprint,
+        holder_thumbprint: grant.holder_thumbprint,
+        matched_audience: grant.matched_audience,
+        issued_at: grant.iat,
+        not_before: grant.nbf,
+        expires_at: grant.exp,
+        authorization: NotEvaluated,
+        proof_id: verified.payload.proof_id,
+        invocation_id: verified.payload.invocation_id,
+        operation: verified.payload.operation,
+        grant_hash: verified.grant_hash,
+        request_hash: verified.request_hash,
+        proof_issued_at: verified.payload.issued_at,
+        artifact_digest: verified.payload.artifact_digest.ok_or(Invalid)?,
+        artifact_format: verified.payload.artifact_format.ok_or(Invalid)?,
+    })
+}
+
+fn check_envelope_for(
+    credentials: &Credentials,
+    expected: &ExpectedEnvelope<'_>,
+) -> Result<VerifiedEnvelope> {
+    check_envelope_profile_for(credentials, expected, false)
+}
+
+fn check_envelope_profile_for(
+    credentials: &Credentials,
+    expected: &ExpectedEnvelope<'_>,
+    offline: bool,
+) -> Result<VerifiedEnvelope> {
+    check_envelope_mode_for(credentials, expected, u8::from(offline))
+}
+
+fn check_envelope_mode_for(
+    credentials: &Credentials,
+    expected: &ExpectedEnvelope<'_>,
+    mode: u8,
+) -> Result<VerifiedEnvelope> {
     let bounds = &expected.bounds;
 
     // REQ1-VERIFY-time-bounds: proof_max_age MUST be positive AND MUST NOT exceed
@@ -352,16 +589,17 @@ pub fn check_envelope(
     // Re-verify the raw grant: construct an ExpectedGrant from the request's
     // issuer/audience/timing/bounds and verify_grant the received compact.
     let expected_grant = ExpectedGrant {
-        issuer: expected.issuer.clone(),
-        audience: expected.audience.clone(),
+        issuer: expected.issuer.to_string(),
+        audience: expected.audience.to_string(),
         evaluation_time: expected.evaluation_time,
         skew: expected.skew,
         bounds: expected.bounds,
     };
-    let grant_facts = verify_grant(
+    let grant_facts = verify_grant_mode(
         &credentials.grant,
-        &expected.trusted_issuer,
+        expected.trusted_issuer,
         &expected_grant,
+        mode,
     )?;
 
     // Decode the grant a second time to surface the operations array for
@@ -369,17 +607,17 @@ pub fn check_envelope(
     // The grant bytes were already authenticated by verify_grant; decode is
     // deterministic, so this yields the authentic operations of the verified
     // grant.
-    let grant_parts = decode_grant_parts(&credentials.grant, bounds)?;
+    let grant_parts = decode_grant_mode_parts(&credentials.grant, bounds, mode)?;
     let operations = extract_operations(&grant_parts.payload_json)?;
 
     // Decode the proof (header + payload + holder key + segments).
-    let proof = decode_proof_parts(&credentials.proof, bounds)?;
+    let proof = decode_proof_parts_for(&credentials.proof, bounds, expected.target.policy())?;
 
     // Holder thumbprint binding: the proof header JWK RFC 7638 thumbprint MUST
     // equal the grant's cnf.jkt (REQ1-VERIFY-envelope-binding). This binds the
     // proof's holder key to the grant's confirmation.
     let holder_thumb = thumbprint_raw(&proof.holder_public_key)?;
-    if holder_thumb != grant_facts.holder_thumbprint {
+    if !constant_time_eq(&holder_thumb, &grant_facts.holder_thumbprint) {
         return Err(Invalid);
     }
 
@@ -404,38 +642,46 @@ pub fn check_envelope(
     ath_hasher.update(&credentials.grant);
     let mut recomputed_ath = [0u8; 32];
     recomputed_ath.copy_from_slice(&ath_hasher.finalize());
-    if proof.payload.grant_hash != recomputed_ath {
+    if !constant_time_eq(&proof.payload.grant_hash, &recomputed_ath) {
         return Err(Invalid);
     }
 
     // ba_req binding: request_digest(operation, cast_arguments) MUST equal the
     // proof's ba_req.
     let ba_req_b64u =
-        digest::request_digest_successor(&expected.operation, &expected.cast_arguments, bounds)?;
+        digest::request_digest_successor(expected.operation, expected.cast_arguments, bounds)?;
     let ba_req_raw = base64url_decode(&ba_req_b64u)?;
     if ba_req_raw.len() != 32 {
         return Err(Invalid);
     }
     let mut recomputed_ba_req = [0u8; 32];
     recomputed_ba_req.copy_from_slice(&ba_req_raw);
-    if proof.payload.request_hash != recomputed_ba_req {
+    if !constant_time_eq(&proof.payload.request_hash, &recomputed_ba_req) {
         return Err(Invalid);
     }
 
-    // method binding (byte-for-byte, case-sensitive).
-    if proof.payload.method != expected.method {
-        return Err(Invalid);
-    }
-
-    // URI binding: the expected URI MUST be pre-normalized (REQ1-URI-pre-
-    // normalized) and the proof htu MUST equal it.
-    let normalized_uri = uri_normalize(&expected.target_uri, bounds)?;
-    if normalized_uri != expected.target_uri {
-        return Err(Invalid);
-    }
-    if proof.payload.target_uri != normalized_uri {
-        return Err(Invalid);
-    }
+    let normalized_uri = match &expected.target {
+        ExpectedTarget::PermissionAnswer => None,
+        ExpectedTarget::Http { method, uri } => {
+            if proof.payload.method != *method {
+                return Err(Invalid);
+            }
+            let normalized = uri_normalize(uri, bounds)?;
+            if normalized != *uri || proof.payload.target_uri != normalized {
+                return Err(Invalid);
+            }
+            Some(normalized)
+        }
+        ExpectedTarget::Artifact { digest, format } => {
+            let got = proof.payload.artifact_digest.as_ref().ok_or(Invalid)?;
+            if !constant_time_eq(got, *digest)
+                || proof.payload.artifact_format.as_deref() != Some(*format)
+            {
+                return Err(Invalid);
+            }
+            None
+        }
+    };
 
     // invocation binding (lowercase UUID string compare).
     if proof.payload.invocation_id != expected.invocation_id {
@@ -450,12 +696,12 @@ pub fn check_envelope(
     }
     let matched_op = operations
         .iter()
-        .find(|(name, _)| name == &expected.operation)
+        .find(|(name, _)| name == expected.operation)
         .ok_or(Invalid)?;
     // REQ1-VERIFY-envelope-binding: EVERY selector of the matched operation
     // MUST evaluate Ok(true) against the cast arguments.
     for selector_value in &matched_op.1 {
-        if !selector::evaluate_v2(selector_value, &expected.cast_arguments, bounds)? {
+        if !selector::evaluate_v2(selector_value, expected.cast_arguments, bounds)? {
             return Err(Invalid);
         }
     }
@@ -488,16 +734,12 @@ pub fn check_envelope(
         },
     }
 
-    Ok(EnvelopeFacts {
+    Ok(VerifiedEnvelope {
         grant: grant_facts,
-        proof_id: proof.payload.proof_id,
-        invocation_id: proof.payload.invocation_id,
-        operation: proof.payload.operation,
+        payload: proof.payload,
         normalized_uri,
         grant_hash: recomputed_ath,
         request_hash: recomputed_ba_req,
-        proof_iat: proof.payload.issued_at,
-        authorization: NotEvaluated,
     })
 }
 
@@ -541,7 +783,7 @@ pub fn assemble_compact(
     signature: &[u8; 64],
     bounds: Option<&Bounds>,
 ) -> Result<Vec<u8>> {
-    // spec/bap-v1.md §17 divergence closed (2026-08-18): apply caller-tightened bounds
+    // spec/bap-v1.md §17: apply caller-tightened bounds
     // at assembly and the kind reparse (spec/bap-v1.md §§16-17,
     // REQ1-VERIFY-revalidate, REQ1-BOUNDS-tighten-only). None uses maxima.
     let bounds = resolve_bounds(bounds);
@@ -580,7 +822,14 @@ pub fn assemble_compact(
         SigningKind::RoleAttestation => {
             return Err(Invalid);
         }
-        SigningKind::ContentAssertion | SigningKind::ContentAssertionEs256 => {
+        SigningKind::ContentAssertion
+        | SigningKind::ContentAssertionEs256
+        | SigningKind::SignedResponse
+        | SigningKind::BudgetWindow
+        | SigningKind::DetachedArtifactProof
+        | SigningKind::PermissionAnswerProof
+        | SigningKind::SessionBounds
+        | SigningKind::EnforcementAcknowledgment => {
             return Err(Invalid);
         }
         SigningKind::ChainAnchor => {
@@ -768,6 +1017,339 @@ pub fn proof_signing_input(proof: &ProofInput, bounds: &Bounds) -> Result<Produc
     build_produced(&header, &payload, bounds)
 }
 
+pub(crate) fn validate_nonzero_artifact_digest(digest: &[u8; 32]) -> Result<()> {
+    if digest.iter().all(|b| *b == 0) {
+        return Err(Invalid);
+    }
+    Ok(())
+}
+fn validate_nonce(nonce: Option<&str>, bounds: &Bounds) -> Result<()> {
+    if nonce.is_some_and(|n| n.is_empty() || n.len() as u64 > bounds.nonce_bytes()) {
+        return Err(Invalid);
+    }
+    Ok(())
+}
+pub(crate) fn detached_artifact_proof_signing_input(
+    proof: &DetachedArtifactProofInput,
+    bounds: &Bounds,
+) -> Result<ProducedSigningInput> {
+    validate_nonzero_artifact_digest(&proof.artifact_digest)?;
+    validate_identifier(&proof.proof_id, bounds)?;
+    validate_operation_name(&proof.operation, bounds)?;
+    validate_operation_name(&proof.artifact_format, bounds)?;
+    validate_uuid(&proof.invocation_id)?;
+    validate_nonce(proof.nonce.as_deref(), bounds)?;
+    scan_compact(&proof.grant_compact, bounds)?;
+    if !ed25519::acceptable_public_key(&proof.holder_public_key) {
+        return Err(Invalid);
+    }
+    let header = JsonValue::Object(vec![
+        ("alg".into(), JsonValue::String(ALG_EDDSA.into())),
+        (
+            "typ".into(),
+            JsonValue::String(ProofPolicy::DetachedArtifact.typ().into()),
+        ),
+        (
+            "jwk".into(),
+            JsonValue::Object(vec![
+                ("crv".into(), JsonValue::String(CRV_ED25519.into())),
+                ("kty".into(), JsonValue::String(KTY_OKP.into())),
+                (
+                    "x".into(),
+                    JsonValue::String(b64url_to_string(&base64url_encode(
+                        &proof.holder_public_key,
+                    ))?),
+                ),
+            ]),
+        ),
+    ]);
+    let mut members = vec![
+        ("v".into(), JsonValue::Int(2)),
+        ("jti".into(), JsonValue::String(proof.proof_id.clone())),
+        ("iat".into(), JsonValue::Int(proof.issued_at)),
+        (
+            "ba_inv".into(),
+            JsonValue::String(proof.invocation_id.clone()),
+        ),
+        ("ba_op".into(), JsonValue::String(proof.operation.clone())),
+        (
+            "ath".into(),
+            JsonValue::String(b64url_to_string(&base64url_encode(&Sha256::digest(
+                &proof.grant_compact,
+            )))?),
+        ),
+        (
+            "ba_req".into(),
+            JsonValue::String(b64url_to_string(&digest::request_digest_successor(
+                &proof.operation,
+                &proof.cast_arguments,
+                bounds,
+            )?)?),
+        ),
+        (
+            "ba_art".into(),
+            JsonValue::String(b64url_to_string(&base64url_encode(&proof.artifact_digest))?),
+        ),
+        (
+            "ba_art_f".into(),
+            JsonValue::String(proof.artifact_format.clone()),
+        ),
+    ];
+    if let Some(nonce) = &proof.nonce {
+        members.push(("nonce".into(), JsonValue::String(nonce.clone())));
+    }
+    let payload = JsonValue::Object(members);
+    validate_proof_header_for(&header, bounds, ProofPolicy::DetachedArtifact)?;
+    validate_proof_payload_for(&payload, bounds, ProofPolicy::DetachedArtifact)?;
+    let produced = build_produced(&header, &payload, bounds)?;
+    json_decode(
+        &decode_segment(&produced.protected_segment, bounds)?,
+        bounds,
+    )?;
+    json_decode(&decode_segment(&produced.payload_segment, bounds)?, bounds)?;
+    if produced.protected_segment.len() as u64 > bounds.encoded_segment_bytes()
+        || produced.payload_segment.len() as u64 > bounds.encoded_segment_bytes()
+        || produced.message.len() as u64 + 87 > bounds.compact_bytes()
+        || bounds.encoded_segment_bytes() < 86
+    {
+        return Err(Invalid);
+    }
+    Ok(produced)
+}
+pub(crate) fn assemble_detached_artifact_compact(
+    input: &SigningInput,
+    signature: &[u8; 64],
+    bounds: Option<&Bounds>,
+) -> Result<Vec<u8>> {
+    if input.kind != SigningKind::DetachedArtifactProof {
+        return Err(Invalid);
+    }
+    let bounds = resolve_bounds(bounds);
+    if input.protected_segment.len() as u64 > bounds.encoded_segment_bytes()
+        || input.payload_segment.len() as u64 > bounds.encoded_segment_bytes()
+        || bounds.encoded_segment_bytes() < 86
+        || input.protected_segment.len() as u64 + input.payload_segment.len() as u64 + 88
+            > bounds.compact_bytes()
+    {
+        return Err(Invalid);
+    }
+    let compact = compact::compose_compact(input, signature)?;
+    let proof = decode_proof_parts_for(&compact, &bounds, ProofPolicy::DetachedArtifact)?;
+    if !ed25519::strict_gate(signature, &proof.holder_public_key) {
+        return Err(Invalid);
+    }
+    Ok(compact)
+}
+pub(crate) fn decode_detached_artifact_proof(
+    compact: &[u8],
+    bounds: &Bounds,
+) -> Result<DetachedArtifactProofDecoded> {
+    let proof = decode_proof_parts_for(compact, bounds, ProofPolicy::DetachedArtifact)?;
+    Ok(DetachedArtifactProofDecoded {
+        holder_public_key: proof.holder_public_key,
+        version: 2,
+        proof_id: proof.payload.proof_id,
+        issued_at: proof.payload.issued_at,
+        nonce: proof.payload.nonce,
+        invocation_id: proof.payload.invocation_id,
+        operation: proof.payload.operation,
+        grant_hash: proof.payload.grant_hash,
+        request_hash: proof.payload.request_hash,
+        holder_thumbprint: thumbprint_raw(&proof.holder_public_key)?,
+        artifact_digest: proof.payload.artifact_digest.ok_or(Invalid)?,
+        artifact_format: proof.payload.artifact_format.ok_or(Invalid)?,
+        verification: NotEvaluated,
+    })
+}
+
+pub(crate) fn permission_answer_proof_signing_input(
+    proof: &crate::permission_answer::Proof,
+    bounds: &Bounds,
+) -> Result<ProducedSigningInput> {
+    let (_, args) =
+        crate::permission_answer::projection(&proof.request, &proof.selected_option, bounds)?;
+    decode_grant(&proof.grant_compact, bounds)?;
+    validate_identifier(&proof.proof_id, bounds)?;
+    validate_uuid(&proof.invocation_id)?;
+    validate_nonce(proof.nonce.as_deref(), bounds)?;
+    if !ed25519::acceptable_public_key(&proof.holder_public_key) {
+        return Err(Invalid);
+    }
+    let header = JsonValue::Object(vec![
+        ("alg".into(), JsonValue::String(ALG_EDDSA.into())),
+        (
+            "typ".into(),
+            JsonValue::String(ProofPolicy::PermissionAnswer.typ().into()),
+        ),
+        (
+            "jwk".into(),
+            JsonValue::Object(vec![
+                ("crv".into(), JsonValue::String(CRV_ED25519.into())),
+                ("kty".into(), JsonValue::String(KTY_OKP.into())),
+                (
+                    "x".into(),
+                    JsonValue::String(b64url_to_string(&base64url_encode(
+                        &proof.holder_public_key,
+                    ))?),
+                ),
+            ]),
+        ),
+    ]);
+    let mut members = vec![
+        ("v".into(), JsonValue::Int(2)),
+        ("jti".into(), JsonValue::String(proof.proof_id.clone())),
+        ("iat".into(), JsonValue::Int(proof.issued_at)),
+        (
+            "ba_inv".into(),
+            JsonValue::String(proof.invocation_id.clone()),
+        ),
+        (
+            "ba_op".into(),
+            JsonValue::String(crate::permission_answer::OPERATION.into()),
+        ),
+        (
+            "ath".into(),
+            JsonValue::String(b64url_to_string(&base64url_encode(&Sha256::digest(
+                &proof.grant_compact,
+            )))?),
+        ),
+        (
+            "ba_req".into(),
+            JsonValue::String(b64url_to_string(&digest::request_digest_successor(
+                crate::permission_answer::OPERATION,
+                &args,
+                bounds,
+            )?)?),
+        ),
+    ];
+    if let Some(nonce) = &proof.nonce {
+        members.push(("nonce".into(), JsonValue::String(nonce.clone())));
+    }
+    let payload = JsonValue::Object(members);
+    validate_proof_header_for(&header, bounds, ProofPolicy::PermissionAnswer)?;
+    validate_proof_payload_for(&payload, bounds, ProofPolicy::PermissionAnswer)?;
+    let produced = build_produced(&header, &payload, bounds)?;
+    json_decode(
+        &decode_segment(&produced.protected_segment, bounds)?,
+        bounds,
+    )?;
+    json_decode(&decode_segment(&produced.payload_segment, bounds)?, bounds)?;
+    if produced.protected_segment.len() as u64 > bounds.encoded_segment_bytes()
+        || produced.payload_segment.len() as u64 > bounds.encoded_segment_bytes()
+        || produced.message.len() as u64 + 87 > bounds.compact_bytes()
+        || bounds.encoded_segment_bytes() < 86
+    {
+        return Err(Invalid);
+    }
+    Ok(produced)
+}
+pub(crate) fn assemble_permission_answer_compact(
+    input: &SigningInput,
+    signature: &[u8; 64],
+    bounds: Option<&Bounds>,
+) -> Result<Vec<u8>> {
+    if input.kind != SigningKind::PermissionAnswerProof {
+        return Err(Invalid);
+    }
+    let bounds = resolve_bounds(bounds);
+    if input.protected_segment.len() as u64 > bounds.encoded_segment_bytes()
+        || input.payload_segment.len() as u64 > bounds.encoded_segment_bytes()
+        || bounds.encoded_segment_bytes() < 86
+        || crate::content_assertion::projected_compact_len(
+            input.protected_segment.len(),
+            input.payload_segment.len(),
+        )? as u64
+            > bounds.compact_bytes()
+    {
+        return Err(Invalid);
+    }
+    let compact = compact::compose_compact(input, signature)?;
+    let proof = decode_proof_parts_for(&compact, &bounds, ProofPolicy::PermissionAnswer)?;
+    if !ed25519::strict_gate(signature, &proof.holder_public_key) {
+        return Err(Invalid);
+    }
+    Ok(compact)
+}
+pub(crate) fn decode_permission_answer_proof(
+    compact: &[u8],
+    bounds: &Bounds,
+) -> Result<crate::permission_answer::DecodedProof> {
+    let proof = decode_proof_parts_for(compact, bounds, ProofPolicy::PermissionAnswer)?;
+    Ok(crate::permission_answer::DecodedProof {
+        version: 2,
+        proof_id: proof.payload.proof_id,
+        issued_at: proof.payload.issued_at,
+        nonce: proof.payload.nonce,
+        invocation_id: proof.payload.invocation_id,
+        operation: proof.payload.operation,
+        grant_hash: proof.payload.grant_hash,
+        request_hash: proof.payload.request_hash,
+        holder_public_key: proof.holder_public_key,
+        holder_thumbprint: thumbprint_raw(&proof.holder_public_key)?,
+        verification: NotEvaluated,
+    })
+}
+pub(crate) fn check_permission_answer_envelope(
+    envelope: &crate::permission_answer::Envelope,
+    expected: &crate::permission_answer::ExpectedAnswer,
+    request_digest: [u8; 32],
+    args: &JsonValue,
+) -> Result<crate::permission_answer::PermissionAnswerFacts> {
+    let bounds = &expected.bounds;
+    validate_identifier(&expected.issuer, bounds)?;
+    validate_identifier(&expected.audience, bounds)?;
+    validate_kid(&expected.trusted_issuer.key_id, bounds)?;
+    validate_uuid(&expected.invocation_id)?;
+    validate_nonce(expected.nonce.as_deref(), bounds)?;
+    crate::content_assertion::validate_magnitude(expected.evaluation_time, bounds)?;
+    let verified = check_envelope_for(
+        &Credentials {
+            grant: envelope.grant.clone(),
+            proof: envelope.proof.clone(),
+        },
+        &ExpectedEnvelope {
+            issuer: &expected.issuer,
+            audience: &expected.audience,
+            evaluation_time: expected.evaluation_time,
+            skew: expected.clock_skew,
+            bounds: *bounds,
+            invocation_id: &expected.invocation_id,
+            operation: crate::permission_answer::OPERATION,
+            cast_arguments: args,
+            proof_max_age: expected.proof_max_age,
+            nonce_mode: expected
+                .nonce
+                .clone()
+                .map_or(NonceMode::NotRequired, NonceMode::Required),
+            trusted_issuer: &expected.trusted_issuer,
+            target: ExpectedTarget::PermissionAnswer,
+        },
+    )?;
+    let grant = verified.grant;
+    Ok(crate::permission_answer::PermissionAnswerFacts {
+        version: grant.version,
+        issuer: grant.issuer,
+        grant_id: grant.grant_id,
+        issuer_key_fingerprint: grant.issuer_key_fingerprint,
+        holder_thumbprint: grant.holder_thumbprint,
+        matched_audience: grant.matched_audience,
+        issued_at: grant.iat,
+        not_before: grant.nbf,
+        expires_at: grant.exp,
+        authorization: NotEvaluated,
+        proof_id: verified.payload.proof_id,
+        proof_issued_at: verified.payload.issued_at,
+        invocation_id: verified.payload.invocation_id,
+        operation: verified.payload.operation,
+        grant_hash: verified.grant_hash,
+        request_hash: verified.request_hash,
+        request_digest,
+        request_operation: expected.request.operation.clone(),
+        session_id: expected.request.session_id.clone(),
+        selected_option: envelope.selected_option.clone(),
+    })
+}
+
 // ============================================================================
 // boundary_anchor_signing_input
 // ============================================================================
@@ -910,7 +1492,7 @@ pub fn key_transition_signing_input(
 }
 
 // ============================================================================
-// Facade B: consumption entry + chain verification (Task 11)
+// Facade B: consumption entry + chain verification
 // ============================================================================
 //
 // This is a **silent-relink surface**: a permissive chain check silently
@@ -1201,7 +1783,7 @@ fn take_b64url_32(value: Option<&JsonValue>) -> Result<[u8; 32]> {
 }
 
 // ============================================================================
-// Facade D: anchored export verify/encode (Task 13)
+// Facade D: anchored export verify/encode
 // ============================================================================
 //
 // This is the **silent-relink surface**: a permissive export verify silently
@@ -1240,7 +1822,7 @@ pub fn verify_historical_anchor(
 ) -> Result<AnchorFacts> {
     let bounds = resolve_bounds(expected.bounds.as_ref());
     // Key-window endpoints are magnitude-bounded under the resolved bounds
-    // (spec/bap-v1.md §16 REQ1-VERIFY-revalidate; cross-vendor round 4: interval
+    // (spec/bap-v1.md §16 REQ1-VERIFY-revalidate; interval
     // membership alone accepted out-of-magnitude endpoints).
     if key.valid_from.unsigned_abs() > bounds.integer_magnitude() {
         return Err(Invalid);
@@ -1459,7 +2041,7 @@ pub fn encode_anchored_export(
 ) -> Result<AnchoredExportEncoded> {
     let bounds = resolve_bounds(expected.bounds.as_ref());
 
-    // The count ceiling BEFORE any per-element walk (cross-vendor round 3: the
+    // The count ceiling BEFORE any per-element walk (the
     // pin loop walked unbounded caller input first: O(n) work past the ceiling).
     if expected.transitions.len() as u64 > bounds.key_transitions() {
         return Err(Invalid);
@@ -1543,7 +2125,7 @@ pub fn encode_anchored_export(
         .chain(input.transitions.iter())
     {
         // The same ceilings the gated parses enforce, BEFORE any decoding: an oversized framed
-        // compact rejects without the parse allocation (review round: the loop must not become
+        // compact rejects without the parse allocation (the loop must not become
         // the unbounded path).
         if framed.len() as u64 > bounds.compact_bytes()
             || framed.len() as u64 > bounds.anchor_bytes()
@@ -1842,7 +2424,7 @@ pub fn verify_anchored_export(
     // context cannot force archive hashing (spec/bap-v1.md §§16-17,
     // REQ1-VERIFY-revalidate, REQ1-BOUNDS-ordering).
     {
-        // Cross-vendor round 18 (claude): the count ceiling BEFORE the hoisted per-element
+        // The count ceiling BEFORE the hoisted per-element
         // walk (the round-3 invariant: the hoist must not regress it; the TS sibling
         // ordered this way from the start).
         if expected.transitions.len() as u64 > bounds.key_transitions() {
@@ -1920,7 +2502,7 @@ pub fn verify_anchored_export(
         require_bounds_equal(t.bounds.as_ref(), &bounds)?;
     }
 
-    // Key-count ceiling BEFORE the per-key window walk (cross-vendor: the walk
+    // Key-count ceiling BEFORE the per-key window walk (the walk
     // previously consumed the entire caller chain before keys == transitions + 1).
     if keys.keys.len() as u64 != expected.transitions.len() as u64 + 1 {
         return Err(Invalid);
@@ -1983,7 +2565,7 @@ pub fn verify_anchored_export(
         return Err(Invalid);
     }
     // (the full version shape gate: non-empty, ≤ object_version_bytes, both
-    // sides: runs at the compare below; cross-vendor round 11.)
+    // sides: runs at the compare below.)
 
     // Stream the archive digest without allocating the complete archive
     // (spec/bap-v1.md §§15-17, REQ1-EXPORT-complete-scan, REQ1-BOUNDS-ordering).
@@ -2074,7 +2656,7 @@ pub fn verify_anchored_export(
     // this check a 0-transition archive carrying two distinct keys (start
     // signed by keys[0], end by keys[1]) would be accepted: both anchors
     // verify individually, but no transition authenticates the rollover.
-    // Deliberate redundancy (cross-vendor round 16: implied by the pre-digest
+    // Deliberate redundancy (implied by the pre-digest
     // keys==transitions+1 gate + the header equality: kept as defense-in-depth
     // for future header-economy changes, NOT load-bearing today).
     if keys.keys.len() as i64 != header.transition_count + 1 {
@@ -2588,7 +3170,7 @@ fn frame_into(content: &[u8], out: &mut Vec<u8>) {
 /// read_frame with a per-frame byte ceiling: the row/anchor reads cap each
 /// frame at its role's bound (chain_row_bytes / anchor_bytes) so a
 /// digest-matching malformed archive cannot materialize a ~full-archive frame
-/// before check_chain's per-row gate (cross-vendor round 11).
+/// before check_chain's per-row gate.
 fn read_frame_bounded<'a>(buf: &'a [u8], cursor: &mut usize, ceiling: u64) -> Result<&'a [u8]> {
     let frame = read_frame(buf, cursor)?;
     if frame.len() as u64 > ceiling {
@@ -2691,7 +3273,7 @@ fn check_export_chronology(
 /// leaks length only (both sides are fixed 32-byte SHA-256 digests, so the
 /// length is a protocol constant, not secret); the byte loop runs in constant
 /// time for equal-length inputs with no early exit.
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+pub(crate) fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }
@@ -2759,6 +3341,21 @@ struct DecodedGrant<'a> {
 /// payload claims. The decoded signature segment MUST be exactly 64 bytes
 /// (REQ1-BOUNDS-fixed-widths, mirroring spec/bap-v1.md §16 parse_grant).
 fn decode_grant_parts<'a>(compact: &'a [u8], bounds: &Bounds) -> Result<DecodedGrant<'a>> {
+    decode_grant_profile_parts(compact, bounds, false)
+}
+
+fn decode_grant_profile_parts<'a>(
+    compact: &'a [u8],
+    bounds: &Bounds,
+    offline: bool,
+) -> Result<DecodedGrant<'a>> {
+    decode_grant_mode_parts(compact, bounds, u8::from(offline))
+}
+fn decode_grant_mode_parts<'a>(
+    compact: &'a [u8],
+    bounds: &Bounds,
+    mode: u8,
+) -> Result<DecodedGrant<'a>> {
     if compact.len() as u64 > bounds.compact_bytes() {
         return Err(Invalid);
     }
@@ -2773,6 +3370,25 @@ fn decode_grant_parts<'a>(compact: &'a [u8], bounds: &Bounds) -> Result<DecodedG
     }
     let header = json_decode(&header_bytes, bounds)?;
     let payload_json = json_decode(&payload_bytes, bounds)?;
+    let (header, payload_json) = if mode == 2 {
+        crate::delegation::standard_claims(
+            &header,
+            &payload_json,
+            &header_bytes,
+            &payload_bytes,
+            bounds,
+        )?
+    } else if mode == 1 {
+        crate::offline_grant::standard_claims(
+            &header,
+            &payload_json,
+            &header_bytes,
+            &payload_bytes,
+            bounds,
+        )?
+    } else {
+        (header, payload_json)
+    };
     let key_id = validate_grant_header(&header, bounds)?;
     let payload = validate_grant_payload(&payload_json, bounds)?;
     Ok(DecodedGrant {
@@ -2801,9 +3417,17 @@ struct DecodedProof<'a> {
 /// exactly 64 bytes (REQ1-BOUNDS-fixed-widths, mirroring spec/bap-v1.md §16
 /// parse_proof).
 fn decode_proof_parts<'a>(compact: &'a [u8], bounds: &Bounds) -> Result<DecodedProof<'a>> {
+    decode_proof_parts_for(compact, bounds, ProofPolicy::Http)
+}
+fn decode_proof_parts_for<'a>(
+    compact: &'a [u8],
+    bounds: &Bounds,
+    policy: ProofPolicy,
+) -> Result<DecodedProof<'a>> {
     if compact.len() as u64 > bounds.compact_bytes() {
         return Err(Invalid);
     }
+    scan_compact(compact, bounds)?;
     let (protected_seg, payload_seg, signature_seg) = compact::parse_compact(compact)?;
     let header_bytes = decode_segment(protected_seg, bounds)?;
     let payload_bytes = decode_segment(payload_seg, bounds)?;
@@ -2815,8 +3439,14 @@ fn decode_proof_parts<'a>(compact: &'a [u8], bounds: &Bounds) -> Result<DecodedP
     }
     let header = json_decode(&header_bytes, bounds)?;
     let payload_json = json_decode(&payload_bytes, bounds)?;
-    let holder_public_key = validate_proof_header(&header, bounds)?;
-    let payload = validate_proof_payload(&payload_json, bounds)?;
+    if matches!(policy, ProofPolicy::PermissionAnswer)
+        && (jcs_encode(&header, bounds)? != header_bytes
+            || jcs_encode(&payload_json, bounds)? != payload_bytes)
+    {
+        return Err(Invalid);
+    }
+    let holder_public_key = validate_proof_header_for(&header, bounds, policy)?;
+    let payload = validate_proof_payload_for(&payload_json, bounds, policy)?;
     Ok(DecodedProof {
         protected_seg,
         payload_seg,
@@ -2962,7 +3592,11 @@ fn validate_grant_header(header: &JsonValue, bounds: &Bounds) -> Result<String> 
 /// `{alg:"EdDSA", typ:"dpop+jwt", jwk:{crv,kty,x}}` (`REQ1-HEADER-closed-set`,
 /// `REQ1-HEADER-proof-jwk`, `REQ1-HEADER-no-private-jwk`). Returns the decoded
 /// 32-byte holder public key.
-fn validate_proof_header(header: &JsonValue, bounds: &Bounds) -> Result<[u8; 32]> {
+fn validate_proof_header_for(
+    header: &JsonValue,
+    bounds: &Bounds,
+    policy: ProofPolicy,
+) -> Result<[u8; 32]> {
     let members = match header {
         JsonValue::Object(m) => m,
         _ => return Err(Invalid),
@@ -2983,7 +3617,7 @@ fn validate_proof_header(header: &JsonValue, bounds: &Bounds) -> Result<[u8; 32]
         _ => return Err(Invalid),
     }
     match typ {
-        Some(JsonValue::String(s)) if s == TYP_PROOF => {}
+        Some(JsonValue::String(s)) if s == policy.typ() => {}
         _ => return Err(Invalid),
     }
     let jwk_val = jwk.ok_or(Invalid)?;
@@ -2994,23 +3628,25 @@ fn validate_proof_header(header: &JsonValue, bounds: &Bounds) -> Result<[u8; 32]
     jwk_decode_public(&jwk_bytes)
 }
 
-/// Intermediate grant-payload decode (the fields GrantDecoded carries).
-struct GrantPayload {
-    operations: Vec<JsonValue>,
-    version: i64,
-    issuer: String,
-    grant_id: String,
-    audiences: Vec<String>,
-    holder_thumbprint: [u8; 32],
+/// The verifier's exact three-native-argument coherence rule.
+/// Magnitude belongs to raw parsing or purpose-specific integer encoding.
+/// There is deliberately no issued_at <= not_before requirement.
+pub(crate) fn validate_coherent_times(
     issued_at: i64,
     not_before: i64,
     expires_at: i64,
+) -> Result<()> {
+    if issued_at < expires_at && not_before < expires_at {
+        Ok(())
+    } else {
+        Err(Invalid)
+    }
 }
 
 /// Validates the grant payload against the closed claim table
 /// (`REQ1-CLAIM-closed-set`, `REQ1-CLAIM-v`). All nine claims are required and
 /// no other claim is accepted.
-fn validate_grant_payload(payload: &JsonValue, bounds: &Bounds) -> Result<GrantPayload> {
+pub(crate) fn validate_grant_payload(payload: &JsonValue, bounds: &Bounds) -> Result<GrantPayload> {
     let members = match payload {
         JsonValue::Object(m) => m,
         _ => return Err(Invalid),
@@ -3053,9 +3689,7 @@ fn validate_grant_payload(payload: &JsonValue, bounds: &Bounds) -> Result<GrantP
     validate_operations(operations, bounds)?;
     // Coherent signed times: iat < exp and nbf < exp (REQ1-VERIFY-grant-times).
     // The protocol does not require iat <= nbf (REQ1-VERIFY-no-iat-nbf-order).
-    if !(issued_at < expires_at && not_before < expires_at) {
-        return Err(Invalid);
-    }
+    validate_coherent_times(issued_at, not_before, expires_at)?;
     Ok(GrantPayload {
         operations: match operations {
             Some(JsonValue::Array(v)) => v.clone(),
@@ -3083,12 +3717,18 @@ struct ProofPayload {
     request_hash: [u8; 32],
     issued_at: i64,
     nonce: Option<String>,
+    artifact_digest: Option<[u8; 32]>,
+    artifact_format: Option<String>,
 }
 
 /// Validates the proof payload against the closed claim table. Every claim
 /// except `nonce` is required; no other claim is accepted
 /// (`REQ1-CLAIM-proof-required`, `REQ1-CLAIM-no-extra`).
-fn validate_proof_payload(payload: &JsonValue, bounds: &Bounds) -> Result<ProofPayload> {
+fn validate_proof_payload_for(
+    payload: &JsonValue,
+    bounds: &Bounds,
+    policy: ProofPolicy,
+) -> Result<ProofPayload> {
     let members = match payload {
         JsonValue::Object(m) => m,
         _ => return Err(Invalid),
@@ -3103,12 +3743,16 @@ fn validate_proof_payload(payload: &JsonValue, bounds: &Bounds) -> Result<ProofP
     let mut ba_op = None;
     let mut ath = None;
     let mut ba_req = None;
+    let mut ba_art = None;
+    let mut ba_art_f = None;
     for (name, val) in members {
         match name.as_str() {
             "v" => version = Some(val),
             "jti" => jti = Some(val),
-            "htm" => htm = Some(val),
-            "htu" => htu = Some(val),
+            "htm" if matches!(policy, ProofPolicy::Http) => htm = Some(val),
+            "htu" if matches!(policy, ProofPolicy::Http) => htu = Some(val),
+            "ba_art" if matches!(policy, ProofPolicy::DetachedArtifact) => ba_art = Some(val),
+            "ba_art_f" if matches!(policy, ProofPolicy::DetachedArtifact) => ba_art_f = Some(val),
             "iat" => iat = Some(val),
             "nonce" => nonce = Some(val),
             "ba_inv" => ba_inv = Some(val),
@@ -3124,16 +3768,29 @@ fn validate_proof_payload(payload: &JsonValue, bounds: &Bounds) -> Result<ProofP
         _ => return Err(Invalid),
     }
     let proof_id = take_string_or_uri(jti, bounds)?;
-    let method = take_method_token(htm, bounds)?;
+    let method = match policy {
+        ProofPolicy::Http => take_method_token(htm, bounds)?,
+        ProofPolicy::DetachedArtifact | ProofPolicy::PermissionAnswer => String::new(),
+    };
     let invocation_id = take_uuid(ba_inv)?;
     let operation = take_operation_name(ba_op, bounds)?;
     let grant_hash = take_digest_b64u(ath, bounds)?;
     let request_hash = take_digest_b64u(ba_req, bounds)?;
+    if matches!(policy, ProofPolicy::PermissionAnswer) {
+        if operation != crate::permission_answer::OPERATION {
+            return Err(Invalid);
+        }
+        validate_nonzero_artifact_digest(&grant_hash)?;
+        validate_nonzero_artifact_digest(&request_hash)?;
+    }
     let issued_at = take_integral_date(iat)?;
     // htu MUST already be normalized (REQ1-URI-pre-normalized).
-    let target_uri_input = match htu {
-        Some(JsonValue::String(s)) => s.clone(),
-        _ => return Err(Invalid),
+    let target_uri_input = match policy {
+        ProofPolicy::Http => match htu {
+            Some(JsonValue::String(s)) => s.clone(),
+            _ => return Err(Invalid),
+        },
+        ProofPolicy::DetachedArtifact | ProofPolicy::PermissionAnswer => String::new(),
     };
     // nonce is OPTIONAL but, if present, MUST be a non-empty string ≤512 bytes.
     let nonce = match nonce {
@@ -3149,10 +3806,24 @@ fn validate_proof_payload(payload: &JsonValue, bounds: &Bounds) -> Result<ProofP
         }
         _ => return Err(Invalid),
     };
-    let target_uri = uri_normalize(&target_uri_input, bounds)?;
-    if target_uri != target_uri_input {
-        return Err(Invalid);
-    }
+    let target_uri = match policy {
+        ProofPolicy::Http => {
+            let uri = uri_normalize(&target_uri_input, bounds)?;
+            if uri != target_uri_input {
+                return Err(Invalid);
+            }
+            uri
+        }
+        ProofPolicy::DetachedArtifact | ProofPolicy::PermissionAnswer => String::new(),
+    };
+    let (artifact_digest, artifact_format) = match policy {
+        ProofPolicy::Http | ProofPolicy::PermissionAnswer => (None, None),
+        ProofPolicy::DetachedArtifact => {
+            let digest = take_digest_b64u(ba_art, bounds)?;
+            validate_nonzero_artifact_digest(&digest)?;
+            (Some(digest), Some(take_operation_name(ba_art_f, bounds)?))
+        }
+    };
     Ok(ProofPayload {
         proof_id,
         method,
@@ -3163,6 +3834,8 @@ fn validate_proof_payload(payload: &JsonValue, bounds: &Bounds) -> Result<ProofP
         request_hash,
         issued_at,
         nonce,
+        artifact_digest,
+        artifact_format,
     })
 }
 
@@ -3188,58 +3861,10 @@ fn take_string_or_uri(value: Option<&JsonValue>, bounds: &Bounds) -> Result<Stri
     Ok(s.clone())
 }
 
-/// Validate a bounded StringOrURI (spec/bap-v1.md §11; RFC 7519 §2).
-/// Colon-free values are plain UTF-8 strings; colon-bearing values require URI
-/// syntax, including a valid scheme, percent escapes, and authority structure
-/// (RFC 3986 §§3.1-3.3). Plain strings may contain non-ASCII text such as "café".
-fn validate_identifier(s: &str, bounds: &Bounds) -> Result<()> {
-    if s.is_empty() || s.len() as u64 > bounds.identifier_bytes() {
-        return Err(Invalid);
-    }
-    match s.find(':') {
-        None => Ok(()), // plain string: any valid UTF-8 (a Rust &str guarantees it)
-        Some(colon) => {
-            validate_scheme(&s[..colon])?;
-            validate_uri_bytes(s.as_bytes())?;
-            validate_identifier_authority(s)
-        }
-    }
-}
-
-/// Validate URI bytes and percent escapes (spec/bap-v1.md §11; RFC 3986 §2).
-/// Reject braces, whitespace, control bytes, non-ASCII bytes, and malformed escapes.
-fn validate_uri_bytes(bytes: &[u8]) -> Result<()> {
-    const URI_PUNCT: &[u8] = b"-._~:/?#[]@!$&'()*+,;=";
-    let mut i = 0;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b.is_ascii_alphanumeric() || URI_PUNCT.contains(&b) {
-            i += 1;
-        } else if b == b'%' && i + 2 < bytes.len() && is_hex(bytes[i + 1]) && is_hex(bytes[i + 2]) {
-            i += 3;
-        } else {
-            return Err(Invalid);
-        }
-    }
-    Ok(())
-}
-
-fn is_hex(b: u8) -> bool {
-    b.is_ascii_digit() || (0x41..=0x46).contains(&b) || (0x61..=0x66).contains(&b)
-}
-
-/// RFC 3986 scheme: `ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`.
-fn validate_scheme(scheme: &str) -> Result<()> {
-    let bytes = scheme.as_bytes();
-    if bytes.is_empty() || !bytes[0].is_ascii_alphabetic() {
-        return Err(Invalid);
-    }
-    for &b in bytes {
-        if !(b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.')) {
-            return Err(Invalid);
-        }
-    }
-    Ok(())
+/// Reuse the shared StringOrURI validator, including URI structure,
+/// percent escapes, fragments, IP literals, userinfo, and plain UTF-8 strings.
+pub(crate) fn validate_identifier(s: &str, bounds: &Bounds) -> Result<()> {
+    crate::role_attestation::validate_identifier(s, bounds)
 }
 
 /// Extracts the `aud` claim: one StringOrURI or a nonempty unique array of ≤64.
@@ -3407,20 +4032,6 @@ fn take_operation_name(value: Option<&JsonValue>, bounds: &Bounds) -> Result<Str
     Ok(s.clone())
 }
 
-/// Validates an operation name: non-empty, ≤ `operation_bytes`, printable ASCII
-/// (0x20–0x7E).
-fn validate_operation_name(s: &str, bounds: &Bounds) -> Result<()> {
-    if s.is_empty() || s.len() as u64 > bounds.operation_bytes() {
-        return Err(Invalid);
-    }
-    for &b in s.as_bytes() {
-        if !is_printable_ascii(b) {
-            return Err(Invalid);
-        }
-    }
-    Ok(())
-}
-
 /// Extracts a canonical unpadded base64url SHA-256 string (decodes to 32 bytes).
 /// Used for `ath` and `ba_req`. `None` → `Invalid`.
 fn take_digest_b64u(value: Option<&JsonValue>, bounds: &Bounds) -> Result<[u8; 32]> {
@@ -3450,15 +4061,16 @@ fn take_uuid(value: Option<&JsonValue>) -> Result<String> {
     Ok(s.clone())
 }
 
-/// Validates a lowercase RFC 4122 UUID: exactly
-/// `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` (36 chars, hyphens at 8/13/18/23, all
-/// other bytes lowercase hex).
-fn validate_uuid(s: &str) -> Result<()> {
+/// Validates a lowercase RFC 4122 UUID with version 1–5 and variant 8/9/a/b.
+pub(crate) fn validate_uuid(s: &str) -> Result<()> {
     const UUID_LEN: usize = 36;
     if s.len() != UUID_LEN {
         return Err(Invalid);
     }
     let bytes = s.as_bytes();
+    if !matches!(bytes[14], b'1'..=b'5') || !matches!(bytes[19], b'8' | b'9' | b'a' | b'b') {
+        return Err(Invalid);
+    }
     for (i, &b) in bytes.iter().enumerate() {
         match i {
             8 | 13 | 18 | 23 => {
@@ -3517,11 +4129,6 @@ fn is_htm_byte(b: u8) -> bool {
                 | b'|'
                 | b'~'
         )
-}
-
-/// Printable ASCII (0x20–0x7E), the JSON-Schema VCHAR range.
-fn is_printable_ascii(b: u8) -> bool {
-    (0x20..=0x7e).contains(&b)
 }
 
 #[cfg(test)]
@@ -3818,7 +4425,7 @@ mod tests {
             proof_id: "proof-1".to_string(),
             method: "POST".to_string(),
             target_uri: "https://example.test/api".to_string(),
-            invocation_id: "01234567-89ab-cdef-0123-456789abcdef".to_string(),
+            invocation_id: "01234567-89ab-4def-8123-456789abcdef".to_string(),
             operation: "do.thing".to_string(),
             cast_arguments: JsonValue::Object(vec![(
                 "q".to_string(),

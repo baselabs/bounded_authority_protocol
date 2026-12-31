@@ -262,26 +262,46 @@ fn producers_refuse_a_weak_key_and_accept_a_real_one() {
 
 #[test]
 fn the_unchecked_thumbprint_is_private_to_the_jwk_module() {
-    // Finding 10a: the raw hash-only path is for censuses and generators only. It is a private
-    // function of jwk.rs, so no verify or key-import path can reach it; this pins both facts.
+    // The raw hash-only path stays private to its exact source owner. Walk
+    // nested modules too, so moving a caller into a directory cannot hide it.
     let src: PathBuf = [env!("CARGO_MANIFEST_DIR"), "src"].iter().collect();
-    for entry in fs::read_dir(src).unwrap() {
-        let path = entry.unwrap().path();
-        let text = fs::read_to_string(&path).unwrap();
-        let mentions = text.contains("thumbprint_digest_unchecked");
-        if path.file_name().unwrap() == "jwk.rs" {
-            assert!(mentions, "jwk.rs defines the raw path");
-            assert!(
-                !text.contains("pub fn thumbprint_digest_unchecked")
-                    && !text.contains("pub(crate) fn thumbprint_digest_unchecked"),
-                "the raw path must stay private to jwk.rs"
-            );
-        } else {
-            assert!(
-                !mentions,
-                "{} references the raw thumbprint path",
-                path.display()
-            );
+    let owner = src.join("jwk.rs");
+    let mut observed_owner = false;
+    let mut directories = vec![src];
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                directories.push(path);
+                continue;
+            }
+            if path.extension() != Some(std::ffi::OsStr::new("rs")) {
+                continue;
+            }
+            let text = fs::read_to_string(&path).unwrap();
+            let mentions = text.contains("thumbprint_digest_unchecked");
+            if path == owner {
+                observed_owner = true;
+                assert!(
+                    mentions,
+                    "jwk.rs defines the raw path: known-positive source census"
+                );
+                assert!(
+                    !text.contains("pub fn thumbprint_digest_unchecked")
+                        && !text.contains("pub(crate) fn thumbprint_digest_unchecked"),
+                    "the raw path must stay private to jwk.rs"
+                );
+            } else {
+                assert!(
+                    !mentions,
+                    "{} references the raw thumbprint path",
+                    path.display()
+                );
+            }
         }
     }
+    assert!(
+        observed_owner,
+        "source census must observe the known jwk.rs owner"
+    );
 }

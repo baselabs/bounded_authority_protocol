@@ -1,5 +1,5 @@
 defmodule BoundedAuthorityProtocol.ExtractFacts do
-  # Spec-facts extractor (spec-decoupling L2). Reads the `<!-- facts:key -->` anchor-annotated
+  # Spec-facts extractor. Reads the `<!-- facts:key -->` anchor-annotated
   # normative blocks of the CURRENT authority (spec/bap-v1.md since the authority swap; the
   # pre-swap extraction from docs/protocol-v1.md + the archive design record + registries.md is preserved
   # byte-for-byte in spec/facts/baseline-v1.json) and emits a deterministic, canonical-JSON
@@ -11,8 +11,8 @@ defmodule BoundedAuthorityProtocol.ExtractFacts do
   # original swap certification and never change shape. Majors 2 and 3 (the successor closed
   # profiles, which incorporate v1 by enumerated reference) extract their DELTA facts (suite
   # identity, domain separators, selector kinds, and the v3 suite rules/constants) so a
-  # silent edit of any successor-major normative constant reds rule 1b exactly as a v1 edit
-  # does (the successor-major activations' named deferral, closed).
+  # silent edit of any successor-major normative constant fails rule 1b exactly as a v1 edit
+  # does.
   #
   # Region rule: an anchor's region runs from the anchor line to the next `#` heading or the
   # next facts anchor, whichever comes first. Each major's anchor set is closed and each key

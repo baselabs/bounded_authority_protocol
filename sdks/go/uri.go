@@ -232,7 +232,7 @@ func normalizeHost(host string) (string, error) {
 	}
 	// reg-name: unreserved / sub-delim / valid pct-encoded. Decode FIRST,
 	// then classify: a percent-decoded numeric-dotted host faces the exact
-	// IPv4 gate like its literal form (cross-vendor F6). Decoded unreserved
+	// IPv4 gate like its literal form. Decoded unreserved
 	// bytes are lowercased exactly like literal bytes, so the normal form is
 	// idempotent.
 	var out strings.Builder
@@ -331,7 +331,7 @@ func normalizePort(port string) (string, error) {
 	}
 	// canonical form first strips leading zeroes; the 5-digit cap on the
 	// stripped form makes decimal accumulation overflow-impossible
-	// (cross-vendor F4) while legal zero-padded ports stay valid
+	// while legal zero-padded ports stay valid
 	dec := []byte{}
 	started := false
 	for i := 0; i < len(port); i++ {
@@ -477,7 +477,7 @@ func normalizeIPv6(lit string) (string, error) {
 		return "", ErrInvalid // two elisions
 	}
 	// parseSide returns the side's groups; an embedded trailing IPv4 counts
-	// as TWO groups (cross-vendor F5) and is preserved in dotted form as the
+	// as TWO groups and is preserved in dotted form as the
 	// final TWO entries (rendered back as one dotted group on output).
 	parseSide := func(side string, allowIPv4 bool) ([]string, error) {
 		if side == "" {

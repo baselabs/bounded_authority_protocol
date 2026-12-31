@@ -3,7 +3,7 @@ Code.require_file("mutation_gate_support.exs", __DIR__)
 defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
   alias BoundedAuthorityProtocol.MutationGateSupport
 
-  # BAP-05 Task 6: conformance mutation battery (gate-integrity layer).
+  # Conformance mutation battery.
   #
   # Mirrors scripts/check_chain_archive_mutations.exs: for each entry, isolate a scratch copy of
   # the repo, apply exactly one source mutation at a one-match anchor, run the targeted test
@@ -31,7 +31,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
   # does NOT (it proxies args to `scripts/check_architecture.exs`, which exits 2 on any unknown
   # flag, so appending would make every architecture entry spuriously red).
   @mutations [
-    # --- v2 range-selector + cross-major activation proofs (BAP-21 / spec/bap-v2.md) ----
+    # --- v2 range-selector + cross-major activation proofs (spec/bap-v2.md) ----
     %{
       # Strictness mutation: the inclusive lte comparison flipped to strict reddens the
       # boundary-equal corpus case (argument == bound must PASS for inclusive kinds).
@@ -81,9 +81,9 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       name: "v2-cross-major-grant-v-accepted",
       path: "lib/bounded_authority_protocol/v2/runtime.ex",
       from:
-        "         true <- valid_key_id?(key_id, bounds),\n         {:integer, 2} <- payload[\"v\"],\n         {:string, issuer} <- payload[\"iss\"],",
+        "    with {:integer, 2} <- payload[\"v\"],\n         {:string, issuer} <- payload[\"iss\"],",
       to:
-        "         true <- valid_key_id?(key_id, bounds),\n         true <- payload[\"v\"] in [{:integer, 1}, {:integer, 2}],\n         {:string, issuer} <- payload[\"iss\"],",
+        "    with true <- payload[\"v\"] in [{:integer, 1}, {:integer, 2}],\n         {:string, issuer} <- payload[\"iss\"],",
       target: {"test/conformance/cli_test.exs", "exit 0 on the shipped v2 corpus (in-VM)"}
     },
     %{
@@ -95,7 +95,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       to: "  @prefix <<\"BAP1-REQUEST\", 0>>\n",
       target: {"test/conformance/cli_test.exs", "exit 0 on the shipped v2 corpus (in-VM)"}
     },
-    # --- v3 ES256 suite activation proofs (BAP-22 / spec/bap-v3.md) ------------------
+    # --- v3 ES256 suite activation proofs (spec/bap-v3.md) ------------------
     %{
       # Canonicality: dropping the low-S half-order rule lets the high-S corpus case
       # (a genuinely verifying high-S signature: backend malleability, probe-observed)
@@ -414,9 +414,9 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       name: "v3-cross-major-grant-header-and-v-accepted",
       path: "lib/bounded_authority_protocol/v3/runtime.ex",
       from:
-        "    with {:string, \"ES256\"} <- header[\"alg\"],\n         {:string, \"ba+cap\"} <- header[\"typ\"],\n         {:string, key_id} <- header[\"kid\"],\n         true <- valid_key_id?(key_id, bounds),\n         {:integer, 3} <- payload[\"v\"],",
+        "    with {:string, \"ES256\"} <- header[\"alg\"],\n         {:string, \"ba+cap\"} <- header[\"typ\"],\n         {:string, key_id} <- header[\"kid\"],\n         true <- valid_key_id?(key_id, bounds) do\n      decode_grant_payload(payload, key_id, bounds)\n    else\n      _failure -> {:error, :invalid}\n    end\n  end\n\n  defp decode_grant_payload(payload, key_id, bounds) do\n    with {:integer, 3} <- payload[\"v\"],",
       to:
-        "    with true <- header[\"alg\"] in [{:string, \"ES256\"}, {:string, \"EdDSA\"}],\n         {:string, \"ba+cap\"} <- header[\"typ\"],\n         {:string, key_id} <- header[\"kid\"],\n         true <- valid_key_id?(key_id, bounds),\n         true <- payload[\"v\"] in [{:integer, 1}, {:integer, 2}, {:integer, 3}],",
+        "    with true <- header[\"alg\"] in [{:string, \"ES256\"}, {:string, \"EdDSA\"}],\n         {:string, \"ba+cap\"} <- header[\"typ\"],\n         {:string, key_id} <- header[\"kid\"],\n         true <- valid_key_id?(key_id, bounds) do\n      decode_grant_payload(payload, key_id, bounds)\n    else\n      _failure -> {:error, :invalid}\n    end\n  end\n\n  defp decode_grant_payload(payload, key_id, bounds) do\n    with true <- payload[\"v\"] in [{:integer, 1}, {:integer, 2}, {:integer, 3}],",
       target: {"test/conformance/cli_test.exs", "exit 0 on the shipped v3 corpus (in-VM)"}
     },
     %{
@@ -456,7 +456,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       # function-scoped alias) references the bare `Cli` root, which is not approved for v1.ex, so
       # node_violations fires `forbidden module/call Cli` (:unapproved_runtime). Planted as a USED
       # call in a function body (compiles clean, no unused-attribute warning), so the ARCHITECTURE
-      # GATE (not the compiler) is what reds (plan-review F6). Proves the carve-out is unreachable
+      # GATE (not the compiler) is what reds. Proves the carve-out is unreachable
       # from the protocol core.
       name: "cli-reachability",
       path: "lib/bounded_authority_protocol/v1.ex",
@@ -467,7 +467,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
     },
     %{
       # A FULLY-QUALIFIED reference to the Cli carve-out from v1.ex turns the gate red via the
-      # reverse-reachability extension added this slice. `BoundedAuthorityProtocol.Conformance.Cli`
+      # reverse-reachability check. `BoundedAuthorityProtocol.Conformance.Cli`
       # carries the `BoundedAuthorityProtocol` root, which the blanket passthrough would otherwise
       # allow; conformance_cli_leak? closes it for the fully-qualified form from outside conformance/.
       # Planted as a USED call so the GATE (not the compiler) is what reds. Guard-family sibling of
@@ -535,7 +535,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
         {"test/conformance/corpus_test.exs",
          "a required applicability cell declared but with zero executed cases is rejected"}
     },
-    # --- Q25 corpus integrity: tamper verbatim-vs-derived equality ------------
+    # --- Corpus integrity: tamper verbatim-vs-derived equality ------------
     %{
       # Disabling the tamper verbatim-vs-derived byte equality (always-true) lets a tamper case
       # whose verbatim artifact disagrees with the re-derived tampered bytes load. Targeted test
@@ -564,6 +564,152 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       target:
         {"test/conformance/corpus_independent_test.exs",
          "independent runner agrees on every shipped corpus case (repo mode)"}
+    },
+    # --- independent producer-canonicality mode (erratum 3) -------------------
+    # Predicate removals and boundary changes must disagree with the pinned corpus; framing
+    # must retain accepted bytes. Each loader removal has its own internally consistent red.
+    %{
+      name: "node-producer-ed25519-scalar-bound",
+      path: "conformance/corpus_independent.mjs",
+      from:
+        "  return s1LittleEndian(signature.subarray(32)) < S1_L;\n}\n\nfunction validateProducerCase",
+      to:
+        "  return s1LittleEndian(signature.subarray(32)) <= S1_L;\n}\n\nfunction validateProducerCase",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      # y = p also reduces to a small-order point if decoded unchecked. Explicitly accepting
+      # the noncanonical spelling proves this boundary without an equivalent deletion mutant.
+      name: "node-producer-ed25519-canonical-r-accepted",
+      path: "conformance/corpus_independent.mjs",
+      from: "  if (!s1Canonical(r)) return false;\n",
+      to: "  if (!s1Canonical(r)) return true;\n",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      name: "node-producer-ed25519-small-order-r",
+      path: "conformance/corpus_independent.mjs",
+      from: "  if (point !== null && s1SmallOrder(point)) return false;\n",
+      to: "",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      name: "node-producer-es256-r-range",
+      path: "conformance/corpus_independent.mjs",
+      from: "r > 0n && r < PRODUCER_ES256_ORDER && s > 0n",
+      to: "s > 0n",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      name: "node-producer-es256-s-zero",
+      path: "conformance/corpus_independent.mjs",
+      from: " && s > 0n && s <= PRODUCER_ES256_ORDER / 2n;",
+      to: " && s <= PRODUCER_ES256_ORDER / 2n;",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      name: "node-producer-es256-low-s",
+      path: "conformance/corpus_independent.mjs",
+      from: "s <= PRODUCER_ES256_ORDER / 2n;",
+      to: "s < PRODUCER_ES256_ORDER;",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      name: "node-producer-es256-exact-bound",
+      path: "conformance/corpus_independent.mjs",
+      from: "s <= PRODUCER_ES256_ORDER / 2n;",
+      to: "s < PRODUCER_ES256_ORDER / 2n;",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      name: "node-producer-assembly-byte-rewrite",
+      path: "conformance/corpus_independent.mjs",
+      from: "${input.protected_segment}.${input.payload_segment}.${input.signature}` };",
+      to:
+        "${input.protected_segment}.${input.payload_segment}.${Buffer.alloc(64).toString(\"base64url\")}` };",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      name: "node-producer-export-start-gate",
+      path: "conformance/corpus_independent.mjs",
+      from: "[input.start_anchor, input.end_anchor, ...input.transitions]",
+      to: "[input.end_anchor, ...input.transitions]",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      name: "node-producer-export-end-gate",
+      path: "conformance/corpus_independent.mjs",
+      from: "[input.start_anchor, input.end_anchor, ...input.transitions]",
+      to: "[input.start_anchor, ...input.transitions]",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      name: "node-producer-export-transition-gate",
+      path: "conformance/corpus_independent.mjs",
+      from: "[input.start_anchor, input.end_anchor, ...input.transitions]",
+      to: "[input.start_anchor, input.end_anchor]",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "independent runner agrees on every producer-canonicality case"}
+    },
+    %{
+      name: "node-producer-index-pin",
+      path: "conformance/corpus_independent.mjs",
+      from: "  assert(indexSha256 === PRODUCER_INDEX_SHA256, \"producer index sha256 pin\");\n",
+      to: "",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "producer mode rejects a changed index digest"}
+    },
+    %{
+      name: "node-producer-index-closure",
+      path: "conformance/corpus_independent.mjs",
+      from:
+        "  exactKeys(index, [\"format\", \"profile\", \"revision\", \"private_material_tracked\", \"total_cases\", \"families\", \"files\"], \"producer index\");\n",
+      to: "",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "producer mode rejects an unknown index member"}
+    },
+    %{
+      name: "node-producer-file-set",
+      path: "conformance/corpus_independent.mjs",
+      from:
+        "  assert(canonical(onDisk.sort()) === canonical([\"index.json\", ...expectedPaths].sort()), \"producer file set\");\n",
+      to: "",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "producer mode rejects an extra corpus file"}
+    },
+    %{
+      name: "node-producer-family-counts",
+      path: "conformance/corpus_independent.mjs",
+      from:
+        "  assert(canonical(index.families) === canonical(PRODUCER_FAMILIES), \"producer family counts\");\n",
+      to: "",
+      target:
+        {"test/conformance/corpus_independent_test.exs",
+         "producer mode rejects changed family counts"}
     },
     # --- independent runner strict Ed25519 gate (documentation/topics/project/errata.md erratum 2) ---------------------
     %{
@@ -652,7 +798,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       # verify-grant invalid_key case reaches it; every valid case passes the assert. A regression
       # from the InvalidError whitelist back to a blanket `catch { actual = INVALID }` would SWALLOW
       # the ReferenceError to INVALID (the case is invalid-expected) and stay GREEN, which is
-      # exactly the vacuity this entry catches (design C1; plan-review F2 invalid-only calibration).
+      # exactly the vacuity this entry catches (invalid-only calibration).
       name: "runner-reject-typing",
       path: "conformance/corpus_independent.mjs",
       from:
@@ -678,7 +824,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
         {"test/conformance/corpus_independent_test.exs",
          "independent runner agrees on every shipped corpus case (repo mode)"}
     },
-    # --- Task 2: tamper target resolution (audit binds to the addressed bytes) -
+    # --- Tamper target resolution (audit binds to the addressed bytes) -
     %{
       # The compact-target audit must resolve input.compact, NOT default to input.text. This
       # mutation makes the "compact" target fall back to text resolution, the exact bug the
@@ -711,7 +857,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
         {"test/conformance/corpus_independent_test.exs",
          "exit 1 when a tamper case's verbatim disagrees with the re-derived bytes (tamper audit)"}
     },
-    # --- Task 3: per-invariant-family rejection proofs ------------------------
+    # --- Per-invariant-family rejection proofs ------------------------
     %{
       # decode_grant performs NO signature verification, so its alg pin is the ONLY check that
       # rejects an alg:"none" header. Removing it lets grant-decode-invalid-algorithm-none decode
@@ -742,7 +888,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
     %{
       # Disabling the method binding lets check-envelope-invalid-request-method (a mismatched
       # expected.method) agree as valid -> disagreement. Proves the request method binding is
-      # verified (the gap this slice's vectors surfaced and the runner now closes).
+      # verified (the runner checks this).
       name: "envelope-binding-reject",
       path: "conformance/corpus_independent.mjs",
       from: "  assert(proofPayload.htm === method, \"check_envelope: method\");",
@@ -795,7 +941,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       # the real compact-target tamper cases (verify-grant/anchor/transition/proof signature-byte
       # tampers) carry no input.text, so the audit throws at load and the runner exits nonzero,
       # reddening the agreement test. Proves the independent Node extended-target resolution is
-      # load-bearing (Task 2 review finding B: the Node compact/grant/proof/rows/chunks paths).
+      # load-bearing (the Node compact/grant/proof/rows/chunks paths).
       name: "node-tamper-target-compact",
       path: "conformance/corpus_independent.mjs",
       from:
@@ -805,12 +951,12 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
         {"test/conformance/corpus_independent_test.exs",
          "independent runner agrees on every shipped corpus case (repo mode)"}
     },
-    # --- Task 4: json.decode structural-limit boundary rejection -------------
+    # --- json.decode structural-limit boundary rejection -------------
     %{
       # Loosening the object-name (key) byte ceiling in the Node decoder lets
       # json-decode-key_bytes-maximum-plus-one (a 129-byte key) decode as valid -> it agrees valid,
       # disagreeing with the corpus (which declares it invalid). Proves the key_bytes limit (added
-      # to the Node runner this slice) is load-bearing.
+      # to the Node runner) is load-bearing.
       name: "json-decode-key-bytes-loosen",
       path: "conformance/corpus_independent.mjs",
       from:
@@ -824,7 +970,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
     %{
       # Loosening the string-value byte ceiling lets json-decode-string_bytes-maximum-plus-one (an
       # 8193-byte string value) decode as valid -> disagreement. Proves the string_bytes limit (now
-      # measured on the DECODED value's UTF-8 bytes (not the quoted literal) this slice) is
+      # measured on the DECODED value's UTF-8 bytes (not the quoted literal)) is
       # load-bearing at the boundary.
       name: "json-decode-string-bytes-loosen",
       path: "conformance/corpus_independent.mjs",
@@ -836,7 +982,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
         {"test/conformance/corpus_independent_test.exs",
          "independent runner agrees on every shipped corpus case (repo mode)"}
     },
-    # --- check_envelope selector binding (BAP-05 selector remediation) --------
+    # --- check_envelope selector binding --------
     %{
       # Neutralizing the check_envelope selector match (runtime.ex:498) makes the OFFICIAL verifier
       # ACCEPT check-envelope-invalid-selector (its grant carries an `equals ["record","id"] "rec-1"`
@@ -845,20 +991,19 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       # on the shipped corpus) goes red. The `is_nil` guard keeps `operation` referenced so the
       # mutated source still compiles under --warnings-as-errors (selectors are always a non-empty
       # list after decode, so the bypass branch always fires). FAMILY: this is the SOLE selector
-      # enforcement point on the check_envelope path (`grep Selector.match_all lib/` -> one hit).
+      # enforcement point on the check_envelope path (`grep Selector.classify` in this runtime -> one hit).
       name: "check-envelope-selector-reject-removal",
       path: "lib/bounded_authority_protocol/v1/runtime.ex",
-      from:
-        "         :ok <- Selector.match_all(operation.selectors, expected.cast_arguments, bounds),\n",
+      from: "        Selector.classify(operation.selectors, expected.cast_arguments, bounds)",
       to:
-        "         :ok <-\n           (if is_nil(operation.selectors),\n              do: Selector.match_all(operation.selectors, expected.cast_arguments, bounds),\n              else: :ok),\n",
+        "        if is_list(operation.selectors), do: :match, else: Selector.classify(operation.selectors, expected.cast_arguments, bounds)",
       target: {"test/conformance/cli_test.exs", "exit 0 on the shipped corpus (in-VM)"}
     },
-    # --- check_envelope authority bindings (BAP-05 selector closeout) ----------
+    # --- check_envelope authority bindings ----------
     # Each binding below is the SOLE rejecter of one shipped invalid_claim case, so neutralizing it
     # flips that case to accept, the Node runner still rejects, and the shipped corpus disagrees ->
     # cli_test:42 goes red. Before these cases existed the whole corpus stayed green under every one
-    # of these mutations (the closeout lenses proved that blindness mechanically).
+    # of these mutations.
     %{
       # Holder binding (proof-of-possession): without it ANY holder's validly-signed proof is
       # accepted against a grant issued to a different holder. Isolated by
@@ -887,9 +1032,9 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       # check-envelope-invalid-claim-request-arguments.
       name: "check-envelope-request-digest-binding-removal",
       path: "lib/bounded_authority_protocol/v1/runtime.ex",
-      from: "         true <- secure_equal?(proof.request_hash, request_hash),\n",
+      from: "         secure_equal?(proof.request_hash, request_hash),",
       to:
-        "         true <-\n           (if is_nil(proof.request_hash),\n              do: secure_equal?(proof.request_hash, request_hash),\n              else: true),\n",
+        "         (is_binary(request_hash) or secure_equal?(proof.request_hash, request_hash)),",
       target: {"test/conformance/cli_test.exs", "exit 0 on the shipped corpus (in-VM)"}
     },
     %{
@@ -902,10 +1047,47 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       # producer facade cannot build it, which is why this binding was unexercised until now).
       name: "check-envelope-operation-binding-removal",
       path: "lib/bounded_authority_protocol/v1/runtime.ex",
-      from: "         true <- secure_equal?(proof.operation, expected.operation),\n",
+      from: "         secure_equal?(proof.operation, expected.operation) and",
       to:
-        "         true <-\n           (if is_nil(proof.operation),\n              do: secure_equal?(proof.operation, expected.operation),\n              else: true),\n",
+        "         (is_binary(proof.operation) or secure_equal?(proof.operation, expected.operation)) and",
       target: {"test/conformance/cli_test.exs", "exit 0 on the shipped corpus (in-VM)"}
+    },
+    %{
+      name: "holder-admission-v1-proof-signature-removal",
+      path: "lib/bounded_authority_protocol/v1/runtime.ex",
+      from: "    if verify_signature(message, signature, public_key),",
+      to: "    if is_binary(message) or verify_signature(message, signature, public_key),",
+      target:
+        {"test/conformance/host_request_profiles_test.exs",
+         "two-stage holder verification matches the independent outcomes and combined calls"}
+    },
+    %{
+      name: "holder-admission-v2-proof-signature-removal",
+      path: "lib/bounded_authority_protocol/v2/runtime.ex",
+      from: "    if verify_signature(message, signature, public_key),",
+      to: "    if is_binary(message) or verify_signature(message, signature, public_key),",
+      target:
+        {"test/conformance/host_request_profiles_test.exs",
+         "two-stage holder verification matches the independent outcomes and combined calls"}
+    },
+    %{
+      name: "holder-admission-v3-proof-signature-removal",
+      path: "lib/bounded_authority_protocol/v3/runtime.ex",
+      from: "    if verify_signature(message, signature, public_key),",
+      to: "    if is_binary(message) or verify_signature(message, signature, public_key),",
+      target:
+        {"test/conformance/host_request_profiles_test.exs",
+         "two-stage holder verification matches the independent outcomes and combined calls"}
+    },
+    %{
+      name: "holder-admission-artifact-digest-removal",
+      path: "lib/bounded_authority_protocol/v2/runtime.ex",
+      from: "secure_equal?(proof.artifact_digest, expected.artifact_digest) and",
+      to:
+        "(is_binary(proof.artifact_digest) or secure_equal?(proof.artifact_digest, expected.artifact_digest)) and",
+      target:
+        {"test/conformance/host_request_profiles_test.exs",
+         "two-stage holder verification matches the independent outcomes and combined calls"}
     },
     %{
       # Node-side selector PATH validation. The official rejects an empty selector path at grant
@@ -928,7 +1110,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
         {"test/conformance/corpus_independent_test.exs",
          "independent runner agrees on every shipped corpus case (repo mode)"}
     },
-    # --- independent-runner permissiveness (BAP-05 selector closeout, round 4) -
+    # --- independent-runner permissiveness -
     # Each entry deletes one guard that keeps the Node runner from being MORE PERMISSIVE than the
     # official. Removing any of them makes the runner accept a grant the official refuses, so the
     # corpus disagrees and the runner test goes red. These target the Node runner test, never
@@ -1244,7 +1426,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
         {"test/conformance/corpus_independent_test.exs",
          "independent runner agrees on every shipped corpus case (repo mode)"}
     },
-    # --- Role-attestation sibling profile (BAP-23 / spec/bap-role-attestation-v1.md) ------------------
+    # --- Role-attestation sibling profile (spec/bap-role-attestation-v1.md) ------------------
     %{
       # Self-attestation material check removed: the attestor thumbprint equaling the subject
       # thumbprint no longer rejects, so the self-attestation-same-material corpus case verifies.
@@ -1420,7 +1602,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
   # Baseline non-vacuity: before any mutation, the entry's UNMUTATED command must run green in a
   # clean scratch. Without this, a deleted or drifted target test makes `mix test` exit non-zero
   # ("did not match any file"/"no tests executed") and the battery scores the red as "caught":
-  # the deleted-test false-green the 2026-08-20 gate-integrity review named. Cached per unique
+  # a false green. Cached per unique
   # command so shared targets pay the baseline once per battery run.
   defp baseline_green!(mutation) do
     key = {:baseline_green, mutation.name}

@@ -78,8 +78,9 @@ from .json_alg import (
 )
 from .jwk import OkpPublic, jwk_from_public_key, thumbprint_raw
 from .jwk import jwk_encode_public as jwk_encode_public
+from .role_attestation import _is_string_or_uri as _shared_string_or_uri
 from .selector import _integral_float_free, parse_selector, selector_matches
-from .uri import _valid_ipv6_literal, local_loopback_http_uri_normalize, uri_normalize
+from .uri import local_loopback_http_uri_normalize, uri_normalize
 
 # --- constants (the closed v1 profile header/claim literals) ---
 
@@ -96,7 +97,7 @@ ROW_PREFIX = b"BAP1-CHAIN\x00"
 
 
 def _is_int(value: object) -> bool:
-    """isinstance(int) that EXCLUDES bool (cross-vendor re-review F4: in Python isinstance(True, int)
+    """isinstance(int) that EXCLUDES bool (in Python isinstance(True, int)
     is True, so a bool-typed evaluation_time/clock_skew/proof_max_age would pass an isinstance(x, int)
     check. Temporal context excludes booleans: spec/bap-v1.md §16,
     REQ1-VERIFY-revalidate and REQ1-VERIFY-time-bounds.)"""
@@ -616,7 +617,7 @@ def _require_kid(h: JObject, bounds: Bounds) -> str:
     if not (1 <= len(b) <= _unwrap(bounds_resolve(bounds, "kid_bytes"))):
         _fail("header: kid bytes")
     s = _unwrap(utf8_str(b))
-    if _KID_CHARSET.match(s) is None:
+    if _KID_CHARSET.fullmatch(s) is None:
         _fail("header: kid charset")
     return s
 
@@ -646,46 +647,7 @@ def _require_string_lit(obj: JObject, key: str, lit: str, ctx: str) -> None:
 # ':' is always valid; an opaque scheme `a:b` (no `//`) is valid; a `//` authority is structurally
 # validated. This is REQUIRED to reject the corpus's `ht tp://x` and `http://a:b` cases.
 def _is_string_or_uri(s: str) -> bool:
-    if not _is_well_formed(s):
-        return False
-    colon = s.find(":")
-    if colon == -1:
-        return True  # bare string: always a StringOrURI
-    scheme = s[:colon]
-    if re.match(r"^[A-Za-z][A-Za-z0-9+\-.]*$", scheme) is None:
-        return False
-    # uri_bytes shape: unreserved + reserved punctuation, or a %HH escape.
-    if re.match(r"^(?:%[0-9A-Fa-f]{2}|[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=])*$", s) is None:
-        return False
-    rest = s[colon + 1 :]
-    if not rest.startswith("//"):
-        return True  # opaque / path-rootless: no authority to validate.
-    return _valid_uri_authority(rest[2:].split("/", 1)[0].split("?", 1)[0].split("#", 1)[0])
-
-
-def _valid_uri_authority(authority: str) -> bool:
-    at = authority.find("@")
-    hostport = authority if at == -1 else authority[at + 1 :]
-    if "@" in hostport:
-        return False  # a second @ lands in the host: invalid.
-    if hostport.startswith("["):
-        close = hostport.find("]")
-        if close == -1:
-            return False  # unterminated IPv6 literal.
-        if not _is_ipv6(hostport[1:close]):
-            return False
-        suffix = hostport[close + 1 :]
-        return suffix == "" or re.match(r"^:\d*$", suffix) is not None
-    if "[" in hostport or "]" in hostport:
-        return False  # stray bracket in host.
-    if hostport.count(":") > 1:
-        return False  # host/port ambiguity.
-    sep = hostport.rfind(":")
-    return sep == -1 or re.match(r"^\d*$", hostport[sep + 1 :]) is not None
-
-
-def _is_ipv6(literal: str) -> bool:
-    return _valid_ipv6_literal(literal.encode("ascii"))
+    return _shared_string_or_uri(s)
 
 
 def _is_well_formed(s: str) -> bool:
@@ -723,7 +685,7 @@ def _require_uuid(v: Tagged | None, key: str) -> str:
     if v is None or not isinstance(v, JString):
         _fail(f"claim: {key} uuid string")
     s = _unwrap(utf8_str(v.v))
-    if _UUID_RE.match(s) is None:
+    if _UUID_RE.fullmatch(s) is None:
         _fail(f"claim: {key} uuid")
     return s
 
@@ -744,7 +706,7 @@ def _require_operation(v: Tagged | None, key: str, bounds: Bounds = MAXIMUM_BOUN
     if not (1 <= len(b) <= _unwrap(bounds_resolve(bounds, "operation_bytes"))):
         _fail(f"claim: {key} operation bytes")
     s = _unwrap(utf8_str(b))
-    if _OPERATION_PRINTABLE.match(s) is None:
+    if _OPERATION_PRINTABLE.fullmatch(s) is None:
         _fail(f"claim: {key} operation printable ASCII")
     return s
 
@@ -756,7 +718,7 @@ def _require_method(v: Tagged | None, key: str, bounds: Bounds = MAXIMUM_BOUNDS)
     if not (1 <= len(b) <= _unwrap(bounds_resolve(bounds, "method_bytes"))):
         _fail(f"claim: {key} method bytes")
     s = _unwrap(utf8_str(b))
-    if _METHOD_TOKEN.match(s) is None:
+    if _METHOD_TOKEN.fullmatch(s) is None:
         _fail(f"claim: {key} method token")
     return s
 
@@ -931,7 +893,7 @@ def _validate_transition_payload(
     s = _unwrap(utf8_str(to_key_id.v))
     if not (1 <= len(s) <= _unwrap(bounds_resolve(bounds, "kid_bytes"))):
         _fail("transition: to_key_id bytes")
-    if _KID_CHARSET.match(s) is None:
+    if _KID_CHARSET.fullmatch(s) is None:
         _fail("transition: to_key_id charset")
     # Canonical form: the payload segment must be the exact JCS encoding (spec/bap-v1.md §15
     # Authenticated key
@@ -996,7 +958,7 @@ def _walk_annotation(annotation: object) -> None:
     """Fail fast at decoration time on any annotation form the gate cannot validate exactly."""
     if annotation is Any or annotation is object or annotation is type(None):
         return
-    if isinstance(annotation, type):
+    if get_origin(annotation) is None and isinstance(annotation, type):
         if annotation in _OPAQUE_ANNOTATIONS or annotation in (str, bytes, int, float, bool):
             return
         if is_dataclass(annotation) or issubclass(annotation, _Facts):
@@ -1028,7 +990,7 @@ def _shape_ok(value: object, annotation: object) -> bool:
         return True
     if annotation is type(None):
         return value is None
-    if isinstance(annotation, type):
+    if get_origin(annotation) is None and isinstance(annotation, type):
         if annotation in _OPAQUE_ANNOTATIONS:
             return isinstance(value, annotation)
         if annotation is str:
@@ -1128,7 +1090,7 @@ def _untrusted_key_locator_body(compact: bytes, bounds: Bounds | None) -> KeyLoc
     if len(parts) != 3:
         _fail("key_locator: three segments")
     protected_text = parts[0]
-    # Cross-vendor (key-locator empty segments): the contract (spec/bap-v1.md §18) only
+    # The contract (spec/bap-v1.md §18) only
     # requires exactly 3
     # segments and decodes the PROTECTED segment alone: payload and signature are bound to _ and
     # never decoded or size-checked, so empty payload/signature segments are ACCEPTED. Only an empty
@@ -1153,7 +1115,7 @@ def _untrusted_key_locator_body(compact: bytes, bounds: Bounds | None) -> KeyLoc
     if not (1 <= len(kid_v.v) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("header: kid bytes")
     kid = _unwrap(utf8_str(kid_v.v))
-    if _KID_CHARSET.match(kid) is None:
+    if _KID_CHARSET.fullmatch(kid) is None:
         _fail("header: kid charset")
     return KeyLocator(key_id=kid)
 
@@ -1171,6 +1133,15 @@ def _decode_grant_body(compact: bytes, bounds: Bounds | None) -> GrantDecoded:
     kid = _parse_grant_header(seg, b)
     p = _unwrap(json_decode(seg.payload_bytes, b))
     _validate_grant_payload(p, b)
+    return _grant_claims(p, kid, b)
+
+
+def _approval_grant_payload(p: Tagged, b: Bounds) -> GrantDecoded:
+    _validate_grant_payload(p, b)
+    return _grant_claims(p, "", b)
+
+
+def _grant_claims(p: Tagged, kid: str, b: Bounds) -> GrantDecoded:
     if not isinstance(p, JObject):
         _fail("decode_grant: payload object")
     iss = _require_string_or_uri(p.v.get("iss"), "iss", b)
@@ -1552,7 +1523,7 @@ def encode_consumption_entry(
 
 
 def _encode_consumption_entry_body(
-    entry: ConsumptionEntry, bounds: Bounds | None
+    entry: ConsumptionEntry, bounds: Bounds | None, offline: bool = False
 ) -> EncodedConsumptionEntry:
     b = bounds if bounds is not None else MAXIMUM_BOUNDS
     if (
@@ -1573,7 +1544,7 @@ def _encode_consumption_entry_body(
     if entry.sequence == 1 and not _bytes_equal(entry.previous_hash, DEFAULT_HASH):
         _fail("encode_consumption_entry: genesis predecessor")
     row_bytes = _canonical_row_bytes_from_id(
-        chain_id_bytes, entry.sequence, entry.previous_hash, entry.commitment, b
+        chain_id_bytes, entry.sequence, entry.previous_hash, entry.commitment, b, offline
     )
     if len(row_bytes) > _unwrap(bounds_resolve(b, "chain_row_bytes")):
         _fail("encode_consumption_entry: chain_row_bytes")
@@ -1582,7 +1553,12 @@ def _encode_consumption_entry_body(
 
 
 def _canonical_row_bytes_from_id(
-    chain_id_bytes: bytes, sequence: int, previous_hash: bytes, commitment: bytes, b: Bounds
+    chain_id_bytes: bytes,
+    sequence: int,
+    previous_hash: bytes,
+    commitment: bytes,
+    b: Bounds,
+    offline: bool = False,
 ) -> bytes:
     """The canonical row bytes shared by the producer and the verifier (so the verifier's re-encode
     produces EXACTLY the bytes the producer emits and the chain hash is computed over)."""
@@ -1597,6 +1573,8 @@ def _canonical_row_bytes_from_id(
         "sequence": JInt(sequence),
         "v": JInt(VERSION),
     }
+    if offline:
+        members["offline"] = JBool(True)
     return _unwrap(jcs_encode(JObject(members), b))
 
 
@@ -1606,9 +1584,10 @@ def _canonical_row_bytes(
     previous_hash: bytes,
     commitment: bytes,
     b: Bounds = MAXIMUM_BOUNDS,
+    offline: bool = False,
 ) -> bytes:
     return _canonical_row_bytes_from_id(
-        _unwrap(str_utf8(chain_id)), sequence, previous_hash, commitment, b
+        _unwrap(str_utf8(chain_id)), sequence, previous_hash, commitment, b, offline
     )
 
 
@@ -1619,9 +1598,11 @@ def check_chain(chain: ChainInput, expected: ExpectedChain) -> Result[ChainFacts
     return _trying(lambda: _check_chain_body(chain, expected))
 
 
-def _check_chain_body(chain: ChainInput, expected: ExpectedChain) -> ChainFacts:
-    # Expected-side AND ChainInput-side chain integers type-strict (cross-vendor
-    # rounds 14+17: Python 1 == True wrong-accepted row_count=True /
+def _check_chain_body(
+    chain: ChainInput, expected: ExpectedChain, offline: bool = False
+) -> ChainFacts:
+    # Expected-side AND ChainInput-side chain integers type-strict
+    # (Python 1 == True wrong-accepted row_count=True /
     # first_sequence=True where TS/Rust reject).
     _expected_int(expected.first_sequence, "check_chain: first_sequence type")
     _expected_int(expected.last_sequence, "check_chain: last_sequence type")
@@ -1664,9 +1645,7 @@ def _check_chain_body(chain: ChainInput, expected: ExpectedChain) -> ChainFacts:
         if len(row_bytes) > _unwrap(bounds_resolve(b, "chain_row_bytes")):
             _fail(f"check_chain: row {i} bytes")
         row = _unwrap(json_decode(row_bytes, b))
-        row = _require_object_exact(
-            row, ["v", "chain_id", "sequence", "previous", "commitment"], f"check_chain row {i}"
-        )
+        row, marked = _row_for_mode(row, offline)
         v_v = row.v["v"]
         if not isinstance(v_v, JInt) or v_v.v != VERSION:
             _fail(f"check_chain row {i}: v")
@@ -1684,9 +1663,12 @@ def _check_chain_body(chain: ChainInput, expected: ExpectedChain) -> ChainFacts:
         if not _bytes_equal(prev_raw, previous):
             _fail(f"check_chain row {i}: previous link")
         commitment_raw = _require_b64url_n(row.v.get("commitment"), "commitment", 32)
-        # Require exact canonical row bytes before hashing, rejecting whitespace and member-order
-        # drift (spec/bap-v1.md §15, Consumption rows).
-        re_encoded = _canonical_row_bytes(chain.chain_id, seq_v.v, prev_raw, commitment_raw, b)
+        # Canonical re-encode: the input row bytes MUST byte-equal the canonical re-encoded form
+        # (spec/bap-v1.md §15: canonical consumption rows). This rejects
+        # whitespace drift and member-order drift that would otherwise hash to a different chain link.
+        re_encoded = _canonical_row_bytes(
+            chain.chain_id, seq_v.v, prev_raw, commitment_raw, b, marked
+        )
         if not _bytes_equal(re_encoded, row_bytes):
             _fail(f"check_chain row {i}: canonical")
         previous = _unwrap(sha256(ROW_PREFIX, row_bytes))
@@ -1720,7 +1702,7 @@ def _grant_signing_input_body(grant: GrantProducer, bounds: Bounds | None) -> Si
     key_id_bytes = _unwrap(str_utf8(grant.key_id))
     if not (1 <= len(key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("grant_signing_input: key_id bytes")
-    if _KID_CHARSET.match(grant.key_id) is None:
+    if _KID_CHARSET.fullmatch(grant.key_id) is None:
         _fail("grant_signing_input: key_id charset")
     if not _is_string_or_uri(grant.issuer):
         _fail("grant_signing_input: issuer")
@@ -1773,7 +1755,7 @@ def _build_grant_payload(grant: GrantProducer, b: Bounds) -> Tagged:
         name_bytes = _unwrap(str_utf8(op.name))
         if not (1 <= len(name_bytes) <= _unwrap(bounds_resolve(b, "operation_bytes"))):
             _fail("grant_signing_input: operation name bytes")
-        if _OPERATION_PRINTABLE.match(op.name) is None:
+        if _OPERATION_PRINTABLE.fullmatch(op.name) is None:
             _fail("grant_signing_input: operation name charset")
         if not (1 <= len(op.selectors) <= _unwrap(bounds_resolve(b, "selectors"))):
             _fail("grant_signing_input: selectors count")
@@ -1906,7 +1888,7 @@ def _proof_signing_input_body(
     method_bytes = _unwrap(str_utf8(proof.method))
     if not (1 <= len(method_bytes) <= _unwrap(bounds_resolve(b, "method_bytes"))):
         _fail("proof_signing_input: method bytes")
-    if _METHOD_TOKEN.match(proof.method) is None:
+    if _METHOD_TOKEN.fullmatch(proof.method) is None:
         _fail("proof_signing_input: method token")
     normalizer = uri_normalize if profile == "standard" else local_loopback_http_uri_normalize
     htu_norm = normalizer(_unwrap(str_utf8(proof.target_uri)), b)
@@ -1916,12 +1898,12 @@ def _proof_signing_input_body(
         _fail("proof_signing_input: htu pre-normalized")
     if not isinstance(proof.issued_at, int) or isinstance(proof.issued_at, bool):
         _fail("proof_signing_input: integer iat")
-    if _UUID_RE.match(proof.invocation_id) is None:
+    if _UUID_RE.fullmatch(proof.invocation_id) is None:
         _fail("proof_signing_input: invocation_id")
     op_bytes = _unwrap(str_utf8(proof.operation))
     if not (1 <= len(op_bytes) <= _unwrap(bounds_resolve(b, "operation_bytes"))):
         _fail("proof_signing_input: operation bytes")
-    if _OPERATION_PRINTABLE.match(proof.operation) is None:
+    if _OPERATION_PRINTABLE.fullmatch(proof.operation) is None:
         _fail("proof_signing_input: operation charset")
     if profile == "local_loopback_http" and proof.nonce is None:
         _fail("proof_signing_input: nonce required")
@@ -2015,7 +1997,7 @@ def _assemble_compact_for(
     profile: ProofProfile,
 ) -> Result[bytes]:
     def body() -> bytes:
-        # spec/bap-v1.md §17 divergence closed (2026-08-18): apply caller-tightened segment
+        # spec/bap-v1.md §17: apply caller-tightened segment
         # and compact ceilings at assembly (spec/bap-v1.md §17,
         # REQ1-BOUNDS-tighten-only, REQ1-BOUNDS-ordering). Absent bounds use maxima.
         b = _unwrap(coerce_bounds(bounds if bounds is not None else MAXIMUM_BOUNDS))
@@ -2078,7 +2060,7 @@ def _boundary_anchor_signing_input_body(
     key_id_bytes = _unwrap(str_utf8(anchor.key_id))
     if not (1 <= len(key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("anchor_signing_input: key_id bytes")
-    if _KID_CHARSET.match(anchor.key_id) is None:
+    if _KID_CHARSET.fullmatch(anchor.key_id) is None:
         _fail("anchor_signing_input: key_id charset")
     if not _is_string_or_uri(anchor.anchor_id):
         _fail("anchor_signing_input: anchor_id")
@@ -2159,12 +2141,12 @@ def _key_transition_signing_input_body(
     current_key_id_bytes = _unwrap(str_utf8(t.current_key_id))
     if not (1 <= len(current_key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("transition_signing_input: current_key_id bytes")
-    if _KID_CHARSET.match(t.current_key_id) is None:
+    if _KID_CHARSET.fullmatch(t.current_key_id) is None:
         _fail("transition_signing_input: current_key_id charset")
     next_key_id_bytes = _unwrap(str_utf8(t.next_key_id))
     if not (1 <= len(next_key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("transition_signing_input: next_key_id bytes")
-    if _KID_CHARSET.match(t.next_key_id) is None:
+    if _KID_CHARSET.fullmatch(t.next_key_id) is None:
         _fail("transition_signing_input: next_key_id charset")
     if not _is_string_or_uri(t.transition_id):
         _fail("transition_signing_input: transition_id")
@@ -2221,11 +2203,12 @@ def encode_anchored_export(
 
 
 def _encode_anchored_export_body(
-    input_: AnchoredExportInput, expected: ExpectedExport
+    input_: AnchoredExportInput, expected: ExpectedExport, offline: bool = False
 ) -> EncodedAnchoredExport:
-    # Validate expected context, transition counts, and the key path under caller
-    # bounds before framing (spec/bap-v1.md §§15-17, REQ1-VERIFY-revalidate,
-    # REQ1-BOUNDS-tighten-only, REQ1-BOUNDS-ordering).
+    # Validate the expected export, transitions, and key path before framing. The parser
+    # would reject the bytes a too-large input would produce; the producer rejects earlier.
+    # Resolve expected.bounds once and thread it through the encode-time bounds
+    # checks so a caller tightening via expected.bounds takes effect (matches verify_anchored_export).
     b = _unwrap(coerce_bounds(expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS))
     _validate_export_inputs(input_, expected, b)
     # Recheck rows against caller boundaries under the outer bounds before archiving.
@@ -2241,7 +2224,7 @@ def _encode_anchored_export_body(
     for _i, _t in enumerate(expected.transitions):
         _require_bounds_equal(_t.bounds, b, f"encode_anchored_export: transition {_i} bounds")
     _require_ok(
-        check_chain(
+        _check_chain_mode(
             ChainInput(
                 rows=tuple(input_.rows),
                 chain_id=expected.chain.chain_id,
@@ -2252,6 +2235,7 @@ def _encode_anchored_export_body(
                 last_hash=expected.chain.last_hash,
             ),
             replace(expected.chain, bounds=b),
+            offline,
         ),
         "encode_anchored_export: rows chain",
     )
@@ -2298,7 +2282,7 @@ def _utf8_bytes(v: object, ctx: str) -> int:
 
 
 def _expected_int(v: object, ctx: str) -> int:
-    """Type-strict expected-side integer (cross-vendor round 2: Python ``1 == True``,
+    """Type-strict expected-side integer (Python ``1 == True``,
     so an untyped boolean expected field would equal a decoded 0/1 at the match)."""
     if not isinstance(v, int) or isinstance(v, bool):
         _fail(ctx)
@@ -2594,7 +2578,7 @@ def _verify_key_transition_body(
     b = _unwrap(coerce_bounds(expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS))
     # Key-window endpoints magnitude-bounded (both keys: the Rust parity).
     # The anchor_bytes compact ceiling at the STANDALONE verify entry
-    # (spec/bap-v1.md §15 (transitions): cross-vendor round 12).
+    # (spec/bap-v1.md §15 (transitions)).
     if len(compact) > _unwrap(bounds_resolve(b, "anchor_bytes")):
         _fail("verify_key_transition: anchor_bytes")
     _ovf = _expected_int(old_key.valid_from, "verify_key_transition: valid_from type")
@@ -2698,10 +2682,13 @@ def _pre_identifier(value: object, ctx: str, bounds: Bounds) -> None:
 
 
 def _verify_anchored_export_body(
-    archived: ArchivedObject, key_chain: HistoricalKeyChain, expected: ExpectedExport
+    archived: ArchivedObject,
+    key_chain: HistoricalKeyChain,
+    expected: ExpectedExport,
+    offline: bool = False,
 ) -> AnchoredExportFacts:
     # Expected chain integers type-strict BEFORE the sequence arithmetic
-    # (cross-vendor round 17: a non-int first_sequence raised TypeError at the
+    # (a non-int first_sequence raised TypeError at the
     # `- 1` where TS fails closed and Rust is typed).
     _expected_int(expected.chain.first_sequence, "verify_anchored_export: first_sequence type")
     _expected_int(expected.chain.last_sequence, "verify_anchored_export: last_sequence type")
@@ -2714,7 +2701,7 @@ def _verify_anchored_export_body(
         coerce_bounds(expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS)
     )
     _mpre = _unwrap(bounds_resolve(_bpre, "integer_magnitude"))
-    # Cross-vendor round 18 (claude): the count ceiling BEFORE the hoisted per-element walk
+    # The count ceiling BEFORE the hoisted per-element walk
     # (the round-3 invariant: the hoist must not regress it; the TS sibling ordered this
     # way from the start).
     if len(expected.transitions) > _unwrap(bounds_resolve(_bpre, "key_transitions")):
@@ -2757,7 +2744,7 @@ def _verify_anchored_export_body(
                 <= _utf8_bytes(_anch.key_id, f"verify_anchored_export: {_which} key_id")
                 <= _unwrap(bounds_resolve(_bpre, "kid_bytes"))
             )
-            or _KID_CHARSET.match(_anch.key_id) is None
+            or _KID_CHARSET.fullmatch(_anch.key_id) is None
         ):
             _fail(f"verify_anchored_export: {_which} key_id")
         if len(_anch.chain_hash) != 32 or len(_anch.key_fingerprint) != 32:
@@ -2780,7 +2767,7 @@ def _verify_anchored_export_body(
                     <= _utf8_bytes(_kid, f"verify_anchored_export: transition {_ti} key_id")
                     <= _unwrap(bounds_resolve(_bpre, "kid_bytes"))
                 )
-                or _KID_CHARSET.match(_kid) is None
+                or _KID_CHARSET.fullmatch(_kid) is None
             ):
                 _fail(f"verify_anchored_export: transition {_ti} key_id")
         if (
@@ -2795,7 +2782,7 @@ def _verify_anchored_export_body(
     if len(key_chain.keys) != len(expected.transitions) + 1:
         _fail("verify_anchored_export: key count bound")
     # Expected-side identifier strings used in header construction must be
-    # well-formed BEFORE the digest (cross-vendor round 16: a lone-surrogate
+    # well-formed BEFORE the digest (a lone-surrogate
     # chain_id raised UnicodeEncodeError out of the Result API at the
     # str_utf8() header encode: the same escape class as key_id/version).
     _utf8_bytes(expected.chain.chain_id, "verify_anchored_export: chain_id encoding")
@@ -2803,7 +2790,7 @@ def _verify_anchored_export_body(
     _utf8_bytes(expected.end_anchor.chain_id, "verify_anchored_export: chain_id encoding")
     for _t in expected.transitions:
         _utf8_bytes(_t.chain_id, "verify_anchored_export: chain_id encoding")
-    # Key ID/public-key SHAPE before the digest (cross-vendor round 14: an
+    # Key ID/public-key SHAPE before the digest (an
     # oversized key ID reached the SHA-256 call in a live probe: the window
     # gates alone were incomplete pre-hash validation).
     for _k in key_chain.keys:
@@ -2895,7 +2882,7 @@ def _verify_anchored_export_body(
     digest = _unwrap(sha256(*archived.chunks))
     if not _bytes_equal(digest, expected.digest):
         _fail("verify_anchored_export: digest")
-    # (the version SHAPE + equality gates ran before the digest: round 12.)
+    # (the version SHAPE + equality gates ran before the digest.)
     # Materialize for parsing ONLY after the digest matches (caller-legitimate, bounded archive).
     archive = b"".join(archived.chunks)
     if len(archive) <= len(ARCHIVE_PREFIX):
@@ -2931,7 +2918,7 @@ def _verify_anchored_export_body(
         _fail("verify_anchored_export: transition count")
     if len(key_chain.keys) != len(parsed.transitions) + 1:
         _fail("verify_anchored_export: key chain length")
-    # Cross-vendor re-review F1: pass the export-level resolved bounds b so a top-level tightening
+    # Pass the export-level resolved bounds b so a top-level tightening
     # takes effect in the nested anchor/transition verification (not just the nested struct's bounds).
     _verify_anchor_compact(
         parsed.start, key_chain.keys[0], expected.start_anchor, "verify_anchored_export start", b
@@ -2971,11 +2958,7 @@ def _verify_anchored_export_body(
         _fail("verify_anchored_export: row count")
     for i, row_bytes in enumerate(parsed.rows):
         row = _unwrap(json_decode(row_bytes, b))
-        row = _require_object_exact(
-            row,
-            ["v", "chain_id", "sequence", "previous", "commitment"],
-            f"verify_anchored_export row {i}",
-        )
+        row, marked = _row_for_mode(row, offline)
         v_v = row.v["v"]
         if not isinstance(v_v, JInt) or v_v.v != VERSION:
             _fail(f"verify_anchored_export row {i}: v")
@@ -2992,7 +2975,7 @@ def _verify_anchored_export_body(
             _fail(f"verify_anchored_export row {i}: previous link")
         commitment_raw = _require_b64url_n(row.v.get("commitment"), "commitment", 32)
         re_encoded = _canonical_row_bytes(
-            expected.chain.chain_id, seq_v.v, prev_raw, commitment_raw, b
+            expected.chain.chain_id, seq_v.v, prev_raw, commitment_raw, b, marked
         )
         if not _bytes_equal(re_encoded, row_bytes):
             _fail(f"verify_anchored_export row {i}: canonical")
@@ -3062,7 +3045,7 @@ def _verify_anchor_compact(
         else (expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS)
     )
     # Key-window endpoints: integral + magnitude-bounded (the standalone path's
-    # gates: cross-vendor round 7: the archive path skipped them).
+    # gates: the archive path skipped them).
     _vf = _expected_int(key.valid_from, f"{ctx}: valid_from type")
     _vb = (
         _expected_int(key.valid_before, f"{ctx}: valid_before type")
@@ -3137,7 +3120,7 @@ def _verify_transition_compact(
         else (expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS)
     )
     # Key-window endpoints: integral + magnitude-bounded for BOTH keys (the
-    # standalone path's gates: cross-vendor round 7).
+    # standalone path's gates).
     _ovf = _expected_int(current_key.valid_from, f"{ctx}: valid_from type")
     _nvf = _expected_int(next_key.valid_from, f"{ctx}: valid_from type")
     _ovb = (
@@ -3377,7 +3360,7 @@ def _validate_chunks(chunks: Sequence[bytes], bounds: Bounds = MAXIMUM_BOUNDS) -
 
 
 def _require_bounds_equal(nested: Bounds | None, top: Bounds, ctx: str) -> None:
-    """Pin a nested expected.bounds to the top-level resolved bounds (cross-vendor nested-bounds).
+    """Pin a nested expected.bounds to the top-level resolved bounds.
 
     Nested bounds must resolve to the same effective limits as ``top``
     (spec/bap-v1.md §§16-17, REQ1-VERIFY-revalidate, REQ1-BOUNDS-tighten-only). An absent nested bounds is valid
@@ -3395,3 +3378,148 @@ def _require_bounds_equal(nested: Bounds | None, top: Bounds, ctx: str) -> None:
     for key in MAXIMA:
         if _unwrap(bounds_resolve(coerced, key)) != _unwrap(bounds_resolve(top, key)):
             _fail(f"{ctx}: nested bounds mismatch")
+
+
+def _row_for_mode(row: Tagged, offline: bool) -> tuple[JObject, bool]:
+    marked = isinstance(row, JObject) and "offline" in row.v
+    keys = ["v", "chain_id", "sequence", "previous", "commitment"]
+    if marked:
+        _require(offline and isinstance(row, JObject))
+        marker = cast(JObject, row).v["offline"]
+        _require(isinstance(marker, JBool) and marker.v is True)
+        keys.append("offline")
+    return _require_object_exact(row, keys, "offline row"), marked
+
+
+def _check_chain_mode(
+    chain: ChainInput, expected: ExpectedChain, offline: bool
+) -> Result[ChainFacts]:
+    return _trying(lambda: _check_chain_body(chain, expected, offline))
+
+
+@_closed_shape
+def encode_offline_consumption_entry(
+    entry: ConsumptionEntry, bounds: Bounds | None = None
+) -> Result[EncodedConsumptionEntry]:
+    """Encode a canonical consumption entry with the explicit offline marker."""
+
+    return _trying(lambda: _encode_consumption_entry_body(entry, bounds, True))
+
+
+@_closed_shape
+def check_offline_chain(
+    chain: ChainInput, expected: ExpectedChain
+) -> Result[tuple[ChainFacts, int]]:
+    """Verify a mixed ordinary/offline row chain and return its facts and offline count."""
+
+    def body() -> tuple[ChainFacts, int]:
+        facts = _check_chain_body(chain, expected, True)
+        b = _unwrap(coerce_bounds(expected.bounds or MAXIMUM_BOUNDS))
+        count = sum(_row_for_mode(_unwrap(json_decode(row, b)), True)[1] for row in chain.rows)
+        return facts, count
+
+    return _trying(body)
+
+
+@_closed_shape
+def encode_offline_anchored_export(
+    input_: AnchoredExportInput, expected: ExpectedExport
+) -> Result[EncodedAnchoredExport]:
+    """Encode a bounded anchored export admitting explicitly marked offline rows."""
+
+    return _trying(lambda: _encode_anchored_export_body(input_, expected, True))
+
+
+@_closed_shape
+def verify_offline_anchored_export(
+    archived: ArchivedObject, key_chain: HistoricalKeyChain, expected: ExpectedExport
+) -> Result[tuple[AnchoredExportFacts, int]]:
+    """Verify all archive bindings under caller-supplied keys and count offline rows."""
+
+    def body() -> tuple[AnchoredExportFacts, int]:
+        facts = _verify_anchored_export_body(archived, key_chain, expected, True)
+        b = _unwrap(coerce_bounds(expected.bounds or MAXIMUM_BOUNDS))
+        parsed = _parse_archive(b"".join(archived.chunks), b)
+        return facts, sum(
+            _row_for_mode(_unwrap(json_decode(row, b)), True)[1] for row in parsed.rows
+        )
+
+    return _trying(body)
+
+
+def _archive_expected_anchor(compact: bytes, b: Bounds) -> ExpectedAnchor:
+    seg = _parse_compact(compact, b)
+    kid = _parse_anchor_header(seg, b)
+    p = _unwrap(json_decode(seg.payload_bytes, b))
+    _validate_anchor_payload(p, seg.payload_bytes, b)
+    p = cast(JObject, p)
+    return ExpectedAnchor(
+        anchor_id=_require_string_or_uri(p.v.get("anchor_id"), "id", b),
+        anchored_at=_require_int(p.v.get("anchored_at"), "time"),
+        chain_hash=_require_b64url_n(p.v.get("chain_hash"), "hash", 32),
+        chain_id=_require_string_or_uri(p.v.get("chain_id"), "chain", b),
+        key_fingerprint=_require_b64url_n(p.v.get("key_fingerprint"), "fp", 32),
+        key_id=kid,
+        sequence=_require_int(p.v.get("sequence"), "sequence"),
+        bounds=b,
+    )
+
+
+@_closed_shape
+def count_offline_entries(
+    archived: ArchivedObject, key_chain: HistoricalKeyChain, bounds: Bounds | None = None
+) -> Result[tuple[AnchoredExportFacts, int]]:
+    """Verify an archive under supplied historical keys before returning its facts and offline count."""
+
+    def body() -> tuple[AnchoredExportFacts, int]:
+        b = _unwrap(coerce_bounds(bounds or MAXIMUM_BOUNDS))
+        _validate_chunks(archived.chunks, b)
+        parsed = _parse_archive(b"".join(archived.chunks), b)
+        h = cast(JObject, _unwrap(json_decode(parsed.header_bytes, b)))
+        chain = ExpectedChain(
+            chain_id=_require_string_or_uri(h.v.get("chain_id"), "chain", b),
+            first_sequence=_require_int(h.v.get("first_sequence"), "first"),
+            last_sequence=_require_int(h.v.get("last_sequence"), "last"),
+            row_count=_require_int(h.v.get("row_count"), "count"),
+            previous_hash=_require_b64url_n(h.v.get("previous_hash"), "previous", 32),
+            last_hash=_require_b64url_n(h.v.get("last_hash"), "last", 32),
+            bounds=b,
+        )
+        transitions = []
+        for wire in parsed.transitions:
+            seg = _parse_compact(wire, b)
+            kid = _parse_transition_header(seg, b)
+            p = _unwrap(json_decode(seg.payload_bytes, b))
+            _validate_transition_payload(p, seg.payload_bytes, b)
+            p = cast(JObject, p)
+            transitions.append(
+                ExpectedKeyTransition(
+                    transition_id=_require_string_or_uri(p.v.get("transition_id"), "transition", b),
+                    chain_id=_require_string_or_uri(p.v.get("chain_id"), "chain", b),
+                    effective_at=_require_int(p.v.get("effective_at"), "time"),
+                    current_key_id=kid,
+                    current_key_fingerprint=_require_b64url_n(
+                        p.v.get("from_key_fingerprint"), "from", 32
+                    ),
+                    next_key_id=_require_string_or_uri(p.v.get("to_key_id"), "to", b),
+                    next_key_fingerprint=_require_b64url_n(p.v.get("to_key_fingerprint"), "to", 32),
+                    bounds=b,
+                )
+            )
+        expected = ExpectedExport(
+            chain=chain,
+            start_anchor=_archive_expected_anchor(parsed.start, b),
+            end_anchor=_archive_expected_anchor(parsed.end, b),
+            transitions=tuple(transitions),
+            digest=_unwrap(sha256(*archived.chunks)),
+            object_version=archived.version,
+            bounds=b,
+        )
+        return cast(
+            tuple[AnchoredExportFacts, int],
+            _require_ok(
+                verify_offline_anchored_export(archived, key_chain, expected), "offline archive"
+            ),
+        )
+
+    return _trying(body)

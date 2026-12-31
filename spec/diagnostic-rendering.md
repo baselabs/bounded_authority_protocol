@@ -59,7 +59,8 @@ grant_hash, request_hash, holder_public_key, holder_thumbprint, verification
 ```
 
 The fully redacted names are `BoundedAuthorityProtocol.VN.GrantFacts`,
-`BoundedAuthorityProtocol.VN.EnvelopeFacts`, `BoundedAuthorityProtocol.VN.ChainFacts`,
+`BoundedAuthorityProtocol.VN.EnvelopeFacts`, `BoundedAuthorityProtocol.VN.OutsideFacts`,
+`BoundedAuthorityProtocol.VN.ChainFacts`,
 `BoundedAuthorityProtocol.VN.AnchorFacts`, `BoundedAuthorityProtocol.VN.KeyTransitionFacts`,
 and `BoundedAuthorityProtocol.VN.AnchoredExportFacts`, for those same three majors, plus
 `BoundedAuthorityProtocol.RoleAttestation.V1.AttestationFacts`,

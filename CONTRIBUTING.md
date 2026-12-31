@@ -5,7 +5,7 @@ maintainers' publication procedure.
 
 Contributions must preserve the pure deterministic verifier boundary, closed versioned formats,
 fixed value-free errors, and independent conformance requirements in the
-[protocol charter](documentation/topics/project/protocol-charter.md) and [governance policy](documentation/topics/project/governance.md).
+[protocol scope](documentation/topics/project/protocol-charter.md) and [governance policy](documentation/topics/project/governance.md).
 
 Report security vulnerabilities privately, never in an issue or pull request: see
 [SECURITY.md](SECURITY.md).
@@ -72,8 +72,7 @@ a hook update. The pre-commit hook and CI both reject registry publish steps, pa
 
 The pre-commit hook runs `scripts/hooks/pre-commit.d/sdk-publish-infra` after the identifier
 guard. It runs readable, executable extension files in byte-sorted order and stops at the first
-failure. Maintainer policy activates when configured. Maintainers can bypass local hooks with
-`git commit --no-verify`. CI qualification still checks the resulting commit.
+failure. CI qualification repeats the check.
 
 This gate covers committed configuration. Maintainers use the shared Hex action for the Elixir
 package in `ci.yml` and `publish.yml`.
@@ -83,20 +82,34 @@ package in `ci.yml` and `publish.yml`.
 Contributors and agents leave publication, tagging, deployment, and workflow dispatch to
 maintainers. Only a commit whose `qualified` job passes can move to `main`.
 
-The release operator uses the [release-candidate procedure](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/release-candidate-contract.md)
-to publish the qualified archives to Hex and deploy the static site.
+A maintainer dispatches [publish.yml](https://github.com/baselabs/bounded_authority_protocol/blob/main/.github/workflows/publish.yml)
+from `main` with `release_commit` set to the full qualified SHA. Publication:
 
-## Maintainer checks
+1. verifies the attestation of the package that qualification built;
+2. checks the package identity, source bytes, and changelog entry, and refuses an unknown package or
+   a version that is tagged, retired, or already served with different bytes;
+3. uploads the missing archives with a short-lived token limited to this package;
+4. reads both archives back and compares them byte for byte.
 
-Maintainers also run local confidential-term checks through the same hooks; contributors do not
-need them, and the hooks print an inactive notice without the local policy. The
-[maintainer notes](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/maintainer-checks.md)
-describe them.
+If an upload is held for approval on Hex, approve it, then dispatch the same commit again with
+`qualification_run` set to the original CI run ID. After publication, the maintainer tags the commit
+and creates the GitHub release with the archives, checksums, and SBOMs.
+[SECURITY.md](SECURITY.md#supply-chain-verification) shows how to verify them.
+[pages.yml](https://github.com/baselabs/bounded_authority_protocol/blob/main/.github/workflows/pages.yml)
+deploys the static site and is also dispatched from `main`.
+
+To check that the archive is reproducible, install the Hex client version that CI pins and run
+`mix release.candidate`. It builds the archive twice from separate copies of the source and compares
+the SHA-256 digests.
+
+## Local hooks
+
+`bash scripts/install-hooks.sh` installs the hooks. A maintainer can add a local list of terms that
+must not enter the repository; without one, that check prints an inactive notice.
 
 Do not submit secrets, production credentials, private key fixtures, customer data, or proprietary
 consumer code. Runtime code, public APIs, wire formats, and conformance artifacts must remain
-provider-neutral; boundary documentation may name consumers only to state exclusions and
-dependency direction.
+provider-neutral.
 
 Contributions are licensed under Apache-2.0, as section 5 of the license describes, and
 every commit carries a Developer Certificate of Origin sign-off (`git commit -s`). See

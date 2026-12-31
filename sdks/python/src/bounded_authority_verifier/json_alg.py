@@ -49,8 +49,9 @@ __all__ = [
     "utf8_str",
 ]
 
-MAX_INT = 9007199254740991
-MAX_FLOAT = 9007199254740991
+# Keep compiled-limit aliases; decoding always uses the resolved caller limits.
+MAX_INT = bounds_resolve(MAXIMUM_BOUNDS, "integer_magnitude")
+MAX_FLOAT = bounds_resolve(MAXIMUM_BOUNDS, "float_magnitude")
 
 
 @dataclass(frozen=True)
@@ -418,7 +419,9 @@ def _parse_number(ctx: _Ctx) -> Tagged:
         # under float(), so a post-conversion abs(n) > MAX check accepts it: defeating the exact
         # bound. Compare the raw significant decimal digits before conversion
         # as required by spec/bap-v1.md §8, REQ1-JSON-raw-lexeme.
-        if not _lexeme_magnitude_within(text, MAX_FLOAT):
+        if not _lexeme_magnitude_within(
+            text, _unwrap(bounds_resolve(ctx.bounds, "float_magnitude"))
+        ):
             _fail("json: float magnitude bound")
         n = float(text)
         # Python floats are always finite here (a non-finite lexeme like "1e400" overflows to inf,
@@ -426,7 +429,7 @@ def _parse_number(ctx: _Ctx) -> Tagged:
         if _is_inf(n):
             _fail("json: float not finite")
         return JFloat(n)
-    if not _lexeme_magnitude_within(text, MAX_INT):
+    if not _lexeme_magnitude_within(text, _unwrap(bounds_resolve(ctx.bounds, "integer_magnitude"))):
         _fail("json: integer magnitude bound")
     n_int = int(text)
     return JInt(n_int)
@@ -605,7 +608,9 @@ def str_utf8(s: str) -> Result[bytes]:
         return err()
 
 
-def _normalize_tagged(value: object, bounds: Bounds = MAXIMUM_BOUNDS) -> Tagged:
+def _normalize_tagged(
+    value: object, bounds: Bounds = MAXIMUM_BOUNDS, *, native: bool = False
+) -> Tagged:
     """Validate host-created algebra before arithmetic, indexing, or recursion; copy buffers."""
     b = _unwrap(coerce_bounds(bounds))
     nodes = 0
@@ -624,6 +629,17 @@ def _normalize_tagged(value: object, bounds: Bounds = MAXIMUM_BOUNDS) -> Tagged:
         if not isinstance(node, (JBool, JInt, JFloat, JString, JArray, JObject)):
             _fail()
         member: object = node.v
+        if native:
+            kinds = {
+                JBool: (bool,),
+                JInt: (int,),
+                JFloat: (float,),
+                JString: (bytes,),
+                JArray: (list, tuple),
+                JObject: (dict,),
+            }
+            if type(member) not in kinds[type(node)]:
+                _fail()
         if isinstance(node, JBool):
             if type(member) is not bool:
                 _fail()
@@ -671,6 +687,8 @@ def _normalize_tagged(value: object, bounds: Bounds = MAXIMUM_BOUNDS) -> Tagged:
                 _fail()
             out: dict[str, Tagged] = {}
             for key, child in members.items():
+                if native and type(key) is not str:
+                    _fail()
                 name = _text(key)
                 if len(name.encode("utf-8")) > _unwrap(bounds_resolve(b, "key_bytes")):
                     _fail()

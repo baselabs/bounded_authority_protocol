@@ -1,8 +1,8 @@
-//! Facade A: the public v1 verification entry points (Tasks 10–13).
+//! Facade A: the public v1 verification entry points.
 //!
 //! This module is the implementation home for the frozen v1 facade functions
 //! named in `spec/bap-v1.md` § Public verification contract (lines
-//! 291–373). Task 10 lands Facade A: the untrusted key locator, the grant/proof
+//! 291–373). Facade A: the untrusted key locator, the grant/proof
 //! decodes, and the four signing-input producers (the first half of the 17-
 //! function public surface).
 //!
@@ -24,10 +24,11 @@
 //! locator. RFC 7515/7638/8785 define the incorporated encodings; the independent
 //! conformance corpus under `priv/conformance/v1/corpus/cases/` pins exact bytes.
 
+use crate::approval_document::GrantTerms as GrantPayload;
 use crate::base64url::{base64url_decode, base64url_encode};
 use crate::bounds::Bounds;
 use crate::compact;
-use crate::digest;
+use crate::digest::{self, validate_operation_name};
 use crate::ed25519;
 use crate::error::{Invalid, Result};
 use crate::facts::{
@@ -46,7 +47,8 @@ use crate::types::{
     LocalLoopbackHttpProofInput, NonceMode, ProducedSigningInput, ProofDecoded, ProofInput,
     SigningInput, SigningKind, TrustedIssuer, ValidityUpperBound,
 };
-use crate::uri::{local_loopback_http_uri_normalize, uri_normalize, validate_identifier_authority};
+use crate::uri::{local_loopback_http_uri_normalize, uri_normalize};
+use crate::v2::validate_uuid;
 
 use sha2::{Digest, Sha256};
 
@@ -212,7 +214,7 @@ fn decode_proof_for(
 }
 
 // ============================================================================
-// verify_grant: Facade C (Task 12): grant verification (the authz surface)
+// verify_grant: Facade C: grant verification (the authz surface)
 // ============================================================================
 //
 // This is the **silent-forgery surface**: a permissive verify silently accepts
@@ -314,7 +316,7 @@ pub fn verify_grant(
 }
 
 // ============================================================================
-// check_envelope: Facade C (Task 12): combined envelope verification
+// check_envelope: Facade C: combined envelope verification
 // ============================================================================
 //
 // The **highest-stakes silent-forgery surface**: a permissive check_envelope
@@ -539,7 +541,7 @@ fn check_envelope_for(
 /// Bound the whole compact and each of its three nonempty segments before hashing
 /// (spec/bap-v1.md §§11,17, REQ1-CLAIM-ath, REQ1-BOUNDS-ordering). This scan
 /// does not decode segments or require canonical base64url; decode validates those bytes.
-fn scan_compact(compact: &[u8], bounds: &Bounds) -> Result<()> {
+pub(crate) fn scan_compact(compact: &[u8], bounds: &Bounds) -> Result<()> {
     if compact.len() as u64 > bounds.compact_bytes() {
         return Err(Invalid);
     }
@@ -597,7 +599,7 @@ fn assemble_compact_for(
     {
         return Err(Invalid);
     }
-    // spec/bap-v1.md §17 divergence closed (2026-08-18): apply caller-tightened bounds
+    // spec/bap-v1.md §17: apply caller-tightened bounds
     // at assembly and the kind reparse (spec/bap-v1.md §§16-17,
     // REQ1-VERIFY-revalidate, REQ1-BOUNDS-tighten-only). None uses maxima.
     let bounds = resolve_bounds(bounds);
@@ -639,7 +641,14 @@ fn assemble_compact_for(
         SigningKind::RoleAttestation => {
             return Err(Invalid);
         }
-        SigningKind::ContentAssertion | SigningKind::ContentAssertionEs256 => {
+        SigningKind::ContentAssertion
+        | SigningKind::ContentAssertionEs256
+        | SigningKind::SignedResponse
+        | SigningKind::BudgetWindow
+        | SigningKind::DetachedArtifactProof
+        | SigningKind::PermissionAnswerProof
+        | SigningKind::SessionBounds
+        | SigningKind::EnforcementAcknowledgment => {
             return Err(Invalid);
         }
         SigningKind::ChainAnchor => {
@@ -1017,7 +1026,7 @@ pub fn key_transition_signing_input(
 }
 
 // ============================================================================
-// Facade B: consumption entry + chain verification (Task 11)
+// Facade B: consumption entry + chain verification
 // ============================================================================
 //
 // This is a **silent-relink surface**: a permissive chain check silently
@@ -1047,6 +1056,14 @@ pub fn encode_consumption_entry(
     entry: &ConsumptionEntry,
     bounds: &Bounds,
 ) -> Result<(Vec<u8>, [u8; 32])> {
+    encode_consumption_entry_profile(entry, bounds, false)
+}
+
+fn encode_consumption_entry_profile(
+    entry: &ConsumptionEntry,
+    bounds: &Bounds,
+    offline: bool,
+) -> Result<(Vec<u8>, [u8; 32])> {
     // sequence MUST be a positive integer (corpus invalid-zero-sequence).
     if entry.sequence < 1 {
         return Err(Invalid);
@@ -1065,7 +1082,7 @@ pub fn encode_consumption_entry(
     // Member names + order derived first-hand from spec/bap-v1.md §15, Consumption rows
     // + the corpus entry.json expected.bytes: chain_id, commitment, previous,
     // sequence, v (already in JCS / UTF-16-sorted order).
-    let row = JsonValue::Object(vec![
+    let mut row = JsonValue::Object(vec![
         (
             "chain_id".to_string(),
             JsonValue::String(entry.chain_id.clone()),
@@ -1076,6 +1093,11 @@ pub fn encode_consumption_entry(
         ("v".to_string(), JsonValue::Int(1)),
     ]);
 
+    if offline {
+        if let JsonValue::Object(members) = &mut row {
+            members.push(("offline".into(), JsonValue::Bool(true)));
+        }
+    }
     let canonical = jcs_encode(&row, bounds)?;
     // REQ1-CHAIN-raw-rows-bounds: the canonical row is bounded by chain_row_bytes.
     if canonical.len() as u64 > bounds.chain_row_bytes() {
@@ -1103,6 +1125,14 @@ pub fn encode_consumption_entry(
 /// (`REQ1-CHAIN-raw-rows-bounds`); caller-tightenable via `expected.bounds`
 /// (None uses the profile maxima; spec/bap-v1.md §17, REQ1-BOUNDS-tighten-only).
 pub fn check_chain(input: &ChainInput, expected: &ExpectedChain) -> Result<ChainFacts> {
+    check_chain_profile(input, expected, false).map(|(facts, _)| facts)
+}
+
+fn check_chain_profile(
+    input: &ChainInput,
+    expected: &ExpectedChain,
+    offline: bool,
+) -> Result<(ChainFacts, i64)> {
     let bounds = resolve_bounds(expected.bounds.as_ref());
     let rows = &input.rows;
 
@@ -1119,7 +1149,7 @@ pub fn check_chain(input: &ChainInput, expected: &ExpectedChain) -> Result<Chain
     // Parse + canonical-reencode-check + row-domain-hash every row.
     let mut parsed: Vec<ParsedRow> = Vec::with_capacity(rows.len());
     for row in rows {
-        parsed.push(parse_row(row, &bounds)?);
+        parsed.push(parse_row_profile(row, &bounds, offline)?);
     }
 
     // Chain identity: validate the identifier shape (spec/bap-v1.md §15 (rows)
@@ -1187,16 +1217,20 @@ pub fn check_chain(input: &ChainInput, expected: &ExpectedChain) -> Result<Chain
         return Err(Invalid);
     }
 
-    Ok(ChainFacts {
-        version: 1,
-        chain_id: expected.chain_id.clone(),
-        row_count: parsed.len() as i64,
-        first_sequence: expected.first_sequence,
-        last_sequence: expected.last_sequence,
-        previous_hash: expected.previous_hash,
-        head_hash: expected.head_hash,
-        trust: NotEvaluated,
-    })
+    let count = parsed.iter().filter(|p| p.offline).count() as i64;
+    Ok((
+        ChainFacts {
+            version: 1,
+            chain_id: expected.chain_id.clone(),
+            row_count: parsed.len() as i64,
+            first_sequence: expected.first_sequence,
+            last_sequence: expected.last_sequence,
+            previous_hash: expected.previous_hash,
+            head_hash: expected.head_hash,
+            trust: NotEvaluated,
+        },
+        count,
+    ))
 }
 
 // ----------------------------------------------------------------------------
@@ -1205,6 +1239,7 @@ pub fn check_chain(input: &ChainInput, expected: &ExpectedChain) -> Result<Chain
 
 /// One parsed + canonical-reencoded + hashed consumption row.
 struct ParsedRow {
+    offline: bool,
     chain_id: String,
     /// Decoded 32-byte `previous` field (for the genesis + predecessor checks).
     previous: [u8; 32],
@@ -1235,7 +1270,7 @@ fn row_domain_hash(canonical_row: &[u8]) -> [u8; 32] {
 /// opaque (it is neither stored nor compared). The canonical re-encode check
 /// rejects any row whose received bytes are not the exact JCS encoding of the
 /// decoded value (corpus `check-chain-canonical-reencode`).
-fn parse_row(row: &[u8], bounds: &Bounds) -> Result<ParsedRow> {
+fn parse_row_profile(row: &[u8], bounds: &Bounds, offline: bool) -> Result<ParsedRow> {
     let value = json_decode(row, bounds)?;
     let members = match &value {
         JsonValue::Object(m) => m,
@@ -1246,6 +1281,7 @@ fn parse_row(row: &[u8], bounds: &Bounds) -> Result<ParsedRow> {
     let mut previous = None;
     let mut sequence = None;
     let mut version = None;
+    let mut marked = false;
     for (name, val) in members {
         match name.as_str() {
             "chain_id" => chain_id = Some(val),
@@ -1253,6 +1289,7 @@ fn parse_row(row: &[u8], bounds: &Bounds) -> Result<ParsedRow> {
             "previous" => previous = Some(val),
             "sequence" => sequence = Some(val),
             "v" => version = Some(val),
+            "offline" if offline && *val == JsonValue::Bool(true) => marked = true,
             _ => return Err(Invalid), // closed set
         }
     }
@@ -1285,6 +1322,7 @@ fn parse_row(row: &[u8], bounds: &Bounds) -> Result<ParsedRow> {
 
     let hash = row_domain_hash(row);
     Ok(ParsedRow {
+        offline: marked,
         chain_id,
         previous,
         sequence,
@@ -1308,7 +1346,7 @@ fn take_b64url_32(value: Option<&JsonValue>) -> Result<[u8; 32]> {
 }
 
 // ============================================================================
-// Facade D: anchored export verify/encode (Task 13)
+// Facade D: anchored export verify/encode
 // ============================================================================
 //
 // This is the **silent-relink surface**: a permissive export verify silently
@@ -1347,7 +1385,7 @@ pub fn verify_historical_anchor(
 ) -> Result<AnchorFacts> {
     let bounds = resolve_bounds(expected.bounds.as_ref());
     // Key-window endpoints are magnitude-bounded under the resolved bounds
-    // (spec/bap-v1.md §16 REQ1-VERIFY-revalidate; cross-vendor round 4: interval
+    // (spec/bap-v1.md §16 REQ1-VERIFY-revalidate; interval
     // membership alone accepted out-of-magnitude endpoints).
     if key.valid_from.unsigned_abs() > bounds.integer_magnitude() {
         return Err(Invalid);
@@ -1564,9 +1602,17 @@ pub fn encode_anchored_export(
     input: &AnchoredExportInput,
     expected: &ExpectedExport,
 ) -> Result<AnchoredExportEncoded> {
+    encode_anchored_export_profile(input, expected, false)
+}
+
+fn encode_anchored_export_profile(
+    input: &AnchoredExportInput,
+    expected: &ExpectedExport,
+    offline: bool,
+) -> Result<AnchoredExportEncoded> {
     let bounds = resolve_bounds(expected.bounds.as_ref());
 
-    // The count ceiling BEFORE any per-element walk (cross-vendor round 3: the
+    // The count ceiling BEFORE any per-element walk (the
     // pin loop walked unbounded caller input first: O(n) work past the ceiling).
     if expected.transitions.len() as u64 > bounds.key_transitions() {
         return Err(Invalid);
@@ -1632,7 +1678,7 @@ pub fn encode_anchored_export(
             return Err(Invalid);
         }
     }
-    check_chain(
+    check_chain_profile(
         &ChainInput {
             rows: input.rows.clone(),
         },
@@ -1640,6 +1686,7 @@ pub fn encode_anchored_export(
             bounds: Some(bounds),
             ..expected.chain.clone()
         },
+        offline,
     )?;
 
     // Erratum 3: encoding is a producer surface: it frames these signatures and verifies
@@ -1650,7 +1697,7 @@ pub fn encode_anchored_export(
         .chain(input.transitions.iter())
     {
         // The same ceilings the gated parses enforce, BEFORE any decoding: an oversized framed
-        // compact rejects without the parse allocation (review round: the loop must not become
+        // compact rejects without the parse allocation (the loop must not become
         // the unbounded path).
         if framed.len() as u64 > bounds.compact_bytes()
             || framed.len() as u64 > bounds.anchor_bytes()
@@ -1942,6 +1989,15 @@ pub fn verify_anchored_export(
     keys: &HistoricalKeyChain,
     expected: &ExpectedAnchoredExport,
 ) -> Result<AnchoredExportFacts> {
+    verify_anchored_export_profile(obj, keys, expected, false).map(|(facts, _)| facts)
+}
+
+fn verify_anchored_export_profile(
+    obj: &ArchivedObject,
+    keys: &HistoricalKeyChain,
+    expected: &ExpectedAnchoredExport,
+    offline: bool,
+) -> Result<(AnchoredExportFacts, i64)> {
     let bounds = resolve_bounds(expected.bounds.as_ref());
 
     // REQ1-BOUNDS-ordering: validate expected context before hashing archive bytes.
@@ -1949,7 +2005,7 @@ pub fn verify_anchored_export(
     // context cannot force archive hashing (spec/bap-v1.md §§16-17,
     // REQ1-VERIFY-revalidate, REQ1-BOUNDS-ordering).
     {
-        // Cross-vendor round 18 (claude): the count ceiling BEFORE the hoisted per-element
+        // The count ceiling BEFORE the hoisted per-element
         // walk (the round-3 invariant: the hoist must not regress it; the TS sibling
         // ordered this way from the start).
         if expected.transitions.len() as u64 > bounds.key_transitions() {
@@ -2027,7 +2083,7 @@ pub fn verify_anchored_export(
         require_bounds_equal(t.bounds.as_ref(), &bounds)?;
     }
 
-    // Key-count ceiling BEFORE the per-key window walk (cross-vendor: the walk
+    // Key-count ceiling BEFORE the per-key window walk (the walk
     // previously consumed the entire caller chain before keys == transitions + 1).
     if keys.keys.len() as u64 != expected.transitions.len() as u64 + 1 {
         return Err(Invalid);
@@ -2090,7 +2146,7 @@ pub fn verify_anchored_export(
         return Err(Invalid);
     }
     // (the full version shape gate: non-empty, ≤ object_version_bytes, both
-    // sides: runs at the compare below; cross-vendor round 11.)
+    // sides: runs at the compare below.)
 
     // Stream the archive digest without allocating the complete archive
     // (spec/bap-v1.md §§15-17, REQ1-EXPORT-complete-scan, REQ1-BOUNDS-ordering).
@@ -2181,7 +2237,7 @@ pub fn verify_anchored_export(
     // this check a 0-transition archive carrying two distinct keys (start
     // signed by keys[0], end by keys[1]) would be accepted: both anchors
     // verify individually, but no transition authenticates the rollover.
-    // Deliberate redundancy (cross-vendor round 16: implied by the pre-digest
+    // Deliberate redundancy (implied by the pre-digest
     // keys==transitions+1 gate + the header equality: kept as defense-in-depth
     // for future header-economy changes, NOT load-bearing today).
     if keys.keys.len() as i64 != header.transition_count + 1 {
@@ -2236,28 +2292,32 @@ pub fn verify_anchored_export(
     // Re-check every row (canonical re-encode, predecessor links, genesis,
     // sequence, count, head: reused from Facade B).
     let chain_input = ChainInput { rows };
-    check_chain(
+    let (_, offline_count) = check_chain_profile(
         &chain_input,
         &ExpectedChain {
             bounds: Some(bounds),
             ..expected.chain.clone()
         },
+        offline,
     )?;
 
-    Ok(AnchoredExportFacts {
-        version: 1,
-        chain_id: header.chain_id,
-        first_sequence: header.first_sequence,
-        last_sequence: header.last_sequence,
-        row_count: header.row_count,
-        transition_count: header.transition_count,
-        previous_hash: header.previous_hash,
-        head_hash: header.last_hash,
-        digest: computed,
-        object_version: expected.object_version.clone(),
-        trust: NotEvaluated,
-        authorization: NotEvaluated,
-    })
+    Ok((
+        AnchoredExportFacts {
+            version: 1,
+            chain_id: header.chain_id,
+            first_sequence: header.first_sequence,
+            last_sequence: header.last_sequence,
+            row_count: header.row_count,
+            transition_count: header.transition_count,
+            previous_hash: header.previous_hash,
+            head_hash: header.last_hash,
+            digest: computed,
+            object_version: expected.object_version.clone(),
+            trust: NotEvaluated,
+            authorization: NotEvaluated,
+        },
+        offline_count,
+    ))
 }
 
 // ----------------------------------------------------------------------------
@@ -2690,7 +2750,7 @@ fn frame_into(content: &[u8], out: &mut Vec<u8>) {
 /// read_frame with a per-frame byte ceiling: the row/anchor reads cap each
 /// frame at its role's bound (chain_row_bytes / anchor_bytes) so a
 /// digest-matching malformed archive cannot materialize a ~full-archive frame
-/// before check_chain's per-row gate (cross-vendor round 11).
+/// before check_chain's per-row gate.
 fn read_frame_bounded<'a>(buf: &'a [u8], cursor: &mut usize, ceiling: u64) -> Result<&'a [u8]> {
     let frame = read_frame(buf, cursor)?;
     if frame.len() as u64 > ceiling {
@@ -3104,23 +3164,10 @@ fn validate_proof_header_for(
     jwk_decode_public(&jwk_bytes)
 }
 
-/// Intermediate grant-payload decode (the fields GrantDecoded carries).
-struct GrantPayload {
-    operations: Vec<JsonValue>,
-    version: i64,
-    issuer: String,
-    grant_id: String,
-    audiences: Vec<String>,
-    holder_thumbprint: [u8; 32],
-    issued_at: i64,
-    not_before: i64,
-    expires_at: i64,
-}
-
 /// Validates the grant payload against the closed claim table
 /// (`REQ1-CLAIM-closed-set`, `REQ1-CLAIM-v`). All nine claims are required and
 /// no other claim is accepted.
-fn validate_grant_payload(payload: &JsonValue, bounds: &Bounds) -> Result<GrantPayload> {
+pub(crate) fn validate_grant_payload(payload: &JsonValue, bounds: &Bounds) -> Result<GrantPayload> {
     let members = match payload {
         JsonValue::Object(m) => m,
         _ => return Err(Invalid),
@@ -3310,58 +3357,10 @@ fn take_string_or_uri(value: Option<&JsonValue>, bounds: &Bounds) -> Result<Stri
     Ok(s.clone())
 }
 
-/// Validate a bounded StringOrURI (spec/bap-v1.md §11; RFC 7519 §2).
-/// Colon-free values are plain UTF-8 strings; colon-bearing values require URI
-/// syntax, including a valid scheme, percent escapes, and authority structure
-/// (RFC 3986 §§3.1-3.3). Plain strings may contain non-ASCII text such as "café".
+/// Reuse the existing StringOrURI owner, including URI structure,
+/// percent escapes, fragments, IP literals, userinfo, and plain UTF-8 strings.
 fn validate_identifier(s: &str, bounds: &Bounds) -> Result<()> {
-    if s.is_empty() || s.len() as u64 > bounds.identifier_bytes() {
-        return Err(Invalid);
-    }
-    match s.find(':') {
-        None => Ok(()), // plain string: any valid UTF-8 (a Rust &str guarantees it)
-        Some(colon) => {
-            validate_scheme(&s[..colon])?;
-            validate_uri_bytes(s.as_bytes())?;
-            validate_identifier_authority(s)
-        }
-    }
-}
-
-/// Validate URI bytes and percent escapes (spec/bap-v1.md §11; RFC 3986 §2).
-/// Reject braces, whitespace, control bytes, non-ASCII bytes, and malformed escapes.
-fn validate_uri_bytes(bytes: &[u8]) -> Result<()> {
-    const URI_PUNCT: &[u8] = b"-._~:/?#[]@!$&'()*+,;=";
-    let mut i = 0;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b.is_ascii_alphanumeric() || URI_PUNCT.contains(&b) {
-            i += 1;
-        } else if b == b'%' && i + 2 < bytes.len() && is_hex(bytes[i + 1]) && is_hex(bytes[i + 2]) {
-            i += 3;
-        } else {
-            return Err(Invalid);
-        }
-    }
-    Ok(())
-}
-
-fn is_hex(b: u8) -> bool {
-    b.is_ascii_digit() || (0x41..=0x46).contains(&b) || (0x61..=0x66).contains(&b)
-}
-
-/// RFC 3986 scheme: `ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`.
-fn validate_scheme(scheme: &str) -> Result<()> {
-    let bytes = scheme.as_bytes();
-    if bytes.is_empty() || !bytes[0].is_ascii_alphabetic() {
-        return Err(Invalid);
-    }
-    for &b in bytes {
-        if !(b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.')) {
-            return Err(Invalid);
-        }
-    }
-    Ok(())
+    crate::role_attestation::validate_identifier(s, bounds)
 }
 
 /// Extracts the `aud` claim: one StringOrURI or a nonempty unique array of ≤64.
@@ -3529,20 +3528,6 @@ fn take_operation_name(value: Option<&JsonValue>, bounds: &Bounds) -> Result<Str
     Ok(s.clone())
 }
 
-/// Validates an operation name: non-empty, ≤ `operation_bytes`, printable ASCII
-/// (0x20–0x7E).
-fn validate_operation_name(s: &str, bounds: &Bounds) -> Result<()> {
-    if s.is_empty() || s.len() as u64 > bounds.operation_bytes() {
-        return Err(Invalid);
-    }
-    for &b in s.as_bytes() {
-        if !is_printable_ascii(b) {
-            return Err(Invalid);
-        }
-    }
-    Ok(())
-}
-
 /// Extracts a canonical unpadded base64url SHA-256 string (decodes to 32 bytes).
 /// Used for `ath` and `ba_req`. `None` → `Invalid`.
 fn take_digest_b64u(value: Option<&JsonValue>, bounds: &Bounds) -> Result<[u8; 32]> {
@@ -3570,32 +3555,6 @@ fn take_uuid(value: Option<&JsonValue>) -> Result<String> {
     };
     validate_uuid(s)?;
     Ok(s.clone())
-}
-
-/// Validates a lowercase RFC 4122 UUID: exactly
-/// `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` (36 chars, hyphens at 8/13/18/23, all
-/// other bytes lowercase hex).
-fn validate_uuid(s: &str) -> Result<()> {
-    const UUID_LEN: usize = 36;
-    if s.len() != UUID_LEN {
-        return Err(Invalid);
-    }
-    let bytes = s.as_bytes();
-    for (i, &b) in bytes.iter().enumerate() {
-        match i {
-            8 | 13 | 18 | 23 => {
-                if b != b'-' {
-                    return Err(Invalid);
-                }
-            }
-            _ => {
-                if !b.is_ascii_digit() && !matches!(b, b'a'..=b'f') {
-                    return Err(Invalid); // lowercase hex only
-                }
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Validates a `kid`: 1–`kid_bytes`, each byte an ASCII letter, digit, or one
@@ -3641,9 +3600,127 @@ fn is_htm_byte(b: u8) -> bool {
         )
 }
 
-/// Printable ASCII (0x20–0x7E), the JSON-Schema VCHAR range.
-fn is_printable_ascii(b: u8) -> bool {
-    (0x20..=0x7e).contains(&b)
+/// Encode the canonical true-only offline marker without changing ordinary rows.
+pub fn encode_offline_consumption_entry(
+    entry: &ConsumptionEntry,
+    bounds: &Bounds,
+) -> Result<(Vec<u8>, [u8; 32])> {
+    encode_consumption_entry_profile(entry, bounds, true)
+}
+/// Check mixed rows and return their authenticated marked count.
+pub fn check_offline_chain(
+    input: &ChainInput,
+    expected: &ExpectedChain,
+) -> Result<(ChainFacts, i64)> {
+    check_chain_profile(input, expected, true)
+}
+/// Frame mixed offline rows under the unchanged archive format.
+pub fn encode_offline_anchored_export(
+    input: &AnchoredExportInput,
+    expected: &ExpectedExport,
+) -> Result<AnchoredExportEncoded> {
+    encode_anchored_export_profile(input, expected, true)
+}
+/// Verify every independently supplied archive boundary and count marked rows.
+pub fn verify_offline_anchored_export(
+    obj: &ArchivedObject,
+    keys: &HistoricalKeyChain,
+    expected: &ExpectedAnchoredExport,
+) -> Result<(AnchoredExportFacts, i64)> {
+    verify_anchored_export_profile(obj, keys, expected, true)
+}
+
+fn expected_archive_anchor(compact: &[u8], bounds: &Bounds) -> Result<ExpectedAnchor> {
+    let a = decode_anchor_parts(compact, bounds)?;
+    let p = a.payload;
+    Ok(ExpectedAnchor {
+        anchor_id: p.anchor_id,
+        anchored_at: p.anchored_at,
+        chain_hash: p.chain_hash,
+        chain_id: p.chain_id,
+        key_fingerprint: p.key_fingerprint,
+        key_id: a.key_id,
+        sequence: p.sequence,
+        bounds: Some(*bounds),
+    })
+}
+/// Count using boundaries authenticated only by the supplied anchor keys.
+pub fn count_offline_entries(
+    obj: &ArchivedObject,
+    keys: &HistoricalKeyChain,
+    bounds: &Bounds,
+) -> Result<(AnchoredExportFacts, i64)> {
+    if obj.chunks.is_empty() || obj.chunks.len() as u64 > bounds.archive_chunks() {
+        return Err(Invalid);
+    }
+    let mut total = 0usize;
+    for chunk in &obj.chunks {
+        if chunk.is_empty() {
+            return Err(Invalid);
+        };
+        total = total.checked_add(chunk.len()).ok_or(Invalid)?;
+        if total as u64 > bounds.archive_bytes() {
+            return Err(Invalid);
+        }
+    }
+    let mut bytes = Vec::with_capacity(total);
+    for chunk in &obj.chunks {
+        bytes.extend_from_slice(chunk)
+    }
+    if !bytes.starts_with(ARCHIVE_MAGIC) {
+        return Err(Invalid);
+    }
+    let mut cursor = ARCHIVE_MAGIC.len();
+    let hb = read_frame_bounded(&bytes, &mut cursor, bounds.archive_header_bytes())?;
+    let h = decode_archive_header(hb, bounds)?;
+    let start = expected_archive_anchor(
+        read_frame_bounded(&bytes, &mut cursor, bounds.anchor_bytes())?,
+        bounds,
+    )?;
+    let mut transitions = Vec::with_capacity(h.transition_count as usize);
+    for _ in 0..h.transition_count {
+        let compact = read_frame_bounded(&bytes, &mut cursor, bounds.anchor_bytes())?;
+        let t = decode_transition_parts(compact, bounds)?;
+        let p = t.payload;
+        transitions.push(ExpectedKeyTransition {
+            chain_id: p.chain_id,
+            current_key_fingerprint: p.from_fingerprint,
+            current_key_id: t.key_id,
+            effective_at: p.effective_at,
+            next_key_fingerprint: p.to_fingerprint,
+            next_key_id: p.to_key_id,
+            transition_id: p.transition_id,
+            bounds: Some(*bounds),
+        })
+    }
+    for _ in 0..h.row_count {
+        read_frame_bounded(&bytes, &mut cursor, bounds.chain_row_bytes())?;
+    }
+    let end = expected_archive_anchor(
+        read_frame_bounded(&bytes, &mut cursor, bounds.anchor_bytes())?,
+        bounds,
+    )?;
+    if cursor != bytes.len() {
+        return Err(Invalid);
+    }
+    let expected = ExpectedAnchoredExport {
+        chain: ExpectedChain {
+            chain_id: h.chain_id,
+            first_sequence: h.first_sequence,
+            last_sequence: h.last_sequence,
+            row_count: h.row_count,
+            previous_hash: h.previous_hash,
+            head_hash: h.last_hash,
+            bounds: Some(*bounds),
+        },
+        digest: Sha256::digest(&bytes).into(),
+        start_anchor: start,
+        end_anchor: end,
+        transitions,
+        object_version: obj.version.clone(),
+        bounds: Some(*bounds),
+    };
+    verify_offline_anchored_export(obj, keys, &expected)
 }
 
 #[cfg(test)]
@@ -4426,7 +4503,7 @@ mod tests {
     }
 
     // ==========================================================================
-    // Facade B: consumption entry + chain verification (Task 11)
+    // Facade B: consumption entry + chain verification
     // ==========================================================================
 
     /// Encodes a canonical row directly via jcs_encode: a test helper for
@@ -4761,7 +4838,7 @@ mod tests {
     }
 
     // ==========================================================================
-    // Facade C: grant + envelope verification (Task 12)
+    // Facade C: grant + envelope verification
     //
     // The FORGED-CREDENTIAL surface: a permissive verify silently accepts
     // forged credentials. The red-capable battery below asserts each binding's
@@ -5212,7 +5289,7 @@ mod tests {
     }
 
     // ==========================================================================
-    // Facade D: anchored export verify/encode (Task 13)
+    // Facade D: anchored export verify/encode
     //
     // The SILENT-RELINK surface: a permissive export verify silently certifies a
     // relinked/shortened archive; a permissive rollover silently accepts an
@@ -5304,6 +5381,65 @@ mod tests {
     // --- Anchor signature tamper (corpus tamper case): a flipped signature
     // byte -> Invalid. RED-capable: skip the ed25519::verify call and the
     // tampered anchor would pass.
+
+    #[test]
+    fn independent_offline_chain_corpus() {
+        let index = include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/conformance/priv/conformance/application-profiles/offline-chain/index.json"
+        ));
+        assert_eq!(
+            Sha256::digest(index)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>(),
+            "1daa107f2dd8e959a508925e78c555b1a689f5989c696264f6d3a792111dbe33"
+        );
+        let cases: serde_json::Value = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/conformance/priv/conformance/application-profiles/offline-chain/cases.json"
+        )))
+        .unwrap();
+        for c in cases.as_array().unwrap() {
+            let input = &c["input"];
+            let obj = ArchivedObject {
+                chunks: input["chunks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| base64url_decode(v.as_str().unwrap().as_bytes()).unwrap())
+                    .collect(),
+                version: input["version"].as_str().unwrap().into(),
+            };
+            let keys = HistoricalKeyChain {
+                keys: input["keys"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(historical_key_from)
+                    .collect(),
+            };
+            let expected = expected_anchored_export_from(&input["expected"]);
+            let result = verify_offline_anchored_export(&obj, &keys, &expected);
+            assert_eq!(
+                result.is_ok(),
+                c["expected"]["verdict"] == "valid",
+                "{}",
+                c["id"]
+            );
+            let counted = count_offline_entries(&obj, &keys, &Bounds::maximum());
+            assert_eq!(counted.is_ok(), result.is_ok(), "{}", c["id"]);
+            if let Ok((facts, count)) = result {
+                assert_eq!(count, c["expected"]["offline_count"].as_i64().unwrap());
+                assert_eq!(counted.unwrap(), (facts, count));
+                assert_eq!(
+                    verify_anchored_export(&obj, &keys, &expected).is_ok(),
+                    count == 0
+                );
+            }
+        }
+    }
+
     #[test]
     fn red_historical_anchor_tamper_rejected() {
         let cases = load_cases("boundary-anchor/verify.json");

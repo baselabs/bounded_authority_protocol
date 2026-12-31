@@ -20,6 +20,21 @@ after a rejection.
 | A signed statement binding the digest of exact content bytes to a context and lineage | Content assertion, `BoundedAuthorityProtocol.ContentAssertion.V1` | Ed25519 |
 | A standalone assertion binding exact content to a P-256 attestor | ES256 content assertion, `BoundedAuthorityProtocol.ContentAssertion.ES256.V1` | ES256 |
 | Approval of one action for a specific request revision and resource set | Action approval, `BoundedAuthorityProtocol.ActionApproval.V1` | EdDSA or ES256, chosen by the host |
+| Authority over an exact file, message or local payload | Detached artifact, `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact` | Ed25519, contract-major 2 grant |
+| Authority over one MCP `tools/call` | `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ToolCall`, then detached verification | Ed25519, contract-major 2 grant |
+| Authority over the effective query a client sent | Query projection, `BoundedAuthorityProtocol.QueryProjection`, then detached verification | Ed25519, contract-major 2 grant |
+| A person's answer to an Agent Client Protocol permission request | Permission answer, `BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer` | Ed25519, contract-major 2 grant |
+| Signed limits on an agent session and the host's signed acknowledgment | Session bounds, `BoundedAuthorityProtocol.SessionBounds` | Ed25519 |
+| A holder passing on part of a grant to another holder | Delegated grant, `BoundedAuthorityProtocol.Delegation` | Ed25519, contract-major 2 grant |
+| A grant that a device can accept while it cannot reach the issuer | Offline grant, `BoundedAuthorityProtocol.OfflineGrant` | Ed25519, contract-major 2 |
+| A chain that shows which requests were accepted offline | Offline chain, the `offline` functions in `BoundedAuthorityProtocol.V1` | Ed25519 anchors, contract-major 1 |
+| A ceiling on the total use of one grant | Budget assertion, `BoundedAuthorityProtocol.BudgetAssertion` | Ed25519, contract-major 2 grant |
+| An amount for one service and one time window | Budget window, `BoundedAuthorityProtocol.BudgetWindow.V1` | Ed25519 |
+| A holder's signed record of what a request used | Consumption record, `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ConsumptionRecord` | Ed25519, contract-major 2 grant |
+| A signed HTTP response bound to its request | Signed response, `BoundedAuthorityProtocol.SignedResponse.V1` | Ed25519 |
+| A person's approval of a grant with a passkey | Approval document, `BoundedAuthorityProtocol.ApprovalDocument` | ES256 or RS256 passkeys |
+| A signed statement of what an action changed | Effect statement, `BoundedAuthorityProtocol.EffectStatement` | Ed25519 |
+| Signed captures of records that a recipient can check for completeness | Evidence archive, `BoundedAuthorityProtocol.EvidenceArchive` | Ed25519 |
 
 If none of the special cases apply, start with contract-major 1. Move to contract-major 2 when a
 grant must cap a number, and to contract-major 3 when your keys must be P-256.
@@ -70,6 +85,29 @@ API, and its own corpus.
 - **Content assertion** (`typ: "ba+content-assertion"`) is a standalone artifact that binds the
   SHA-256 digest of exact content bytes to an issuer, audience, lineage subject, semantic
   profile, window, and predecessor ([spec](../../../spec/bap-content-assertion-v1.md)).
+- **Detached artifact** (`typ: "ba+artifact-proof"`) binds a holder proof to the exact bytes of a
+  file, message or local payload instead of an HTTP target
+  ([guide](../../how-to/detached-artifact.md), [spec](../../../spec/bap-detached-artifact.md)).
+  [Tool calls](../../how-to/tool-call-artifact.md) and
+  [query projections](../../how-to/query-projection.md) define the artifact bytes for those two uses.
+- **Permission answer** (`typ: "ba+permission-answer-proof"`) binds one selected option to the
+  pending request, session and invocation ([guide](../../how-to/permission-answer.md)).
+- **Session bounds** (`typ: "ba+session-bounds"`) binds a proposed agent session to an issuer's
+  signed policy and an expected build ([guide](../../how-to/session-bounds.md)).
+- **Delegated grant** (`typ: "ba+cap-delegated"`) lets a holder sign a narrower grant for another
+  holder, checked with signed withdrawal evidence ([guide](../../how-to/delegation.md)).
+- **Offline grant** (`typ: "ba+cap-offline"`) carries the issuer's limits for use without a connection
+  ([guide](../../how-to/offline-grant.md)). An [offline chain](../../how-to/offline-chain.md) records
+  that use.
+- **Budget assertion** (`typ: "ba+budget-assertion"`) and **budget window**
+  (`typ: "ba+budget-window"`) limit the total use of a grant
+  ([guide](../../how-to/budget-assertion.md)).
+- **Signed response** (`typ: "ba+signed-response"`) binds an HTTP status and content to the request
+  it answers ([spec](../../../spec/bap-signed-response-http-v1.md)).
+- **Approval documents and effect statements** record what a person approved with a passkey and what
+  an action then changed ([guide](../../how-to/approve-a-grant-with-a-passkey.md)).
+- **Evidence archives** let a recipient check that signed captures are complete and unchanged
+  ([guide](../../how-to/verify-an-evidence-archive.md)).
 
 The attestation profiles are not credentials: a verified attestation or assertion is evidence of
 a binding, with `trust: :not_evaluated`. Which attestor to trust and what a role or an assertion
@@ -85,8 +123,8 @@ KMS or HSM signature into the wire form (`Es256.der_to_raw/1`, then `Es256.norma
 
 ## Other languages
 
-Verifiers for TypeScript, Python, Rust, and Go implement the same profiles and pass the same
-corpora; see [Other languages](../sdks/other-languages.md).
+Verifiers exist for TypeScript, Python, Rust, and Go. Each one's coverage of the sibling profiles
+differs; see [Other languages](../sdks/other-languages.md).
 
 ## Select the evidence profile independently of the grant suite
 

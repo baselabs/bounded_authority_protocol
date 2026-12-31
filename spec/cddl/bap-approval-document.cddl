@@ -1,0 +1,94 @@
+; BAP approval document, answer and effect statement (INFORMATIVE)
+;
+; The specifications and corpus own the contract. CDDL does not express canonical bytes, duplicate
+; names, integer lexemes, numeric ceilings, nonzero digests, the rules between members, or the
+; grant payload rules of each contract-major.
+
+approval-document = {
+  v: 1,
+  profile: "io.bounded-authority/approval-document",
+  context: approval-context,
+  requester: approval-identifier,
+  initiator: approval-identifier / null,
+  basis: approval-basis,
+  profile_revision: approval-identifier,
+  grant: approval-grant,
+  effects: [1*64 approval-effect],
+  form: approval-form,
+  expires_at: int
+}
+
+approval-context = {
+  domain: approval-identifier,
+  environment: approval-identifier,
+  realm: approval-identifier,
+  application: approval-identifier
+}
+
+approval-basis = { kind: "parent_grant", id: approval-identifier } /
+                 { kind: "authority_profile", path: approval-identifier }
+
+approval-effect = { operation: tstr, kind: "statement", digest: approval-digest } /
+                  { operation: tstr, kind: "absent" }
+
+approval-form = { kind: "one_operation", invocation: approval-digest } /
+                { kind: "standing", cap: approval-cap / null }
+
+approval-cap = {
+  window_seconds: uint,
+  max_count: uint / null,
+  sum_path: approval-path / null,
+  max_sum: uint / null,
+  distinct_path: approval-path / null,
+  max_distinct: uint / null,
+  release_on_final_result: bool
+}
+
+approval-grant = {
+  v: 1 / 2 / 3,
+  iss: tstr,
+  jti: tstr,
+  aud: tstr / [1*64 tstr],
+  iat: int,
+  nbf: int,
+  exp: int,
+  cnf: { jkt: approval-digest },
+  operations: [1*64 { name: tstr, selectors: [1*64 { * tstr => any }] }]
+}
+
+approval-challenge-inputs = {
+  action: "approve" / "refuse",
+  case_id: approval-identifier,
+  digest: approval-digest,
+  nonce: approval-digest,
+  revision: uint,
+  role: approval-identifier,
+  slot: approval-identifier
+}
+
+approval-answer = {
+  v: 1,
+  profile: "io.bounded-authority/approval-answer",
+  nonce: approval-digest,
+  credential_id: approval-base64url,
+  authenticator_data: approval-base64url,
+  client_data_json: approval-base64url,
+  signature: approval-base64url
+}
+
+effect-statement = {
+  v: 1,
+  profile: "io.bounded-authority/effect-statement",
+  application: approval-identifier,
+  operation: tstr,
+  request: { kind: "invocation", digest: approval-digest } / { kind: "grant", digest: approval-digest },
+  target: { id: approval-identifier, version: approval-identifier },
+  preconditions: approval-digest / null,
+  purpose: approval-identifier,
+  effect: tstr .size (1..8192)
+}
+
+approval-identifier = tstr .size (1..512)
+approval-digest = tstr .regexp "[A-Za-z0-9_-]{43}"
+approval-base64url = tstr .regexp "[A-Za-z0-9_-]+"
+approval-path = [1*32 tstr]

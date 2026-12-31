@@ -1,0 +1,116 @@
+{
+  "state": "AUTHORED / UNEXECUTED; metadata proposal, not a protocol wire format",
+  "artifact_format": "io.bounded-authority/query-projection",
+  "root": {
+    "cases": "case[]",
+    "relations": "relation[]"
+  },
+  "case_required": {
+    "id": "unique nonempty metadata string",
+    "surface": [
+      "project",
+      "artifact",
+      "decode"
+    ],
+    "input": "query for project; {runtime_algebra: runtime_value} for artifact; {raw_hex: string} for decode",
+    "bounds": "closed positive tighten-only current BAP Bounds overrides",
+    "operation": "actual separately configured operation for the existing major-2 request material",
+    "expect": [
+      "valid",
+      "invalid",
+      "construction_refusal"
+    ],
+    "obligation_class": [
+      "native_runtime",
+      "runtime_or_static",
+      "raw_bytes"
+    ],
+    "origin": "{kind: constructed_table} or {kind: engine_capture, capture_id: string}"
+  },
+  "case_optional": {
+    "runtime_recipes": "bounded nonoverlapping path restorations: float_lexeme, integer_decimal, string_code_points",
+    "expect_artifact": "For a valid project row, independently require artifact verdict valid or invalid; never relabel project by that later result"
+  },
+  "query_closed": {
+    "resource": "opaque UTF-8 string value; string_bytes",
+    "field": "opaque resolved root field string value; string_bytes; no alias",
+    "arguments": "member[]",
+    "filter": "filter",
+    "selections": "path[]",
+    "sort": "[path, direction][]; direction asc or desc",
+    "page": "closed object of optional limit and offset, nonnegative native integers"
+  },
+  "member": "[UTF-8 name bounded by key_bytes, descriptor]; duplicate names refused",
+  "path": "nonempty array bounded by path_segments and array_items; nonempty UTF-8 string segments bounded by string_bytes",
+  "descriptor_closed": [
+    {
+      "kind": "null"
+    },
+    {
+      "kind": "boolean",
+      "value": "native Boolean"
+    },
+    {
+      "kind": "integer",
+      "value": "native integer; never Boolean"
+    },
+    {
+      "kind": "float",
+      "value": "native finite binary64; metadata 3.0 is float, 3 is integer"
+    },
+    {
+      "kind": "string",
+      "value": "exact UTF-8 string"
+    },
+    {
+      "kind": "enumeration",
+      "value": "nonempty exact schema name; no ordinal/internal-name inference"
+    },
+    {
+      "kind": "list",
+      "items": "descriptor[] in original order"
+    },
+    {
+      "kind": "object",
+      "members": "member[]"
+    }
+  ],
+  "filter_closed": [
+    "[true]",
+    "[false]",
+    "[and, nonempty filter[]]",
+    "[or, nonempty filter[]]",
+    "[not, filter]",
+    "[is_null, path]",
+    "[eq|ne|lt|lte|gt|gte, path, descriptor]",
+    "[in, path, nonempty descriptor[]]"
+  ],
+  "runtime_value": "closed arrays [null], [boolean,bool], [integer,int], [float,native-float], [string,string], [array,runtime_value[]], [object,[[name,runtime_value],...]]; a metadata codec, not artifact bytes",
+  "relation_closed": {
+    "kind": [
+      "equal",
+      "unequal",
+      "projection_equal"
+    ],
+    "left": "valid case id",
+    "right": "valid case id"
+  },
+  "engine_capture_receipt_minimum": {
+    "exit_code": 0,
+    "command": "actual command argv[]",
+    "captures": "[{id, normalized_query_sha256, ...}]",
+    "note": "sha256 covers ordinary compact metadata_bytes(query), including final newline; saved receipt links do not independently authenticate engine execution"
+  },
+  "saved_data": "input and projected typed JSON use UTF-8 hex chunks; artifact hex and base64url chunks reconstruct exact bytes. Raw decode bytes are never pre-parsed by metadata restoration. Native runtime/compiler/constructor counts belong to actual SDK consumers. Primary expected.verdict belongs only to the named surface. Valid project rows always save their typed projection and configured-request result; nested artifact/decode verdicts and materials are separate. Artifact refusal produces no admitted bytes and decode_artifact is not_invoked, never counted as passed. projection_equal compares canonical typed values without requiring artifact success.",
+  "obligation_class_meaning": {
+    "native_runtime": "Original input has a native representation. Invoke the named API; expected construction_refusal instead requires the actual public Bounds constructor and no Project call. Count those phases separately.",
+    "runtime_or_static": "At least one SDK cannot represent the original input as its public DTO/scalar. Each SDK must execute its actual API if representable, or demonstrate the exact original compiler/constructor boundary with a real positive control. This is not permission to skip or substitute another bad value.",
+    "raw_bytes": "Reconstruct the exact bytes and call Decode. Invalid UTF-8, duplicate members, raw NaN spelling, and lexical numeric failures are API inputs where byte strings are constructible."
+  },
+  "native_partition_requirements": [
+    "Separate actual named API calls, public Bounds-constructor refusals, native scalar-constructor refusals, and compiler controls. Reference verdict totals are not native API counts.",
+    "Preserve original scalar kinds, values, fields, and variants. No int-to-float coercion, surrogate replacement, different malformed DTO, or generic null substitution.",
+    "For nonfinite source rows, Rust f64 inputs remain API obligations; Elixir Float-constructor refusal needs a finite3.0 positive control and the actual refused NaN/+Inf/-Inf construction.",
+    "A future source-surrogate row must be runtime_or_static; existing malformed-utf8 raw decode remains raw_bytes."
+  ]
+}

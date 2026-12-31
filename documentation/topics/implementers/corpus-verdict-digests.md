@@ -5,12 +5,13 @@ computed verdict digest across languages.
 
 The Hex release carries the complete `priv/conformance/` tree. Each unpublished verifier SDK
 vendors a standalone projection at `conformance/priv/conformance/` beneath its own root.
-Shared case files, schemas and focused vectors match the Hex bytes. The SDK manifest contains
-the ten entries those standalone suites execute. The Hex manifest also covers ES256 content assertions, holder custody attestations,
-action approval, and authenticated content succession. Each corpus directory contains exactly its index plus the files it names.
+Shared case files, schemas and focused vectors match the Hex bytes. The SDK manifest has an entry for
+each corpus in the table below that those standalone suites execute. The Hex manifest also covers
+ES256 content assertions, holder custody attestations, action approval, and authenticated content
+succession. Each corpus directory contains exactly its index plus the files it names.
 
-The manifest was introduced in 1.1.0. Adding the three profiles preserves the previous ten
-entries, their certified indexes, and their verdicts.
+Other corpora in the tree, such as budget window and offline grant, have no entry in the manifest.
+Their runners pin the index and compare every case directly.
 
 ## Ordering
 
@@ -49,6 +50,12 @@ inputs or modifiers. In particular, `expected_overrides`, `compact`, `constructi
 | `application-profiles/local-loopback-http/v1` | Proof decode and envelope (`proof-cases.json`) | `decode_local`, `decode_standard`, `envelope_local` | [Local loopback HTTP §6](../../../spec/bap-local-loopback-http-v1.md#6-conformance-and-release) and the indexed proof case schema |
 | `attestation-profiles/role-attestation/v1` | Attestation decode and verify | `decode`, `verify` | [Role attestation §6](../../../spec/bap-role-attestation-v1.md#6-conformance-and-release) and the indexed attestation case schema |
 | `attestation-profiles/content-assertion/v1` | Assertion, digest, successor | `expected` verbatim | [Content assertion §8](../../../spec/bap-content-assertion-v1.md#8-conformance-and-release) and indexed case schemas |
+| `application-profiles/detached-artifact` | Artifact digests and proof decode/verify | `expected` verbatim | [Detached artifact profile](../../../spec/bap-detached-artifact.md) and indexed case schemas |
+| `application-profiles/permission-answer` | Request digest construction | `digest`, `canonical_request`, `preimage` | [Permission answer profile](../../../spec/bap-permission-answer.md) and indexed digest cases |
+| `application-profiles/permission-answer` | Proof decode/verify | `expected` verbatim | Indexed proof cases |
+| `attestation-profiles/session-bounds` | Canonical bounds | `verdict`; on success also `canonical` and `digest` | [Session bounds profile](../../../spec/bap-session-bounds.md) and indexed canonical cases |
+| `attestation-profiles/session-bounds` | Containment | `verdict` | Indexed containment cases |
+| `attestation-profiles/session-bounds` | Statements, acknowledgments and session proofs | `expected` verbatim | Indexed proof cases |
 | `strict-ed25519` | Primitive, key acceptance, shaped major 1/2 surfaces, content assertion | `expected` verbatim | [BAP1 §14.1](../../../spec/bap-v1.md#strict-ed25519) and indexed `profile.json`, `case_envelope.primitive`, `.v1_shaped`, `.content_assertion` |
 | `strict-ed25519` | `local_loopback_http` | `decode_local`, `decode_standard`, `envelope_local` | [BAP1 §14.1](../../../spec/bap-v1.md#strict-ed25519), [local loopback HTTP §6](../../../spec/bap-local-loopback-http-v1.md#6-conformance-and-release), indexed `profile.json`, `case_envelope.loopback` |
 | `strict-ed25519` | `role_attestation` | `decode`, `verify` | [BAP1 §14.1](../../../spec/bap-v1.md#strict-ed25519), [role attestation §6](../../../spec/bap-role-attestation-v1.md#6-conformance-and-release), indexed `profile.json`, `case_envelope.role_attestation` |
@@ -84,7 +91,6 @@ self-containment guarantee is the copied-alone isolated package run, including t
 Python sdist, Rust crate, and Go module zip. Every SDK suite must pass with only its own tree
 available. Mutation controls exercise manifest escapes and representative source-lint bypasses.
 
-
 ## ES256 content assertion, holder custody, and action approval corpora
 
 The ES256 content assertion, holder custody attestation, and action approval indexes pin
@@ -109,7 +115,6 @@ common fields. Approval requires all 202 applicable Elixir cases to execute and 
 SDK-owned cases run in the Python, Rust, and Go source-checkout suites, which also run the 223
 ES256 assertion cases. All 76 custody cases run in Elixir. The published TypeScript verifier
 qualifies the exact profiles through its own release process.
-
 
 ## Authenticated content succession corpus
 

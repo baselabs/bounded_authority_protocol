@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Conformance runner for ``bounded_authority_verifier`` (BAP-09 T9).
+"""Conformance runner for ``bounded_authority_verifier``.
 
 Loads the published corpus from ``priv/conformance/v1/corpus/``, recomputes EVERY verdict from
 scratch by calling the SDK facade (``bounded_authority_verifier.v1``), and asserts agreement on all
@@ -10,7 +10,7 @@ verify-import ⊇ expected valid verification keys).
 This is the independent conformance proof: the SDK is the implementation under test, the corpus is
 the arbiter. A disagreement aborts nonzero with the case id + the expected/actual verdict.
 
-Derivation: the corpus is the published normative artifact (BAP-05); the runner is a consumer.
+Derivation: the corpus is the published normative artifact; the runner is a consumer.
 The SDK facade was derived from spec/bap-v1.md and its cited RFCs; this runner exercises it.
 """
 
@@ -23,8 +23,6 @@ import sys
 from pathlib import Path
 from typing import Any, NoReturn
 
-from bounded_authority_verifier.error import _unwrap
-
 # Locate the package and corpus inside the SDK root, three parents above this file.
 _HERE = Path(__file__).resolve()
 _CORPUS_ROOT = _HERE.parents[2] / "conformance"
@@ -34,8 +32,10 @@ sys.path.insert(0, str(_HERE.parents[1]))
 
 from bounded_authority_verifier import v1  # noqa: E402
 from bounded_authority_verifier.base64url import base64url_decode, base64url_encode  # noqa: E402
-from bounded_authority_verifier.ed25519 import sha256  # noqa: E402
-from bounded_authority_verifier.error import InvalidError  # noqa: E402
+from bounded_authority_verifier.ed25519 import (  # noqa: E402
+    sha256,
+)
+from bounded_authority_verifier.error import InvalidError, _unwrap  # noqa: E402
 from bounded_authority_verifier.jcs import jcs_encode  # noqa: E402
 from bounded_authority_verifier.json_alg import (  # noqa: E402
     JArray,

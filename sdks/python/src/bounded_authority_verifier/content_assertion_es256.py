@@ -43,7 +43,9 @@ def assemble_compact(
     return _trying(lambda: _assemble_assertion(signing_input, signature, bounds, _ES256))
 
 
-def decode_assertion(compact: bytes, bounds: Bounds | None = None) -> Result[ContentAssertionDecoded]:
+def decode_assertion(
+    compact: bytes, bounds: Bounds | None = None
+) -> Result[ContentAssertionDecoded]:
     """Decode structurally valid ES256 assertion claims."""
     return _trying(
         lambda: cast(ContentAssertionDecoded, _decode_assertion(compact, bounds, _ES256))
@@ -54,7 +56,9 @@ def verify_assertion(
     compact: bytes, expected: ExpectedContentAssertion
 ) -> Result[ContentAssertionFacts]:
     """Verify an ES256 assertion against explicit expected inputs."""
-    return _trying(lambda: cast(ContentAssertionFacts, _verify_assertion(compact, expected, _ES256)))
+    return _trying(
+        lambda: cast(ContentAssertionFacts, _verify_assertion(compact, expected, _ES256))
+    )
 
 
 def assertion_digest(compact: bytes, bounds: Bounds | None = None) -> Result[bytes]:
@@ -80,6 +84,7 @@ def verify_successor(
 
     Supply the predecessor's historical acceptance time and trusted key in its context.
     """
+
     def verify() -> Succession:
         previous = _unwrap(verify_assertion(predecessor, predecessor_expected))
         next_ = _unwrap(verify_assertion(successor, successor_expected))

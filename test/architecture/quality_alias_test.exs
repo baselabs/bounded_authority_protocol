@@ -2,30 +2,44 @@ defmodule BoundedAuthorityProtocol.QualityAliasTest do
   use ExUnit.Case, async: true
 
   @fixture_suite {[:quality], "test --cover --seed 42"}
-  @quality_stages ~w(quality.source quality.corpus quality.tests quality.conformance quality.mutations quality.package)
+  @quality_stages ~w(quality.source quality.corpus quality.tests quality.conformance quality.mutations quality.profiles quality.package)
   @quality_commands [
     "compile --warnings-as-errors",
     "run --no-start scripts/check_architecture.exs --compiled-only",
-    "corpus.sync",
-    "corpus.verdicts",
-    "corpus.distribution.mutations",
     "spec.facts",
     "spec.examples",
-    "verification.performance",
-    "chain_archive.performance",
-    "test --cover --seed 42",
     "dialyzer",
     "docs --warnings-as-errors",
     "docs.links",
-    "audit",
-    "package.check",
-    "release.candidate",
-    "chain_archive.mutations",
-    "conformance.mutations",
+    "corpus.sync",
+    "corpus.verdicts",
+    "corpus.distribution.mutations",
+    "verification.performance",
+    "chain_archive.performance",
+    "test --cover --seed 42",
     "quality.conformance.profiles",
+    "conformance.mutations",
+    "chain_archive.mutations",
     "content_assertion.mutations",
+    "permission_answer.mutations",
+    "session_bounds.mutations",
+    "detached_artifact.mutations",
+    "tool_call_artifact.mutations",
+    "query_projection.mutations",
+    "signed_response.mutations",
+    "cross_surface.mutations",
+    "delegated_grant.mutations",
+    "consumption_record.mutations",
+    "budget_assertion.mutations",
+    "offline_chain.mutations",
+    "offline_grant.mutations",
+    "budget_window.mutations",
     "run --no-start scripts/check_approval_mutations.exs",
-    "spec_facts.mutations"
+    "spec_facts.mutations",
+    "audit",
+    "wasm_verifier.verify",
+    "package.check",
+    "release.candidate"
   ]
 
   test "quality runs the covering command in a separate VM from its proof tasks" do
@@ -46,6 +60,22 @@ defmodule BoundedAuthorityProtocol.QualityAliasTest do
              "local_loopback_http.verify",
              "role_attestation.verify",
              "content_assertion.verify",
+             "permission_answer.verify",
+             "session_bounds.verify",
+             "detached_artifact.verify",
+             "tool_call_artifact.verify",
+             "host_request_profiles.verify",
+             "approval_document.verify",
+             "evidence_archive.verify",
+             "query_projection.verify",
+             "signed_response.verify",
+             "cross_surface.verify",
+             "delegated_grant.verify",
+             "consumption_record.verify",
+             "budget_assertion.verify",
+             "offline_chain.verify",
+             "offline_grant.verify",
+             "budget_window.verify",
              "cmd mix test test/bounded_authority_protocol/action_approval/corpus_test.exs --seed 42"
            ]
 

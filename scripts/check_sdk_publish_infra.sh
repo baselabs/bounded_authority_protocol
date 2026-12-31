@@ -13,7 +13,7 @@ set -euo pipefail
 #         the matched pattern, and cites sdks/README.md publication boundary.
 #
 # Publication boundary (sdks/README.md): no SDK publishes from this
-# monorepo. Each SDK graduates to its own per-SDK repo on first publication. This
+# monorepo. Each SDK publishes only from its own repository. This
 # script catches the ENABLING change: registry-publish commands, registry-publish
 # GitHub Actions, and npm publish lifecycle hooks committed to manifests or
 # workflows. The shared Hex action is allowed in the canonical qualification and

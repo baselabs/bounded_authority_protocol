@@ -1,6 +1,6 @@
 """The v2 verification facade (contract-major 2, the ``BAP2-Ed25519-SHA256`` suite).
 
-The v2 profile is byte-distinct from v1 (spec/bap-v2.md §4 + the successor-major charter): every versioned
+The v2 profile is byte-distinct from v1 (spec/bap-v2.md §4): every versioned
 payload carries ``v: 2``, the domain separators are ``BAP2-REQUEST\\0`` / ``BAP2-CHAIN\\0`` /
 ``BAP2-ARCHIVE\\0EXPORT\\0``, and the selector algebra admits the two inclusive range kinds
 ``lte``/``gte`` (same-tag numeric operands only, spec/bap-v2.md §4). This facade rejects v1 bytes, and the
@@ -26,6 +26,7 @@ import types as _types
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
 from typing import (
+    TYPE_CHECKING,
     Any,
     Literal,
     ParamSpec,
@@ -35,6 +36,7 @@ from typing import (
     get_args,
     get_origin,
     get_type_hints,
+    overload,
 )
 
 from ._inputs import _normalize_arg
@@ -60,7 +62,9 @@ from .error import InvalidError, Ok, Result, _fail, _invalid_error, _require, _u
 from .facts import (
     AnchoredExportFacts,
     AnchorFacts,
+    ArtifactFacts,
     ChainFacts,
+    DetachedArtifactProofDecoded,
     EnvelopeFacts,
     GrantDecoded,
     GrantFacts,
@@ -86,11 +90,15 @@ from .json_alg import (
 )
 from .jwk import OkpPublic, jwk_from_public_key, thumbprint_raw
 from .jwk import jwk_encode_public as jwk_encode_public
+from .role_attestation import _is_string_or_uri as _shared_string_or_uri
 from .selector import Selector as _V1Selector
 from .selector import _integral_float_free
 from .selector import parse_selector as _parse_v1_selector
 from .selector import selector_matches as _v1_selector_matches
-from .uri import _valid_ipv6_literal, local_loopback_http_uri_normalize, uri_normalize
+from .uri import local_loopback_http_uri_normalize, uri_normalize
+
+if TYPE_CHECKING:
+    from .detached_artifact import DetachedArtifactProof, ExpectedArtifact
 
 # --- constants (the closed v2 profile header/claim literals; identical to v1 except the
 # version claim and the BAP2 domain separators) ---
@@ -104,17 +112,28 @@ TRANSITION_TYP = "ba+key-transition"
 VERSION = 2
 
 # BAP2-CHAIN\0 prefix for consumption-row hashing (the v2 domain separator; spec/bap-v1.md §15,
-# Consumption rows, successor-major charter). Byte-distinct from BAP1-CHAIN\0, so a v2 chain
+# Consumption rows). Byte-distinct from BAP1-CHAIN\0, so a v2 chain
 # link never collides with a v1 chain link.
 ROW_PREFIX = b"BAP2-CHAIN\x00"
 
 
 def _is_int(value: object) -> bool:
-    """isinstance(int) that EXCLUDES bool (cross-vendor re-review F4: in Python isinstance(True, int)
+    """isinstance(int) that EXCLUDES bool (in Python isinstance(True, int)
     is True, so a bool-typed evaluation_time/clock_skew/proof_max_age would pass an isinstance(x, int)
     check. Temporal context excludes booleans: spec/bap-v1.md §16,
     REQ1-VERIFY-revalidate and REQ1-VERIFY-time-bounds.)"""
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _coherent_times(issued_at: int, not_before: int, expires_at: int) -> bool:
+    """Shared grant-time coherence; no ordering between issuance and not-before is required."""
+    return (
+        _is_int(issued_at)
+        and _is_int(not_before)
+        and _is_int(expires_at)
+        and issued_at < expires_at
+        and not_before < expires_at
+    )
 
 
 # BAP2-ARCHIVE\0EXPORT\0 prefix (the v2 domain separator; spec/bap-v1.md §15, Anchored export; the
@@ -149,12 +168,7 @@ _OPERATION_PRINTABLE = re.compile(r"^[\x20-\x7e]+$")
 
 @dataclass(frozen=True)
 class SelLte:
-    """An inclusive numeric upper bound; integer and float tags must match.
-
-    Fields:
-        path: tuple[str, ...].
-        bound: Tagged.
-    """
+    """Inclusive upper bound for a numeric value at an object-member path."""
 
     path: tuple[str, ...]
     bound: Tagged  # JInt | JFloat by construction
@@ -162,12 +176,7 @@ class SelLte:
 
 @dataclass(frozen=True)
 class SelGte:
-    """An inclusive numeric lower bound; integer and float tags must match.
-
-    Fields:
-        path: tuple[str, ...].
-        bound: Tagged.
-    """
+    """Inclusive lower bound for a numeric value at an object-member path."""
 
     path: tuple[str, ...]
     bound: Tagged  # JInt | JFloat by construction
@@ -692,10 +701,33 @@ def _parse_grant_header(seg: CompactSegments, bounds: Bounds) -> str:
     return _require_kid(h, bounds)
 
 
-ProofProfile = Literal["standard", "local_loopback_http"]
+def _grant_profile_claims(seg: CompactSegments, bounds: Bounds, profile: str) -> tuple[str, Tagged]:
+    if profile == "delegated":
+        from .delegation import _claims as delegated_claims
+
+        kid, delegated_payload, _, _, _, _ = delegated_claims(seg, bounds)
+        return kid, delegated_payload
+    if profile == "offline":
+        from .offline_grant import _claims
+
+        kid, offline_payload, _ = _claims(seg, bounds)
+        return kid, offline_payload
+    if profile != "standard":
+        _fail("grant profile")
+    kid = _parse_grant_header(seg, bounds)
+    payload = _unwrap(json_decode(seg.payload_bytes, bounds))
+    _validate_grant_payload(payload, bounds)
+    return kid, payload
+
+
+ProofProfile = Literal["standard", "local_loopback_http", "detached_artifact", "permission_answer"]
 
 
 def _proof_typ(profile: ProofProfile) -> str:
+    if profile == "permission_answer":
+        return "ba+permission-answer-proof"
+    if profile == "detached_artifact":
+        return "ba+artifact-proof"
     return PROOF_TYP if profile == "standard" else LOCAL_LOOPBACK_PROOF_TYP
 
 
@@ -704,6 +736,12 @@ def _parse_proof_header(
 ) -> tuple[bytes, bytes]:
     """Returns (holderThumbprint raw32, holderKey raw32)."""
     h = _unwrap(json_decode(seg.protected_bytes, bounds))
+    if profile == "permission_answer" and (
+        _unwrap(jcs_encode(h, bounds)) != seg.protected_bytes
+        or _unwrap(jcs_encode(_unwrap(json_decode(seg.payload_bytes, bounds)), bounds))
+        != seg.payload_bytes
+    ):
+        _fail("permission answer: canonical segments")
     h = _require_object_exact(h, ["alg", "typ", "jwk"], "proof header")
     _require_string_lit(h, "alg", ALG, "proof header alg")
     _require_string_lit(h, "typ", _proof_typ(profile), "proof header typ")
@@ -759,7 +797,7 @@ def _require_kid(h: JObject, bounds: Bounds) -> str:
     if not (1 <= len(b) <= _unwrap(bounds_resolve(bounds, "kid_bytes"))):
         _fail("header: kid bytes")
     s = _unwrap(utf8_str(b))
-    if _KID_CHARSET.match(s) is None:
+    if _KID_CHARSET.fullmatch(s) is None:
         _fail("header: kid charset")
     return s
 
@@ -789,46 +827,7 @@ def _require_string_lit(obj: JObject, key: str, lit: str, ctx: str) -> None:
 # ':' is always valid; an opaque scheme `a:b` (no `//`) is valid; a `//` authority is structurally
 # validated. This is REQUIRED to reject the corpus's `ht tp://x` and `http://a:b` cases.
 def _is_string_or_uri(s: str) -> bool:
-    if not _is_well_formed(s):
-        return False
-    colon = s.find(":")
-    if colon == -1:
-        return True  # bare string: always a StringOrURI
-    scheme = s[:colon]
-    if re.match(r"^[A-Za-z][A-Za-z0-9+\-.]*$", scheme) is None:
-        return False
-    # uri_bytes shape: unreserved + reserved punctuation, or a %HH escape.
-    if re.match(r"^(?:%[0-9A-Fa-f]{2}|[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=])*$", s) is None:
-        return False
-    rest = s[colon + 1 :]
-    if not rest.startswith("//"):
-        return True  # opaque / path-rootless: no authority to validate.
-    return _valid_uri_authority(rest[2:].split("/", 1)[0].split("?", 1)[0].split("#", 1)[0])
-
-
-def _valid_uri_authority(authority: str) -> bool:
-    at = authority.find("@")
-    hostport = authority if at == -1 else authority[at + 1 :]
-    if "@" in hostport:
-        return False  # a second @ lands in the host: invalid.
-    if hostport.startswith("["):
-        close = hostport.find("]")
-        if close == -1:
-            return False  # unterminated IPv6 literal.
-        if not _is_ipv6(hostport[1:close]):
-            return False
-        suffix = hostport[close + 1 :]
-        return suffix == "" or re.match(r"^:\d*$", suffix) is not None
-    if "[" in hostport or "]" in hostport:
-        return False  # stray bracket in host.
-    if hostport.count(":") > 1:
-        return False  # host/port ambiguity.
-    sep = hostport.rfind(":")
-    return sep == -1 or re.match(r"^\d*$", hostport[sep + 1 :]) is not None
-
-
-def _is_ipv6(literal: str) -> bool:
-    return _valid_ipv6_literal(literal.encode("ascii"))
+    return _shared_string_or_uri(s)
 
 
 def _is_well_formed(s: str) -> bool:
@@ -866,7 +865,7 @@ def _require_uuid(v: Tagged | None, key: str) -> str:
     if v is None or not isinstance(v, JString):
         _fail(f"claim: {key} uuid string")
     s = _unwrap(utf8_str(v.v))
-    if _UUID_RE.match(s) is None:
+    if _UUID_RE.fullmatch(s) is None:
         _fail(f"claim: {key} uuid")
     return s
 
@@ -887,7 +886,7 @@ def _require_operation(v: Tagged | None, key: str, bounds: Bounds = MAXIMUM_BOUN
     if not (1 <= len(b) <= _unwrap(bounds_resolve(bounds, "operation_bytes"))):
         _fail(f"claim: {key} operation bytes")
     s = _unwrap(utf8_str(b))
-    if _OPERATION_PRINTABLE.match(s) is None:
+    if _OPERATION_PRINTABLE.fullmatch(s) is None:
         _fail(f"claim: {key} operation printable ASCII")
     return s
 
@@ -899,7 +898,7 @@ def _require_method(v: Tagged | None, key: str, bounds: Bounds = MAXIMUM_BOUNDS)
     if not (1 <= len(b) <= _unwrap(bounds_resolve(bounds, "method_bytes"))):
         _fail(f"claim: {key} method bytes")
     s = _unwrap(utf8_str(b))
-    if _METHOD_TOKEN.match(s) is None:
+    if _METHOD_TOKEN.fullmatch(s) is None:
         _fail(f"claim: {key} method token")
     return s
 
@@ -999,13 +998,28 @@ def _validate_proof_payload(
         if has_nonce
         else ["v", "jti", "htm", "htu", "iat", "ba_inv", "ba_op", "ath", "ba_req"]
     )
+    if profile == "detached_artifact":
+        keys = [key for key in keys if key not in ("htm", "htu")] + ["ba_art", "ba_art_f"]
+    if profile == "permission_answer":
+        keys = [key for key in keys if key not in ("htm", "htu")]
     p = _require_object_exact(p, keys, "proof payload")
     v_v = p.v["v"]
     if not isinstance(v_v, JInt) or v_v.v != VERSION:
         _fail("proof: v=2")
     _require_string_or_uri(p.v.get("jti"), "jti", bounds)
-    _require_method(p.v.get("htm"), "htm", bounds)
-    _require_normalized_uri(p.v.get("htu"), "htu", bounds, profile)
+    if profile == "detached_artifact":
+        raw = _require_b64url_n(p.v.get("ba_art"), "ba_art", 32)
+        if _bytes_equal(raw, DEFAULT_HASH):
+            _fail("artifact payload: nonzero digest")
+        _require_operation(p.v.get("ba_art_f"), "ba_art_f", bounds)
+    elif profile == "permission_answer":
+        _require_string_lit(p, "ba_op", "ba.acp.permission.approve", "permission operation")
+        for name in ("ath", "ba_req"):
+            if _require_b64url_n(p.v.get(name), name, 32) == bytes(32):
+                _fail("permission answer: nonzero digest")
+    else:
+        _require_method(p.v.get("htm"), "htm", bounds)
+        _require_normalized_uri(p.v.get("htu"), "htu", bounds, profile)
     _require_int(p.v.get("iat"), "iat")
     _require_uuid(p.v.get("ba_inv"), "ba_inv")
     _require_operation(p.v.get("ba_op"), "ba_op", bounds)
@@ -1083,7 +1097,7 @@ def _validate_transition_payload(
     s = _unwrap(utf8_str(to_key_id.v))
     if not (1 <= len(s) <= _unwrap(bounds_resolve(bounds, "kid_bytes"))):
         _fail("transition: to_key_id bytes")
-    if _KID_CHARSET.match(s) is None:
+    if _KID_CHARSET.fullmatch(s) is None:
         _fail("transition: to_key_id charset")
     # Canonical form: the payload segment must be the exact JCS encoding (spec/bap-v1.md §15
     # Authenticated key
@@ -1148,7 +1162,7 @@ def _walk_annotation(annotation: object) -> None:
     """Fail fast at decoration time on any annotation form the gate cannot validate exactly."""
     if annotation is Any or annotation is object or annotation is type(None):
         return
-    if isinstance(annotation, type):
+    if get_origin(annotation) is None and isinstance(annotation, type):
         if annotation in _OPAQUE_ANNOTATIONS or annotation in (str, bytes, int, float, bool):
             return
         if is_dataclass(annotation) or issubclass(annotation, _Facts):
@@ -1180,7 +1194,7 @@ def _shape_ok(value: object, annotation: object) -> bool:
         return True
     if annotation is type(None):
         return value is None
-    if isinstance(annotation, type):
+    if get_origin(annotation) is None and isinstance(annotation, type):
         if annotation in _OPAQUE_ANNOTATIONS:
             return isinstance(value, annotation)
         if annotation is str:
@@ -1229,12 +1243,26 @@ def _shape_ok(value: object, annotation: object) -> bool:
 _P = ParamSpec("_P")
 
 
-def _closed_shape(fn: Callable[_P, Result[_T]]) -> Callable[_P, Result[_T]]:
+@overload
+def _closed_shape(fn: Callable[_P, Result[_T]]) -> Callable[_P, Result[_T]]: ...
+
+
+@overload
+def _closed_shape(
+    *, native: bool
+) -> Callable[[Callable[_P, Result[_T]]], Callable[_P, Result[_T]]]: ...
+
+
+def _closed_shape(
+    fn: Callable[_P, Result[_T]] | None = None, *, native: bool = False
+) -> Callable[_P, Result[_T]] | Callable[[Callable[_P, Result[_T]]], Callable[_P, Result[_T]]]:
     """Facade decorator: validate caller arguments against their declared shapes before the
-    body runs; malformed values return Err, and accepted buffers are copied. Applied to all 17 public functions. Hints resolve lazily on the first call,
-    facade signatures forward-reference structs defined later in this module (ExpectedExport);
-    an unsupported annotation form therefore fails on first call (the family sweep exercises
-    every facade, so it fails in CI, just not at import)."""
+    body runs; malformed values return Err, and accepted buffers are copied. With ``native``,
+    subclasses of the built-in types are refused too. Hints resolve on the first call, because
+    facade signatures reference structs defined later in this module; an unsupported annotation
+    form therefore fails on that first call."""
+    if fn is None:
+        return lambda function: _closed_shape(function, native=native)
     signature = inspect.signature(fn)
 
     @functools.wraps(fn)
@@ -1248,7 +1276,7 @@ def _closed_shape(fn: Callable[_P, Result[_T]]) -> Callable[_P, Result[_T]]:
             for name, value in bound.arguments.items():
                 annotation = hints.get(name)
                 if annotation is not None:
-                    bound.arguments[name] = _normalize_arg(value, annotation)
+                    bound.arguments[name] = _normalize_arg(value, annotation, native=native)
                     if not _shape_ok(bound.arguments[name], annotation):
                         return err()
         except InvalidError:
@@ -1281,7 +1309,7 @@ def _untrusted_key_locator_body(compact: bytes, bounds: Bounds | None) -> KeyLoc
     if len(parts) != 3:
         _fail("key_locator: three segments")
     protected_text = parts[0]
-    # Cross-vendor (key-locator empty segments): the contract (spec/bap-v1.md §18) only
+    # The contract (spec/bap-v1.md §18) only
     # requires exactly 3
     # segments and decodes the PROTECTED segment alone: payload and signature are bound to _ and
     # never decoded or size-checked, so empty payload/signature segments are ACCEPTED. Only an empty
@@ -1306,7 +1334,7 @@ def _untrusted_key_locator_body(compact: bytes, bounds: Bounds | None) -> KeyLoc
     if not (1 <= len(kid_v.v) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("header: kid bytes")
     kid = _unwrap(utf8_str(kid_v.v))
-    if _KID_CHARSET.match(kid) is None:
+    if _KID_CHARSET.fullmatch(kid) is None:
         _fail("header: kid charset")
     return KeyLocator(key_id=kid)
 
@@ -1319,12 +1347,21 @@ def decode_grant(compact: bytes, bounds: Bounds | None = None) -> Result[GrantDe
     return _trying(lambda: _decode_grant_body(compact, bounds))
 
 
-def _decode_grant_body(compact: bytes, bounds: Bounds | None) -> GrantDecoded:
+def _decode_grant_body(
+    compact: bytes, bounds: Bounds | None, grant_profile: str = "standard"
+) -> GrantDecoded:
     b = bounds if bounds is not None else MAXIMUM_BOUNDS
     seg = _parse_compact(compact, b)
-    kid = _parse_grant_header(seg, b)
-    p = _unwrap(json_decode(seg.payload_bytes, b))
+    kid, p = _grant_profile_claims(seg, b, grant_profile)
+    return _grant_claims(p, kid, b)
+
+
+def _approval_grant_payload(p: Tagged, b: Bounds) -> GrantDecoded:
     _validate_grant_payload(p, b)
+    return _grant_claims(p, "", b)
+
+
+def _grant_claims(p: Tagged, kid: str, b: Bounds) -> GrantDecoded:
     if not isinstance(p, JObject):
         _fail("decode_grant: payload object")
     iss = _require_string_or_uri(p.v.get("iss"), "iss", b)
@@ -1333,7 +1370,7 @@ def _decode_grant_body(compact: bytes, bounds: Bounds | None) -> GrantDecoded:
     iat = _require_int(p.v.get("iat"), "iat")
     nbf = _require_int(p.v.get("nbf"), "nbf")
     exp = _require_int(p.v.get("exp"), "exp")
-    if not (iat < exp) or not (nbf < exp):
+    if not _coherent_times(iat, nbf, exp):
         _fail("grant: times coherent")
     cnf = p.v["cnf"]
     cnf = _require_object_exact(cnf, ["jkt"], "grant cnf")
@@ -1359,15 +1396,15 @@ def _decode_grant_body(compact: bytes, bounds: Bounds | None) -> GrantDecoded:
 # 3. decode_proof.
 @_closed_shape
 def decode_proof(compact: bytes, bounds: Bounds | None = None) -> Result[ProofDecoded]:
-    """Decode canonical proof bytes without signature verification; diagnostic rendering redacts its nonce."""
+    """Parse a standard major-2 request proof without evaluating signature or trust."""
 
-    return _trying(lambda: _decode_proof_body(compact, bounds, "standard"))
+    return _trying(lambda: cast(ProofDecoded, _decode_proof_body(compact, bounds, "standard")))
 
 
 def _decode_proof_body(
     compact: bytes, bounds: Bounds | None, profile: ProofProfile
-) -> ProofDecoded:
-    b = bounds if bounds is not None else MAXIMUM_BOUNDS
+) -> ProofDecoded | DetachedArtifactProofDecoded:
+    b = _unwrap(coerce_bounds(bounds if bounds is not None else MAXIMUM_BOUNDS))
     seg = _parse_compact(compact, b)
     holder_thumbprint, holder_public_key = _parse_proof_header(seg, b, profile)
     p = _unwrap(json_decode(seg.payload_bytes, b))
@@ -1377,23 +1414,32 @@ def _decode_proof_body(
     jti = _require_string_or_uri(p.v.get("jti"), "jti", b)
     from .facts import ProofDecoded
 
-    def text(name: str) -> str:
-        member = p.v[name]
-        assert isinstance(member, JString)
-        return _unwrap(utf8_str(member.v))
-
-    nonce = p.v.get("nonce")
+    if profile == "detached_artifact":
+        return DetachedArtifactProofDecoded(
+            version=VERSION,
+            proof_id=jti,
+            holder_thumbprint=holder_thumbprint,
+            holder_public_key=holder_public_key,
+            nonce=_unwrap(utf8_str(cast(JString, p.v["nonce"]).v)) if "nonce" in p.v else None,
+            invocation_id=_require_uuid(p.v.get("ba_inv"), "ba_inv"),
+            operation=_require_operation(p.v.get("ba_op"), "ba_op", b),
+            grant_hash=_require_b64url_n(p.v.get("ath"), "ath", 32),
+            request_hash=_require_b64url_n(p.v.get("ba_req"), "ba_req", 32),
+            proof_issued_at=_require_int(p.v.get("iat"), "iat"),
+            artifact_digest=_require_b64url_n(p.v.get("ba_art"), "ba_art", 32),
+            artifact_format=_require_operation(p.v.get("ba_art_f"), "ba_art_f", b),
+        )
     return ProofDecoded(
         version=VERSION,
         proof_id=jti,
         holder_thumbprint=holder_thumbprint,
         holder_public_key=holder_public_key,
-        method=text("htm"),
-        target_uri=text("htu"),
+        method=_unwrap(utf8_str(cast(JString, p.v["htm"]).v)) if "htm" in p.v else "",
+        target_uri=_unwrap(utf8_str(cast(JString, p.v["htu"]).v)) if "htu" in p.v else "",
         issued_at=_require_int(p.v.get("iat"), "iat"),
-        nonce=text("nonce") if nonce is not None else None,
-        invocation_id=text("ba_inv"),
-        operation=text("ba_op"),
+        nonce=_unwrap(utf8_str(cast(JString, p.v["nonce"]).v)) if "nonce" in p.v else None,
+        invocation_id=_require_uuid(p.v.get("ba_inv"), "ba_inv"),
+        operation=_require_operation(p.v.get("ba_op"), "ba_op", b),
         grant_hash=_require_b64url_n(p.v.get("ath"), "ath", 32),
         request_hash=_require_b64url_n(p.v.get("ba_req"), "ba_req", 32),
     )
@@ -1410,10 +1456,10 @@ def verify_grant(
 
 
 def _verify_grant_body(
-    compact: bytes, trusted: TrustedIssuer, expected: ExpectedGrant
+    compact: bytes, trusted: TrustedIssuer, expected: ExpectedGrant, grant_profile: str = "standard"
 ) -> GrantFacts:
-    # Reject malformed trusted context with a closed error rather than AttributeError
-    # (spec/bap-v1.md §16, REQ1-VERIFY-revalidate, REQ1-VERIFY-return-shape).
+    # Trusted issuer context is closed (spec/bap-v1.md §16): a missing issuer or
+    # missing public_key/key_id fails with the value-free Result error.
     if trusted is None:
         _fail("verify_grant: trusted issuer required")
     if not isinstance(getattr(trusted, "public_key", None), bytes) or len(trusted.public_key) != 32:
@@ -1425,8 +1471,8 @@ def _verify_grant_body(
     # REQ1-VERIFY-time-bounds, REQ1-VERIFY-revalidate).
     if not _is_int(expected.evaluation_time):
         _fail("verify_grant: integer evaluation time")
-    # Resolve caller bounds once and apply them to every nested parse and check
-    # (spec/bap-v1.md §17, REQ1-BOUNDS-tighten-only, REQ1-BOUNDS-ordering).
+    # Resolve the caller's bounds once for skew and every bound-sensitive claim
+    # check below (spec/bap-v2.md §4 and spec/bap-v1.md §16).
     b = _unwrap(coerce_bounds(expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS))
     if (
         not _is_int(expected.clock_skew)
@@ -1435,11 +1481,9 @@ def _verify_grant_body(
     ):
         _fail("verify_grant: skew")
     seg = _parse_compact(compact, b)
-    kid = _parse_grant_header(seg, b)
+    kid, p = _grant_profile_claims(seg, b, grant_profile)
     if kid != trusted.key_id:
         _fail("verify_grant: kid exact")
-    p = _unwrap(json_decode(seg.payload_bytes, b))
-    _validate_grant_payload(p, b)
     if not isinstance(p, JObject):
         _fail("verify_grant: payload object")
     iss = _require_string_or_uri(p.v.get("iss"), "iss", b)
@@ -1451,7 +1495,7 @@ def _verify_grant_body(
     iat = _require_int(p.v.get("iat"), "iat")
     nbf = _require_int(p.v.get("nbf"), "nbf")
     exp = _require_int(p.v.get("exp"), "exp")
-    if not (iat < exp) or not (nbf < exp):
+    if not _coherent_times(iat, nbf, exp):
         _fail("verify_grant: times coherent")
     if not (iat <= expected.evaluation_time + expected.clock_skew):
         _fail("verify_grant: iat window")
@@ -1486,17 +1530,22 @@ def _verify_grant_body(
 def check_envelope(
     grant_compact: bytes, proof_compact: bytes, expected: ExpectedRequest
 ) -> Result[EnvelopeFacts]:
-    """Verify a grant and holder proof against the exact caller-derived request; return facts, never permission."""
+    """Verify major-2 grant and holder signatures and all explicit request bindings."""
 
-    return _trying(lambda: _check_envelope_body(grant_compact, proof_compact, expected, "standard"))
+    return _trying(
+        lambda: cast(
+            EnvelopeFacts, _check_envelope_body(grant_compact, proof_compact, expected, "standard")
+        )
+    )
 
 
 def _check_envelope_body(
     grant_compact: bytes,
     proof_compact: bytes,
-    expected: ExpectedRequest,
+    expected: ExpectedRequest | ExpectedArtifact,
     profile: ProofProfile,
-) -> EnvelopeFacts:
+    grant_profile: str = "standard",
+) -> EnvelopeFacts | ArtifactFacts:
     t = expected.trusted_issuer
     # Reject malformed trusted context with a closed error rather than AttributeError
     # (spec/bap-v1.md §16, REQ1-VERIFY-revalidate, REQ1-VERIFY-return-shape).
@@ -1511,8 +1560,8 @@ def _check_envelope_body(
     # REQ1-VERIFY-time-bounds, REQ1-VERIFY-revalidate).
     if not _is_int(expected.evaluation_time):
         _fail("check_envelope: integer evaluation time")
-    # Resolve caller bounds once and apply them to every nested parse and check
-    # (spec/bap-v1.md §17, REQ1-BOUNDS-tighten-only, REQ1-BOUNDS-ordering).
+    # Resolve the caller's bounds once for skew, proof age, and parsing both
+    # credentials (spec/bap-v2.md §4 and spec/bap-v1.md §16).
     b = _unwrap(coerce_bounds(expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS))
     if (
         not _is_int(expected.clock_skew)
@@ -1526,15 +1575,19 @@ def _check_envelope_body(
         or expected.proof_max_age > _unwrap(bounds_resolve(b, "proof_max_age"))
     ):
         _fail("check_envelope: proof_max_age")
+    if profile == "detached_artifact":
+        from .detached_artifact import ExpectedArtifact, _validate_expected_artifact
+
+        if not isinstance(expected, ExpectedArtifact):
+            _fail("artifact envelope: expected context")
+        _validate_expected_artifact(expected, b)
     if profile == "local_loopback_http" and not isinstance(expected.nonce, NonceRequired):
         _fail("check_envelope: nonce required")
     # --- verify grant (issuer signature + context) ---
     gseg = _parse_compact(grant_compact, b)
-    gkid = _parse_grant_header(gseg, b)
+    gkid, gp = _grant_profile_claims(gseg, b, grant_profile)
     if gkid != t.key_id:
         _fail("check_envelope: grant kid")
-    gp = _unwrap(json_decode(gseg.payload_bytes, b))
-    _validate_grant_payload(gp, b)
     if not isinstance(gp, JObject):
         _fail("check_envelope: grant payload")
     giss = _require_string_or_uri(gp.v.get("iss"), "iss", b)
@@ -1546,9 +1599,9 @@ def _check_envelope_body(
     giat = _require_int(gp.v.get("iat"), "iat")
     gnbf = _require_int(gp.v.get("nbf"), "nbf")
     gexp = _require_int(gp.v.get("exp"), "exp")
-    # Both grant and envelope verification require iat < exp and nbf < exp
-    # (spec/bap-v1.md §16, REQ1-VERIFY-grant-times).
-    if not (giat < gexp) or not (gnbf < gexp):
+    # Grant-time coherence requires iat < exp and nbf < exp in envelope checks
+    # as in standalone grant verification (spec/bap-v1.md §16).
+    if not _coherent_times(giat, gnbf, gexp):
         _fail("check_envelope: grant times coherent")
     if not (giat <= expected.evaluation_time + expected.clock_skew):
         _fail("check_envelope: grant iat")
@@ -1579,12 +1632,23 @@ def _check_envelope_body(
     if not isinstance(pp_ath, JString) or _unwrap(utf8_str(pp_ath.v)) != ath_b64:
         _fail("check_envelope: ath")
     # Method / URI / invocation / operation bindings.
-    htm = _require_method(pp.v.get("htm"), "htm", b)
-    if htm != expected.method:
-        _fail("check_envelope: method")
-    htu = _require_normalized_uri(pp.v.get("htu"), "htu", b, profile)
-    if htu != expected.target_uri:
-        _fail("check_envelope: target_uri")
+    htu = ""
+    if profile == "detached_artifact":
+        artifact_expected = cast("ExpectedArtifact", expected)
+        asserted_digest = _require_b64url_n(pp.v.get("ba_art"), "ba_art", 32)
+        if not _bytes_equal(asserted_digest, artifact_expected.artifact_digest):
+            _fail("artifact envelope: digest binding")
+        asserted_format = _require_operation(pp.v.get("ba_art_f"), "ba_art_f", b)
+        if asserted_format != artifact_expected.artifact_format:
+            _fail("artifact envelope: format binding")
+    elif profile != "permission_answer":
+        request_expected = cast(ExpectedRequest, expected)
+        htm = _require_method(pp.v.get("htm"), "htm", b)
+        if htm != request_expected.method:
+            _fail("check_envelope: method")
+        htu = _require_normalized_uri(pp.v.get("htu"), "htu", b, profile)
+        if htu != request_expected.target_uri:
+            _fail("check_envelope: target_uri")
     ba_inv = _require_uuid(pp.v.get("ba_inv"), "ba_inv")
     if ba_inv != expected.invocation_id:
         _fail("check_envelope: invocation_id")
@@ -1645,6 +1709,27 @@ def _check_envelope_body(
             _fail("check_envelope: selector")
     from .facts import EnvelopeFacts
 
+    if profile == "detached_artifact":
+        artifact_expected = cast("ExpectedArtifact", expected)
+        return ArtifactFacts(
+            version=VERSION,
+            issuer=giss,
+            grant_id=_require_string_or_uri(gp.v.get("jti"), "jti", b),
+            issuer_key_fingerprint=gfp,
+            holder_thumbprint=holder_thumbprint,
+            matched_audience=expected.audience,
+            issued_at=giat,
+            not_before=gnbf,
+            expires_at=gexp,
+            proof_id=_require_string_or_uri(pp.v.get("jti"), "jti", b),
+            invocation_id=ba_inv,
+            operation=ba_op,
+            grant_hash=ath_raw,
+            request_hash=ba_req_raw,
+            proof_issued_at=piat,
+            artifact_digest=artifact_expected.artifact_digest,
+            artifact_format=artifact_expected.artifact_format,
+        )
     return EnvelopeFacts(
         version=VERSION,
         issuer=giss,
@@ -1762,8 +1847,8 @@ def check_chain(chain: ChainInput, expected: ExpectedChain) -> Result[ChainFacts
 
 
 def _check_chain_body(chain: ChainInput, expected: ExpectedChain) -> ChainFacts:
-    # Expected-side AND ChainInput-side chain integers type-strict (cross-vendor
-    # rounds 14+17: Python 1 == True wrong-accepted row_count=True /
+    # Expected-side AND ChainInput-side chain integers type-strict
+    # (Python 1 == True wrong-accepted row_count=True /
     # first_sequence=True where TS/Rust reject).
     _expected_int(expected.first_sequence, "check_chain: first_sequence type")
     _expected_int(expected.last_sequence, "check_chain: last_sequence type")
@@ -1863,7 +1948,7 @@ def _grant_signing_input_body(grant: GrantProducer, bounds: Bounds | None) -> Si
     key_id_bytes = _unwrap(str_utf8(grant.key_id))
     if not (1 <= len(key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("grant_signing_input: key_id bytes")
-    if _KID_CHARSET.match(grant.key_id) is None:
+    if _KID_CHARSET.fullmatch(grant.key_id) is None:
         _fail("grant_signing_input: key_id charset")
     if not _is_string_or_uri(grant.issuer):
         _fail("grant_signing_input: issuer")
@@ -1916,7 +2001,7 @@ def _build_grant_payload(grant: GrantProducer, b: Bounds) -> Tagged:
         name_bytes = _unwrap(str_utf8(op.name))
         if not (1 <= len(name_bytes) <= _unwrap(bounds_resolve(b, "operation_bytes"))):
             _fail("grant_signing_input: operation name bytes")
-        if _OPERATION_PRINTABLE.match(op.name) is None:
+        if _OPERATION_PRINTABLE.fullmatch(op.name) is None:
             _fail("grant_signing_input: operation name charset")
         if not (1 <= len(op.selectors) <= _unwrap(bounds_resolve(b, "selectors"))):
             _fail("grant_signing_input: selectors count")
@@ -2058,9 +2143,9 @@ def proof_signing_input(proof: ProofProducer, bounds: Bounds | None = None) -> R
 
 
 def _proof_signing_input_body(
-    proof: ProofProducer, bounds: Bounds | None, profile: ProofProfile
+    proof: ProofProducer | DetachedArtifactProof, bounds: Bounds | None, profile: ProofProfile
 ) -> SigningInput:
-    b = bounds if bounds is not None else MAXIMUM_BOUNDS
+    b = _unwrap(coerce_bounds(bounds if bounds is not None else MAXIMUM_BOUNDS))
     _require(len(proof.holder_public_key) == 32, "proof_signing_input: holder key width")
     proof_id_bytes = _unwrap(str_utf8(proof.proof_id))
     if not _is_string_or_uri(proof.proof_id) or (
@@ -2068,25 +2153,29 @@ def _proof_signing_input_body(
         and not (1 <= len(proof_id_bytes) <= _unwrap(bounds_resolve(b, "identifier_bytes")))
     ):
         _fail("proof_signing_input: proof_id")
-    method_bytes = _unwrap(str_utf8(proof.method))
-    if not (1 <= len(method_bytes) <= _unwrap(bounds_resolve(b, "method_bytes"))):
-        _fail("proof_signing_input: method bytes")
-    if _METHOD_TOKEN.match(proof.method) is None:
-        _fail("proof_signing_input: method token")
-    normalizer = uri_normalize if profile == "standard" else local_loopback_http_uri_normalize
-    htu_norm = normalizer(_unwrap(str_utf8(proof.target_uri)), b)
-    if not isinstance(htu_norm, Ok):
-        _fail("proof_signing_input: htu")
-    if _unwrap(utf8_str(htu_norm.value)) != proof.target_uri:
-        _fail("proof_signing_input: htu pre-normalized")
+    method_bytes = b""
+    target_uri = ""
+    if profile == "detached_artifact":
+        from .detached_artifact import DetachedArtifactProof, _require_artifact_digest
+
+        if not isinstance(proof, DetachedArtifactProof):
+            _fail("artifact producer: proof type")
+        _require_artifact_digest(proof.artifact_digest)
+        _require_operation(JString(_unwrap(str_utf8(proof.artifact_format))), "artifact_format", b)
+    elif profile != "permission_answer":
+        request_proof = cast(ProofProducer, proof)
+        method_bytes = _unwrap(str_utf8(request_proof.method))
+        target_uri = request_proof.target_uri
+    if profile not in ("detached_artifact", "permission_answer"):
+        _validate_producer_target(method_bytes, target_uri, b, profile)
     if not isinstance(proof.issued_at, int) or isinstance(proof.issued_at, bool):
         _fail("proof_signing_input: integer iat")
-    if _UUID_RE.match(proof.invocation_id) is None:
+    if _UUID_RE.fullmatch(proof.invocation_id) is None:
         _fail("proof_signing_input: invocation_id")
     op_bytes = _unwrap(str_utf8(proof.operation))
     if not (1 <= len(op_bytes) <= _unwrap(bounds_resolve(b, "operation_bytes"))):
         _fail("proof_signing_input: operation bytes")
-    if _OPERATION_PRINTABLE.match(proof.operation) is None:
+    if _OPERATION_PRINTABLE.fullmatch(proof.operation) is None:
         _fail("proof_signing_input: operation charset")
     if profile == "local_loopback_http" and proof.nonce is None:
         _fail("proof_signing_input: nonce required")
@@ -2102,8 +2191,9 @@ def _proof_signing_input_body(
         "jwk": _jwk_to_tagged(jwk),
         "typ": JString(_unwrap(str_utf8(_proof_typ(profile)))),
     }
-    # Bound the compact structure before hashing the complete received grant
-    # (spec/bap-v1.md §§11,17, REQ1-CLAIM-ath, REQ1-BOUNDS-ordering).
+    # Producer ath: gate the grant compact by scan (shape+size, NOT base64url canonicity) before
+    # hashing it into `ath` (spec/bap-v1.md §16). A
+    # caller-supplied non-compact grant must not be embedded as sha256(garbage) in the proof.
     _scan_compact(proof.grant_compact, b)
     ath_raw = _unwrap(sha256(proof.grant_compact))
     ba_req_raw = _unwrap(compute_request_digest(proof.operation, proof.cast_arguments, b))
@@ -2115,15 +2205,36 @@ def _proof_signing_input_body(
             _unwrap(str_utf8(_unwrap(utf8_str(_unwrap(base64url_encode(ba_req_raw))))))
         ),
         "htm": JString(method_bytes),
-        "htu": JString(_unwrap(str_utf8(proof.target_uri))),
+        "htu": JString(_unwrap(str_utf8(target_uri))),
         "iat": JInt(proof.issued_at),
         "jti": JString(proof_id_bytes),
         "v": JInt(VERSION),
     }
+    if profile == "detached_artifact":
+        artifact_proof = cast("DetachedArtifactProof", proof)
+        del payload_members["htm"]
+        del payload_members["htu"]
+        payload_members["ba_art"] = JString(
+            _unwrap(base64url_encode(artifact_proof.artifact_digest))
+        )
+        payload_members["ba_art_f"] = JString(_unwrap(str_utf8(artifact_proof.artifact_format)))
+        _validate_proof_payload(JObject(payload_members), b, profile)
+    if profile == "permission_answer":
+        del payload_members["htm"]
+        del payload_members["htu"]
+        _validate_proof_payload(JObject(payload_members), b, profile)
     if proof.nonce is not None:
         payload_members["nonce"] = JString(_unwrap(str_utf8(proof.nonce)))
     return SigningInput(
-        kind="proof" if profile == "standard" else "local_loopback_http_proof",
+        kind=(
+            "permission_answer_proof"
+            if profile == "permission_answer"
+            else "detached_artifact_proof"
+            if profile == "detached_artifact"
+            else "proof"
+            if profile == "standard"
+            else "local_loopback_http_proof"
+        ),
         protected_segment=_unwrap(
             str_utf8(
                 _unwrap(
@@ -2143,6 +2254,21 @@ def _proof_signing_input_body(
             )
         ),
     )
+
+
+def _validate_producer_target(
+    method_bytes: bytes, target_uri: str, b: Bounds, profile: ProofProfile
+) -> None:
+    if not (1 <= len(method_bytes) <= _unwrap(bounds_resolve(b, "method_bytes"))):
+        _fail("proof_signing_input: method bytes")
+    if _METHOD_TOKEN.fullmatch(_unwrap(utf8_str(method_bytes))) is None:
+        _fail("proof_signing_input: method token")
+    normalizer = uri_normalize if profile == "standard" else local_loopback_http_uri_normalize
+    htu_norm = normalizer(_unwrap(str_utf8(target_uri)), b)
+    if not isinstance(htu_norm, Ok):
+        _fail("proof_signing_input: htu")
+    if _unwrap(utf8_str(htu_norm.value)) != target_uri:
+        _fail("proof_signing_input: htu pre-normalized")
 
 
 def _jwk_to_tagged(jwk: OkpPublic) -> Tagged:
@@ -2173,10 +2299,14 @@ def _assemble_compact_for(
     profile: ProofProfile,
 ) -> Result[bytes]:
     def body() -> bytes:
-        # spec/bap-v1.md §17 divergence closed (2026-08-18): apply caller-tightened segment
+        # spec/bap-v1.md §17: apply caller-tightened segment
         # and compact ceilings at assembly (spec/bap-v1.md §17,
         # REQ1-BOUNDS-tighten-only, REQ1-BOUNDS-ordering). Absent bounds use maxima.
         b = _unwrap(coerce_bounds(bounds if bounds is not None else MAXIMUM_BOUNDS))
+        if profile == "permission_answer" and input_.kind != "permission_answer_proof":
+            _fail("assemble_compact: permission profile kind")
+        if profile == "detached_artifact" and input_.kind != "detached_artifact_proof":
+            _fail("assemble_compact: artifact profile kind")
         if profile == "local_loopback_http" and input_.kind != "local_loopback_http_proof":
             _fail("assemble_compact: local profile kind")
         if len(input_.protected_segment) > _unwrap(
@@ -2207,6 +2337,18 @@ def _assemble_compact_for(
         elif input_.kind == "local_loopback_http_proof" and profile == "local_loopback_http":
             _parse_proof_header(seg, b, "local_loopback_http")
             _validate_proof_payload(payload, b, "local_loopback_http")
+        elif input_.kind == "detached_artifact_proof" and profile == "detached_artifact":
+            from .detached_artifact import _require_canonical_signature
+
+            _, public_key = _parse_proof_header(seg, b, "detached_artifact")
+            _validate_proof_payload(payload, b, "detached_artifact")
+            _require_canonical_signature(signature, public_key)
+        elif input_.kind == "permission_answer_proof" and profile == "permission_answer":
+            from .detached_artifact import _require_canonical_signature
+
+            _, public_key = _parse_proof_header(seg, b, profile)
+            _validate_proof_payload(payload, b, profile)
+            _require_canonical_signature(signature, public_key)
         elif input_.kind == "boundary_anchor":
             _parse_anchor_header(seg, b)
             _validate_anchor_payload(payload, seg.payload_bytes, b)
@@ -2237,7 +2379,7 @@ def _boundary_anchor_signing_input_body(
     key_id_bytes = _unwrap(str_utf8(anchor.key_id))
     if not (1 <= len(key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("anchor_signing_input: key_id bytes")
-    if _KID_CHARSET.match(anchor.key_id) is None:
+    if _KID_CHARSET.fullmatch(anchor.key_id) is None:
         _fail("anchor_signing_input: key_id charset")
     if not _is_string_or_uri(anchor.anchor_id):
         _fail("anchor_signing_input: anchor_id")
@@ -2319,12 +2461,12 @@ def _key_transition_signing_input_body(
     current_key_id_bytes = _unwrap(str_utf8(t.current_key_id))
     if not (1 <= len(current_key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("transition_signing_input: current_key_id bytes")
-    if _KID_CHARSET.match(t.current_key_id) is None:
+    if _KID_CHARSET.fullmatch(t.current_key_id) is None:
         _fail("transition_signing_input: current_key_id charset")
     next_key_id_bytes = _unwrap(str_utf8(t.next_key_id))
     if not (1 <= len(next_key_id_bytes) <= _unwrap(bounds_resolve(b, "kid_bytes"))):
         _fail("transition_signing_input: next_key_id bytes")
-    if _KID_CHARSET.match(t.next_key_id) is None:
+    if _KID_CHARSET.fullmatch(t.next_key_id) is None:
         _fail("transition_signing_input: next_key_id charset")
     if not _is_string_or_uri(t.transition_id):
         _fail("transition_signing_input: transition_id")
@@ -2459,7 +2601,7 @@ def _utf8_bytes(v: object, ctx: str) -> int:
 
 
 def _expected_int(v: object, ctx: str) -> int:
-    """Type-strict expected-side integer (cross-vendor round 2: Python ``1 == True``,
+    """Type-strict expected-side integer (Python ``1 == True``,
     so an untyped boolean expected field would equal a decoded 0/1 at the match)."""
     if not isinstance(v, int) or isinstance(v, bool):
         _fail(ctx)
@@ -2757,7 +2899,7 @@ def _verify_key_transition_body(
     b = _unwrap(coerce_bounds(expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS))
     # Key-window endpoints magnitude-bounded (both keys: the Rust parity).
     # The anchor_bytes compact ceiling at the STANDALONE verify entry
-    # (spec/bap-v1.md §15 (transitions): cross-vendor round 12).
+    # (spec/bap-v1.md §15 (transitions)).
     if len(compact) > _unwrap(bounds_resolve(b, "anchor_bytes")):
         _fail("verify_key_transition: anchor_bytes")
     _ovf = _expected_int(old_key.valid_from, "verify_key_transition: valid_from type")
@@ -2865,7 +3007,7 @@ def _verify_anchored_export_body(
     archived: ArchivedObject, key_chain: HistoricalKeyChain, expected: ExpectedExport
 ) -> AnchoredExportFacts:
     # Expected chain integers type-strict BEFORE the sequence arithmetic
-    # (cross-vendor round 17: a non-int first_sequence raised TypeError at the
+    # (a non-int first_sequence raised TypeError at the
     # `- 1` where TS fails closed and Rust is typed).
     _expected_int(expected.chain.first_sequence, "verify_anchored_export: first_sequence type")
     _expected_int(expected.chain.last_sequence, "verify_anchored_export: last_sequence type")
@@ -2878,7 +3020,7 @@ def _verify_anchored_export_body(
         coerce_bounds(expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS)
     )
     _mpre = _unwrap(bounds_resolve(_bpre, "integer_magnitude"))
-    # Cross-vendor round 18 (claude): the count ceiling BEFORE the hoisted per-element walk
+    # The count ceiling BEFORE the hoisted per-element walk
     # (the round-3 invariant: the hoist must not regress it; the TS sibling ordered this
     # way from the start).
     if len(expected.transitions) > _unwrap(bounds_resolve(_bpre, "key_transitions")):
@@ -2921,7 +3063,7 @@ def _verify_anchored_export_body(
                 <= _utf8_bytes(_anch.key_id, f"verify_anchored_export: {_which} key_id")
                 <= _unwrap(bounds_resolve(_bpre, "kid_bytes"))
             )
-            or _KID_CHARSET.match(_anch.key_id) is None
+            or _KID_CHARSET.fullmatch(_anch.key_id) is None
         ):
             _fail(f"verify_anchored_export: {_which} key_id")
         if len(_anch.chain_hash) != 32 or len(_anch.key_fingerprint) != 32:
@@ -2944,7 +3086,7 @@ def _verify_anchored_export_body(
                     <= _utf8_bytes(_kid, f"verify_anchored_export: transition {_ti} key_id")
                     <= _unwrap(bounds_resolve(_bpre, "kid_bytes"))
                 )
-                or _KID_CHARSET.match(_kid) is None
+                or _KID_CHARSET.fullmatch(_kid) is None
             ):
                 _fail(f"verify_anchored_export: transition {_ti} key_id")
         if (
@@ -2959,7 +3101,7 @@ def _verify_anchored_export_body(
     if len(key_chain.keys) != len(expected.transitions) + 1:
         _fail("verify_anchored_export: key count bound")
     # Expected-side identifier strings used in header construction must be
-    # well-formed BEFORE the digest (cross-vendor round 16: a lone-surrogate
+    # well-formed BEFORE the digest (a lone-surrogate
     # chain_id raised UnicodeEncodeError out of the Result API at the
     # str_utf8() header encode: the same escape class as key_id/version).
     _utf8_bytes(expected.chain.chain_id, "verify_anchored_export: chain_id encoding")
@@ -2967,7 +3109,7 @@ def _verify_anchored_export_body(
     _utf8_bytes(expected.end_anchor.chain_id, "verify_anchored_export: chain_id encoding")
     for _t in expected.transitions:
         _utf8_bytes(_t.chain_id, "verify_anchored_export: chain_id encoding")
-    # Key ID/public-key SHAPE before the digest (cross-vendor round 14: an
+    # Key ID/public-key SHAPE before the digest (an
     # oversized key ID reached the SHA-256 call in a live probe: the window
     # gates alone were incomplete pre-hash validation).
     for _k in key_chain.keys:
@@ -3059,7 +3201,7 @@ def _verify_anchored_export_body(
     digest = _unwrap(sha256(*archived.chunks))
     if not _bytes_equal(digest, expected.digest):
         _fail("verify_anchored_export: digest")
-    # (the version SHAPE + equality gates ran before the digest: round 12.)
+    # (the version SHAPE + equality gates ran before the digest.)
     # Materialize for parsing ONLY after the digest matches (caller-legitimate, bounded archive).
     archive = b"".join(archived.chunks)
     if len(archive) <= len(ARCHIVE_PREFIX):
@@ -3095,7 +3237,7 @@ def _verify_anchored_export_body(
         _fail("verify_anchored_export: transition count")
     if len(key_chain.keys) != len(parsed.transitions) + 1:
         _fail("verify_anchored_export: key chain length")
-    # Cross-vendor re-review F1: pass the export-level resolved bounds b so a top-level tightening
+    # Pass the export-level resolved bounds b so a top-level tightening
     # takes effect in the nested anchor/transition verification (not just the nested struct's bounds).
     _verify_anchor_compact(
         parsed.start, key_chain.keys[0], expected.start_anchor, "verify_anchored_export start", b
@@ -3226,7 +3368,7 @@ def _verify_anchor_compact(
         else (expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS)
     )
     # Key-window endpoints: integral + magnitude-bounded (the standalone path's
-    # gates: cross-vendor round 7: the archive path skipped them).
+    # gates: the archive path skipped them).
     _vf = _expected_int(key.valid_from, f"{ctx}: valid_from type")
     _vb = (
         _expected_int(key.valid_before, f"{ctx}: valid_before type")
@@ -3301,7 +3443,7 @@ def _verify_transition_compact(
         else (expected.bounds if expected.bounds is not None else MAXIMUM_BOUNDS)
     )
     # Key-window endpoints: integral + magnitude-bounded for BOTH keys (the
-    # standalone path's gates: cross-vendor round 7).
+    # standalone path's gates).
     _ovf = _expected_int(current_key.valid_from, f"{ctx}: valid_from type")
     _nvf = _expected_int(next_key.valid_from, f"{ctx}: valid_from type")
     _ovb = (
@@ -3541,7 +3683,7 @@ def _validate_chunks(chunks: Sequence[bytes], bounds: Bounds = MAXIMUM_BOUNDS) -
 
 
 def _require_bounds_equal(nested: Bounds | None, top: Bounds, ctx: str) -> None:
-    """Pin a nested expected.bounds to the top-level resolved bounds (cross-vendor nested-bounds).
+    """Pin a nested expected.bounds to the top-level resolved bounds.
 
     Nested bounds must resolve to the same effective limits as ``top``
     (spec/bap-v1.md §§16-17, REQ1-VERIFY-revalidate, REQ1-BOUNDS-tighten-only). An absent nested bounds is valid

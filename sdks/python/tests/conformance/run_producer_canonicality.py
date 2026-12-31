@@ -7,7 +7,7 @@ exact agreement: a refused signature is the closed error; an accepted signature'
 emitted unchanged (byte-equality against the certified compact). The index.json SHA-256 is
 asserted at startup and every listed file is verified against its per-file SHA-256 before any
 case runs. This is the independent conformance proof: the SDK is the implementation under test,
-the corpus is the arbiter (BAP-25, erratum 3). No verification verdict changes anywhere.
+the corpus is the arbiter (erratum 3). No verification verdict changes anywhere.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ _PROFILE_KINDS = {
 }
 
 
-def require(condition, message):
+def _require(condition, message):
     if not condition:
         raise AssertionError(message)
 
@@ -250,5 +250,5 @@ if __name__ == "__main__":
     result = run_all()
     for failure in result["failures"]:
         print(failure)
-    require(result["fail"] == 0, "producer-canonicality disagreements")
+    _require(result["fail"] == 0, "producer-canonicality disagreements")
     print(f"producer-canonicality: {result['pass']}/{result['total']} cases agree")

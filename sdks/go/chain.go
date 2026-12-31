@@ -69,6 +69,7 @@ func chainHash(row []byte) [32]byte {
 
 // chainRowData is a parsed canonical row.
 type chainRowData struct {
+	Offline    bool
 	ChainID    string
 	Commitment [32]byte
 	Previous   [32]byte
@@ -78,7 +79,7 @@ type chainRowData struct {
 // parseCanonicalRow requires exact canonical bytes (a re-encoded row must
 // equal the received bytes byte-for-byte), the closed member set, and every
 // field bound.
-func parseCanonicalRow(raw []byte, b Bounds) (chainRowData, error) {
+func parseCanonicalRow(raw []byte, b Bounds, offline ...bool) (chainRowData, error) {
 	var out chainRowData
 	if len(raw) == 0 || len(raw) > b.ChainRowBytes {
 		return out, ErrInvalid
@@ -88,12 +89,17 @@ func parseCanonicalRow(raw []byte, b Bounds) (chainRowData, error) {
 		return out, ErrInvalid
 	}
 	obj, ok := v.(Obj)
-	if !ok || len(obj) != 5 {
+	if !ok || (len(obj) != 5 && !(len(offline) > 0 && offline[0] && len(obj) == 6)) {
 		return out, ErrInvalid
 	}
 	commitment, previous := "", ""
 	for _, m := range obj {
 		switch m.Key {
+		case "offline":
+			if len(offline) == 0 || !offline[0] || m.Val != Bool(true) {
+				return out, ErrInvalid
+			}
+			out.Offline = true
 		case "v":
 			if i, ok := m.Val.(Int); !ok || i != 1 {
 				return out, ErrInvalid
@@ -146,6 +152,10 @@ func parseCanonicalRow(raw []byte, b Bounds) (chainRowData, error) {
 // sequence, predecessor links, row count, first/last sequence, caller
 // predecessor, and caller head (spec/bap-v1.md §15).
 func CheckChain(input ChainInput, expected ExpectedChain) (f ChainFacts, err error) {
+	return checkChainFor(input, expected, false)
+}
+
+func checkChainFor(input ChainInput, expected ExpectedChain, offline bool) (f ChainFacts, err error) {
 	defer closedResult(&err)
 	b, err := resolveBounds(expected.Bounds)
 	if err != nil {
@@ -178,7 +188,7 @@ func CheckChain(input ChainInput, expected ExpectedChain) (f ChainFacts, err err
 	}
 	var lastHash [32]byte
 	for i, raw := range input.Rows {
-		row, err := parseCanonicalRow(raw, b)
+		row, err := parseCanonicalRow(raw, b, offline)
 		if err != nil {
 			return ChainFacts{}, ErrInvalid
 		}

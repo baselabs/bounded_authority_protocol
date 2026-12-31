@@ -24,7 +24,9 @@ _STRING_TOKEN = re.compile(
     rb'[^"\\\x00-\x1f]*+)*+"'
 )
 _SHORT_ESCAPES = frozenset(b'"\\\b\t\n\f\r')
-_RECORD_SCAFFOLD = b'{"action":,"approver_role":,"request_id":,"resources":[],"revision_digest":,"subject":,"v":1}'
+_RECORD_SCAFFOLD = (
+    b'{"action":,"approver_role":,"request_id":,"resources":[],"revision_digest":,"subject":,"v":1}'
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +41,14 @@ class RecordBounds:
 class ApprovalRecord(_Facts):
     """Canonicalizable data for one exact operation on a resource set."""
 
-    __slots__ = ("_subject", "_action", "_request_id", "_approver_role", "_resources", "_revision_digest")
+    __slots__ = (
+        "_subject",
+        "_action",
+        "_request_id",
+        "_approver_role",
+        "_resources",
+        "_revision_digest",
+    )
     _subject: str
     _action: str
     _request_id: str
@@ -101,20 +110,30 @@ class ApprovalRecord(_Facts):
     __str__ = __repr__
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, ApprovalRecord) and type(self) is type(other) and (
-            self.subject == other.subject
-            and self.action == other.action
-            and self.request_id == other.request_id
-            and self.approver_role == other.approver_role
-            and self.resources == other.resources
-            and self.revision_digest == other.revision_digest
+        return (
+            isinstance(other, ApprovalRecord)
+            and type(self) is type(other)
+            and (
+                self.subject == other.subject
+                and self.action == other.action
+                and self.request_id == other.request_id
+                and self.approver_role == other.approver_role
+                and self.resources == other.resources
+                and self.revision_digest == other.revision_digest
+            )
         )
 
     def __hash__(self) -> int:
-        return hash((
-            self.subject, self.action, self.request_id, self.approver_role,
-            self.resources, self.revision_digest,
-        ))
+        return hash(
+            (
+                self.subject,
+                self.action,
+                self.request_id,
+                self.approver_role,
+                self.resources,
+                self.revision_digest,
+            )
+        )
 
 
 def _limits(ca: Bounds, record: RecordBounds) -> RecordBounds:
@@ -163,9 +182,13 @@ def _resource_bytes(values: tuple[str, ...], limits: RecordBounds) -> tuple[byte
 
 
 def _wire_string_size(raw: bytes) -> int:
-    return 2 + len(raw) + sum(
-        1 if raw[match.start()] in _SHORT_ESCAPES else 5
-        for match in _STRING_SPECIAL.finditer(raw)
+    return (
+        2
+        + len(raw)
+        + sum(
+            1 if raw[match.start()] in _SHORT_ESCAPES else 5
+            for match in _STRING_SPECIAL.finditer(raw)
+        )
     )
 
 
@@ -198,15 +221,23 @@ def _encode(
         projected += _wire_string_size(chunk)
         if projected > limits.record_bytes:
             _fail()
-    return b"".join((
-        b'{"action":', _quote(action),
-        b',"approver_role":', _quote(role),
-        b',"request_id":', _quote(request_id),
-        b',"resources":[', b",".join(map(_quote, resources)),
-        b'],"revision_digest":', _quote(revision),
-        b',"subject":', _quote(subject),
-        b',"v":1}',
-    ))
+    return b"".join(
+        (
+            b'{"action":',
+            _quote(action),
+            b',"approver_role":',
+            _quote(role),
+            b',"request_id":',
+            _quote(request_id),
+            b',"resources":[',
+            b",".join(map(_quote, resources)),
+            b'],"revision_digest":',
+            _quote(revision),
+            b',"subject":',
+            _quote(subject),
+            b',"v":1}',
+        )
+    )
 
 
 def _string(ctx: _Ctx, maximum: int, decoder: JSONDecoder) -> str:

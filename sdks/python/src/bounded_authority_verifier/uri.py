@@ -60,7 +60,7 @@ def _normalize_local_loopback_http(data: bytes, bounds: Bounds) -> str:
     if match is None or match.group(1).lower() != b"http":
         _fail("uri: scheme")
 
-    authority_match = re.match(rb"^(127\.0\.0\.1|\[::1\])(?::([0-9]+))?$", match.group(2))
+    authority_match = re.fullmatch(rb"^(127\.0\.0\.1|\[::1\])(?::([0-9]+))?$", match.group(2))
     if authority_match is None:
         _fail("uri: loopback authority")
 
@@ -178,7 +178,7 @@ def _normalize_path(path: bytes, *, enforce_pchar: bool = False) -> bytes:
 def _is_canonical_ipv4(host: bytes) -> bool:
     octets = host.split(b".")
     return len(octets) == 4 and all(
-        _IPV4_OCTET.match(o) is not None and int(o) <= 255 for o in octets
+        _IPV4_OCTET.fullmatch(o) is not None and int(o) <= 255 for o in octets
     )
 
 
@@ -187,10 +187,10 @@ def _assert_reg_name(host: bytes) -> None:
     n = len(host)
     while i < n:
         ch = host[i : i + 1]
-        if _REG_NAME_CHAR.match(ch) is not None:
+        if _REG_NAME_CHAR.fullmatch(ch) is not None:
             i += 1
             continue
-        if ch == b"%" and i + 2 < n and _HEX2.match(host[i + 1 : i + 3]) is not None:
+        if ch == b"%" and i + 2 < n and _HEX2.fullmatch(host[i + 1 : i + 3]) is not None:
             i += 3
             continue
         _fail("uri: reg-name")
@@ -209,7 +209,7 @@ def _normalize_percent_encoding(value: bytes) -> bytes:
             _fail("uri: escape")
         octet = int(value[i + 1 : i + 3], 16)
         ch = bytes([octet])
-        if _UNRESERVED.match(ch) is not None:
+        if _UNRESERVED.fullmatch(ch) is not None:
             out.append(octet)
         else:
             out += b"%" + f"{octet:02X}".encode("ascii")
@@ -260,9 +260,9 @@ def _remove_dot_segments(path: bytes) -> bytes:
 
 
 def _ipv6_kind(literal: bytes) -> int | str | None:
-    if re.match(rb"^[0-9A-Fa-f:.]+$", literal) is not None and _valid_ipv6_literal(literal):
+    if re.fullmatch(rb"^[0-9A-Fa-f:.]+$", literal) is not None and _valid_ipv6_literal(literal):
         return 6
-    if re.match(rb"^v[0-9A-Fa-f]+\.[A-Za-z0-9._~!$&'()*+,;=:\-]+$", literal) is not None:
+    if re.fullmatch(rb"^v[0-9A-Fa-f]+\.[A-Za-z0-9._~!$&'()*+,;=:\-]+$", literal) is not None:
         return "future"
     return None
 
@@ -301,7 +301,7 @@ def _ipv6_side_length(side: bytes) -> int | None:
                 return None
             total += 2
         else:
-            if not (1 <= len(group) <= 4) or not re.match(rb"^[0-9A-Fa-f]+$", group):
+            if not (1 <= len(group) <= 4) or not re.fullmatch(rb"^[0-9A-Fa-f]+$", group):
                 return None
             total += 1
     return total

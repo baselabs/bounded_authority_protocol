@@ -15,6 +15,9 @@ defmodule BoundedAuthorityProtocol.SpecFactsTest do
   @label_to_field %{
     "compact input bytes" => :compact_bytes,
     "content assertion bytes" => :content_bytes,
+    "signed response content bytes" => :response_body_bytes,
+    "detached artifact bytes" => :artifact_bytes,
+    "retained object location bytes" => :retention_location_bytes,
     "encoded segment bytes" => :encoded_segment_bytes,
     "decoded segment bytes" => :decoded_segment_bytes,
     "raw JSON bytes" => :json_bytes,
@@ -115,10 +118,35 @@ defmodule BoundedAuthorityProtocol.SpecFactsTest do
     profile = File.read!("spec/bap-content-assertion-v1.md")
     [_, ceiling] = Regex.run(~r/^\| `content_bytes` \| ([0-9,]+) \|$/m, profile)
 
-    Map.put(
-      facts["bounds"],
+    response_profile = File.read!("spec/bap-signed-response-http-v1.md")
+
+    [_, response_ceiling] =
+      Regex.run(~r/^\| `response_body_bytes` \| ([0-9,]+) \|$/m, response_profile)
+
+    artifact_profile = File.read!("spec/bap-detached-artifact.md")
+
+    [_, artifact_ceiling] =
+      Regex.run(~r/^\| `artifact_bytes` \| ([0-9,]+) \|$/m, artifact_profile)
+
+    [_, retention_ceiling] =
+      Regex.run(~r/^\| `retention_location_bytes` \| ([0-9,]+) \|$/m, artifact_profile)
+
+    facts["bounds"]
+    |> Map.put(
       "content assertion bytes",
       ceiling |> String.replace(",", "") |> String.to_integer()
+    )
+    |> Map.put(
+      "signed response content bytes",
+      response_ceiling |> String.replace(",", "") |> String.to_integer()
+    )
+    |> Map.put(
+      "detached artifact bytes",
+      artifact_ceiling |> String.replace(",", "") |> String.to_integer()
+    )
+    |> Map.put(
+      "retained object location bytes",
+      retention_ceiling |> String.replace(",", "") |> String.to_integer()
     )
   end
 

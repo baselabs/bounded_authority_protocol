@@ -8,9 +8,14 @@ defmodule BoundedAuthorityProtocol.Architecture.PurityTest do
   # small for a loaded runner.
   @moduletag timeout: 300_000
 
+  alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ConsumptionRecord
   alias BoundedAuthorityProtocol.ArchitectureGate
+  alias BoundedAuthorityProtocol.BudgetAssertion
+  alias BoundedAuthorityProtocol.BudgetAssertion.Facts, as: BudgetAssertionFacts
   alias BoundedAuthorityProtocol.BuildPath
+  alias BoundedAuthorityProtocol.OfflineGrant
   alias BoundedAuthorityProtocol.TestSupport.Portable
+  alias BoundedAuthorityProtocol.V1.Bounds
 
   @root Path.expand("../..", __DIR__)
 
@@ -607,6 +612,72 @@ defmodule BoundedAuthorityProtocol.Architecture.PurityTest do
     assert source =~ "send(pid, {reference, :acknowledged})"
     assert source =~ "@sample_timeout_milliseconds"
     assert source =~ "Process.exit(pid, :kill)"
+  end
+
+  test "consumption record exports only its closed journal and verification surface" do
+    assert Enum.sort(ConsumptionRecord.__info__(:functions)) ==
+             Enum.sort(__struct__: 0, __struct__: 1, encode: 2, decode: 2, check: 3)
+  end
+
+  test "delegation has only explicit closed routes" do
+    assert Enum.sort(BoundedAuthorityProtocol.Delegation.__info__(:functions)) ==
+             Enum.sort(
+               grant_signing_input: 2,
+               assemble_compact: 2,
+               assemble_compact: 3,
+               decode_grant: 2,
+               withdrawal_content: 3,
+               check_chain: 2,
+               check_envelope: 4
+             )
+  end
+
+  test "budget assertion has a closed export inventory and value-free facts fields" do
+    assert Enum.sort(BudgetAssertion.__info__(:functions)) ==
+             Enum.sort(
+               signing_input: 2,
+               assemble_compact: 2,
+               assemble_compact: 3,
+               decode: 2,
+               verify: 3,
+               headroom: 3,
+               verify_link: 2
+             )
+
+    fields = Map.keys(BudgetAssertionFacts.__struct__())
+    refute :cap in fields or :spent in fields or :currency in fields
+  end
+
+  test "offline chain routes are named and present without a bounds field" do
+    assert Code.ensure_loaded?(BoundedAuthorityProtocol.V1)
+
+    for {name, arity} <- [
+          encode_offline_consumption_entry: 2,
+          check_offline_chain: 2,
+          encode_offline_anchored_export: 2,
+          verify_offline_anchored_export: 3,
+          count_offline_entries: 3
+        ] do
+      assert function_exported?(BoundedAuthorityProtocol.V1, name, arity)
+    end
+
+    refute Map.has_key?(Bounds.maximum(), :offline)
+  end
+
+  test "offline grant sibling has an exact named export inventory" do
+    assert Enum.sort(OfflineGrant.__info__(:functions)) ==
+             Enum.sort(
+               assemble_compact: 2,
+               assemble_compact: 3,
+               check_envelope: 2,
+               decode_grant: 2,
+               decode_limits: 4,
+               encode_limits: 4,
+               grant_signing_input: 2,
+               untrusted_key_locator: 1,
+               untrusted_key_locator: 2,
+               verify_grant: 3
+             )
   end
 
   test "new protocol mechanics have exact compiled public exports" do

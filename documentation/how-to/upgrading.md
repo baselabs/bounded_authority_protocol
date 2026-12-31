@@ -1,21 +1,29 @@
-# Upgrading to 2.0
+# Upgrading
 
-Use this guide to update a host that already depends on the Elixir verifier. It covers changes to
-dependency resolution, signed content succession, stored keys and grants, and the conformance
-checks to run after an upgrade. See [Compatibility](../topics/reference/compatibility.md) for the
+Use this guide to update an application that already uses the Elixir verifier. Find the version you
+have now, apply the changes from there to the top, and then run the checks at the end. See [Compatibility](../topics/reference/compatibility.md) for the
 supported release line and the [changelog](../../CHANGELOG.md) for release history.
 
 ## Move the requirement
 
 ```elixir
 defp deps do
-  [{:bounded_authority_protocol, "~> 2.0"}]
+  [{:bounded_authority_protocol, "~> 2.1"}]
 end
 ```
 
-`~> 2.0` admits every 2.x release at or above 2.0.0. A 0.x requirement such as `~> 0.9.1`
-cannot select this release line. Then run `mix deps.update bounded_authority_protocol`
-and the packaged corpora ([Recipes](recipes.md#run-every-packaged-corpus)).
+`~> 2.1` admits every later 2.x release. Then run `mix deps.update bounded_authority_protocol` and
+the packaged corpora ([Recipes](recipes.md#run-every-packaged-corpus)).
+
+## From 2.0 to 2.1
+
+Your code needs no change. Contract-majors 1, 2 and 3 and the existing profiles keep their bytes,
+functions and verdicts. The new profiles have their own modules, and nothing accepts them until your
+code calls those modules. [Choosing a profile](../topics/profiles/choosing-a-profile.md) lists them.
+
+The package now has seventeen corpora that the conformance command can run. Add these three to your
+own list: `application-profiles/detached-artifact`, `application-profiles/permission-answer` and
+`attestation-profiles/session-bounds`.
 
 ## From 1.x to 2.0
 
@@ -24,13 +32,13 @@ their independent expected contexts. Use the predecessor's historical acceptance
 On success, read the verified facts from `Succession.predecessor` and `Succession.successor`.
 See the [migration table](../../CHANGELOG.md#migrate-from-facts-taking-operations).
 
-Run all fourteen packaged corpora, including the additive authenticated-operations corpus.
+Add the `authenticated-operations` corpus to the list that you run.
 
 ## From 1.0 or 1.1 to 1.5
 
-Existing contract-major selection and pinned corpus index hashes carry forward. Run all
-thirteen packaged corpora with the 1.5.0 CLI. If your fixtures use a bracketed StringOrURI
-host, use a valid IPv6 literal. The StringOrURI suite exercises the erratum 7 clarification.
+Existing contract-major selection and pinned corpus index hashes carry forward. If your fixtures
+use a bracketed host in a StringOrURI, use a valid IPv6 literal. The `string-or-uri` corpus covers
+this rule ([erratum 7](../topics/project/errata.md)).
 
 Select the new profiles explicitly where needed. Use the
 [profile guide](../topics/profiles/choosing-a-profile.md) to choose an ES256 content assertion, holder custody

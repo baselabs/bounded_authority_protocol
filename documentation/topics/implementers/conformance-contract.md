@@ -49,12 +49,23 @@ recomputes canonical base64url, SHA-256/JWK thumbprints, standard JWS messages, 
 A self-round-trip proves only internal consistency. Byte drift or a manifest census mismatch exits
 nonzero.
 
-BAP-03's focused vectors and independent verifier are public repository acceptance evidence. The Hex package ships the protocol schemas, runtime, and all certified corpora, including the portable v1 corpus (283 cases across 28 surfaces with a total surface × class applicability matrix, `.raw` sidecars for oversize
-wire inputs). BAP-05's corpus is normative: a second Node implementation (`conformance/corpus_independent.mjs`, node:* only) independently recomputes every corpus verdict from scratch and agrees. The corpus index declares its full public-key set (`public_key_fingerprints`); the independent runner's published-mode
-census is hard two-way (observed import-boundary keys == declared, both directions, always). The manifest partitions grow to three (grant_proof + chain_archive + corpus = 19 = canonical set); the corpus partition equals the index list. The deterministic verifier CLI (escript `bounded_authority_conformance`,
-`--corpus DIR` required, exits 0/1/2) runs the pure core against any corpus directory; the report is deterministic JCS bytes binding the index SHA-256. The `n_a` applicability criterion is falsifiable: a cell is not-applicable only when the input algebra cannot express that class for that surface; required cells must
-be ≥1, `n_a` cells must be 0, both directions enforced. Every invalid vector on the cryptographic verifying surfaces (algorithm-confusion, meaningful-byte tamper, key/claim/time/request/nonce binding, archive and chain integrity) is a one-defect skip-would-accept construction: it differs from a passing valid case in
-exactly the dimension its class names, so a verifier that skips that check would accept it. Rejection is confirmed by BOTH implementations before it is normative (a wrong invalid vector silently certifies nonconforming verifiers, so it is worse than a missing one). BAP-06 owns immutable candidate-archive proof.
+The contract-major 1 corpus has 283 cases across 28 surfaces, with a total surface by class
+applicability matrix and `.raw` sidecars for oversize wire inputs. A second Node implementation,
+`conformance/corpus_independent.mjs`, uses `node:*` modules only and recomputes every verdict from
+scratch. Its key census is exact in both directions: the keys it imports equal the
+`public_key_fingerprints` the index declares.
+
+The verifier CLI (`bounded_authority_conformance --corpus DIR`) runs the pure core against any
+corpus directory. Its report is deterministic JCS bytes that bind the index SHA-256, and it exits
+`0`, `1`, or `2`.
+
+Two rules keep the corpus honest:
+
+- **Applicability is falsifiable.** A cell is `n_a` only when the input algebra cannot express that
+  class for that surface. Every required cell has at least one case and every `n_a` cell has none.
+- **An invalid vector has one defect.** On the cryptographic surfaces it differs from a passing case
+  only in the dimension its class names, so a verifier that skips that check accepts it. Both
+  implementations must reject it before it becomes normative.
 
 ## Local-loopback HTTP application profile
 
@@ -69,12 +80,11 @@ envelope verification, and meaningful signature/header/payload mutations. The co
 standard corpus still runs unchanged; this profile is additive and cannot alter a `dpop+jwt`
 verdict.
 
-`mix local_loopback_http.verify` is the release transport gate. It opens real ephemeral HTTP listeners on
+`mix local_loopback_http.verify` checks the profile over real sockets. It opens real ephemeral HTTP listeners on
 `127.0.0.1` and `::1`, derives expected targets from listener `sockname` plus the HTTP request line, signs
 with fresh in-memory Ed25519 keys, verifies through the public profile API, and prints a secret-free JSON
-receipt. It uses no mock server, proxy, canned response, private fixture, or forwarded-header input. Passing
-this drill proves only direct local transport composition; the adopting authority runtime still tracks nonce
-and invocation identities, trust configuration, replay, revocation, and effects.
+report. It uses no mock server, proxy, canned response, or forwarded-header input. Passing this
+check proves only direct local transport; the host still tracks nonce and invocation identities, trust configuration, replay, revocation, and effects.
 
 ## Strict-Ed25519 corpus
 
@@ -120,7 +130,9 @@ each refuses a signature that no conforming signer emits and emits every accepte
   emit-unchanged rule; they are not verifiable signatures.
 - Every existing corpus, including the strict-Ed25519 corpus, runs unchanged beside it.
 
-BAP-04's public-only chain/archive corpus includes genesis, continuation, same-key boundaries,
+## Chain and archive vectors
+
+The public-only chain and archive vectors include genesis, continuation, same-key boundaries,
 one-step rollover, multi-step rollover, same-ID/equal-time rollover, and separately valid
 shortened, relinked-omission, signed cross-chain, signed reverse-time, and signed
 invalid-genesis artifacts. Its independent Node verifier imports no project code and recomputes
@@ -149,8 +161,8 @@ Conforming APIs:
 - never infer archive completeness from a self-consistent chain or treat current key status as
   evidence for a historical signature.
 
-`GrantFacts` and `EnvelopeFacts` are value-bearing/redacted, contain only their exact documented
-fields, have fixed redacted inspection and no generic encoder, and carry
+`GrantFacts` and `EnvelopeFacts` are value-bearing and redacted. They contain only their exact
+documented fields, have fixed redacted inspection and no generic encoder, and carry
 `authorization: :not_evaluated`.
 
 `ChainFacts`, `AnchorFacts`, `KeyTransitionFacts`, and `AnchoredExportFacts` follow the same closed
@@ -162,22 +174,20 @@ archive bytes, or object version is returned.
 
 Passing public vectors does not certify live revocation, replay prevention, key custody, issuance,
 database correctness, evidence durability, archive deletion, witnesses, transport authentication,
-host policy, or business-effect safety. Those require private-runtime and operational tests.
+host policy, or business-effect safety. Test those in the host that owns them.
 
 Successful decode is `verification: :not_evaluated`. Successful verification is non-authorizing
 facts. The only production invalid result is `{:error, :invalid}`; offline tooling may classify
 failures only if those classes cannot widen the runtime surface.
 
-## Cross-vendor findings → corpus/spec mapping
+## Behaviors that implementations get wrong
 
-The cross-language SDKs (BAP-09) were hardened by a multi-vendor review that surfaced byte-level
-divergences from the Elixir reference. To preserve clean-room authorship, a new SDK is authored from
-`spec/bap-v1.md` + the corpus **alone**, with no code-level derivation from the Elixir
-reference or a sibling SDK. Each behavior the review pinned is reachable from the spec or carried as
-a corpus case. The table maps every byte-level finding to its pinning artifact; `(d)`-class host
-closures stay as per-SDK mutation-gates (the corpus cannot express them).
+Write a verifier from the specification and the corpus, without reading another implementation's
+source. Each behavior below is one that a correct-looking implementation can miss. The table names
+the rule and the case that catches it. Rows marked `(d)` depend on the host language, so the corpus
+cannot express them; prove each with a mutation test in your own suite.
 
-| Finding | Surface | Class | Spec pin | Where pinned |
+| Behavior | Surface | Class | Rule | Case |
 |---|---|---|---|---|
 | astral codepoint → 4-byte UTF-8 raw | `jcs.encode` | valid | RFC 8785 §3.2.2.2 | `jcs-encode-astral-raw` |
 | DEL `U+007F` raw-emit (not `\u007f`) | `jcs.encode` | valid | RFC 8785 §3.2.2.2 + `protocol-v1.md` JCS subsection | `jcs-encode-del-raw` |
@@ -204,17 +214,16 @@ closures stay as per-SDK mutation-gates (the corpus cannot express them).
 The two `maximum_plus_one` `n_a` reasons name the consuming-surface representation constraint: the over-bound
 structured array (65797 chunks or 257 transitions) exceeds the loader's case-file `json_bytes` ceiling (65536) and the
 `.raw` sidecar is single-blob only, so the input cannot be carried as a corpus case; the bound itself stays pinned at
-`bounds.new` and is proven red-capable by the source-isolated mutation battery. The upper JCS float threshold (`>= 21`)
+`bounds.new` and is proven by the mutation tests. The upper JCS float threshold (`>= 21`)
 is unreachable from the bounded algebra (the largest representable float has decimal exponent ≈ 15.95), so no corpus
 case pins it. The spec subsection documents both thresholds and the reference implements both.
 
 ## Corpus distribution and computed verdict binding
 
-Hex carries the complete `priv/conformance/` tree, including the sibling
-`verdict-digests.json` manifest introduced in 1.1.0. The exact package census and the
-CLI's index identities cover all fourteen corpora. Each in-tree SDK carries the ten it
-runs from its standalone archive, with the same shared files and their verdict entries.
-The distribution gate compares both inventories in both directions.
+The Hex package carries the complete `priv/conformance/` tree, including the sibling
+`verdict-digests.json` manifest, and the CLI knows the index identity of every corpus in it. Each
+SDK in this repository carries the shared corpora it runs in its own archive, with the same files
+and verdict entries.
 
 Each runner records actual results by unique case ID, rejects missing execution, and verifies
 its computed digest. The [verdict digest contract](corpus-verdict-digests.md) defines index
@@ -234,9 +243,29 @@ rejection against other profiles. Approval's SDK-owned fixtures cover the host p
 sequence and presenter behavior. The Elixir report counts those fixtures separately and
 hashes the computed outcomes for the cases it executes.
 
-The published TypeScript verifier qualifies its own implementation against these same
-indexes before the Hex release, as required by [governance](../project/governance.md).
+## Other profile corpora
 
+These profiles each have their own closed corpus. The Elixir package, Python, Rust, and Go run the
+same indexed files, except where [Other languages](../sdks/other-languages.md) says a language
+has no implementation.
+
+| Profile | Corpus under `priv/conformance/` | Requirement map |
+|---|---|---|
+| Detached artifact | `application-profiles/detached-artifact` | [map](detached-artifact-requirement-map.md) |
+| MCP tool-call artifact | `application-profiles/tool-call-artifact` | [map](tool-call-artifact-requirement-map.md) |
+| Query projection | `application-profiles/query-projection` | [map](query-projection-requirement-map.md) |
+| Permission answer | `application-profiles/permission-answer` | [map](permission-answer-requirement-map.md) |
+| Approval document | `application-profiles/approval-document` | [map](approval-document-requirement-map.md) |
+| Evidence archive | `application-profiles/evidence-archive` | [map](evidence-archive-requirement-map.md) |
+| Delegated grant | `application-profiles/delegated-grant` | [map](delegated-grant-requirement-map.md) |
+| Consumption record | `application-profiles/consumption-record` | [map](consumption-record-requirement-map.md) |
+| Offline grant | `application-profiles/offline-grant` | [map](offline-grant-requirement-map.md) |
+| Offline chain | `application-profiles/offline-chain` | [map](offline-chain-requirement-map.md) |
+| Cross-surface identity | `application-profiles/cross-surface` | [map](cross-surface-requirement-map.md) |
+| Session bounds | `attestation-profiles/session-bounds` | [map](session-bounds-requirement-map.md) |
+| Signed response | `attestation-profiles/signed-response-http/v1` | [map](signed-response-requirement-map.md) |
+| Budget window | `attestation-profiles/budget-window/v1` | [map](budget-window-requirement-map.md) |
+| Budget assertion | `attestation-profiles/budget-assertion` | [map](budget-assertion-requirement-map.md) |
 
 ## Authenticated content succession corpus
 

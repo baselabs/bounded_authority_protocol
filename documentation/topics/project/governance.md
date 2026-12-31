@@ -1,19 +1,23 @@
 # Governance policy
 
-This document is the single normative home of the project's governance policy. The
-[standards track charter](../implementers/standards-track.md) § Governance points here and carries no
-independent policy statement. Decisions publish through this policy, the normative
-specifications, and the [errata registry](errata.md); there are no separately published decision
-records.
+This page states how the protocol and its package change: the change classes, the version rules, and
+the conditions for a soundness repair or a new sibling profile. Changes are published here, in the
+normative specifications, and in the [errata registry](errata.md).
 
 ## Change classes
 
-Editorial (errata; never verdict-changing) · soundness repair (an erratum that changes verdicts only from accept to reject on producer-impossible inputs, under
-every condition of § [Soundness repairs](#soundness-repairs)) · clarifying (additive docs/cases only) · byte-distinct sibling proof profile (independent
-normative/corpus/API identity, § [Byte-distinct sibling proof profiles](#byte-distinct-sibling-proof-profiles)) · byte-distinct sibling attestation profile
-(same identity shape, under its own class conditions, § [Byte-distinct sibling attestation profiles](#byte-distinct-sibling-attestation-profiles)) ·
-package-major API revision (§ [Package-major API revisions](#package-major-api-revisions)) · existing-profile wire or verification behavior (contract-major
-only). Each class maps to a package version as § [Package versions](#package-versions) states.
+- **Editorial:** an erratum that changes no verdict.
+- **Clarifying:** added documentation or conformance cases only.
+- **Soundness repair:** an erratum that changes verdicts only from accept to reject, on inputs no
+  conforming producer emits, under every condition of [Soundness repairs](#soundness-repairs).
+- **Sibling proof profile:** a separate profile with its own specification, corpus, and API. See
+  [Byte-distinct sibling proof profiles](#byte-distinct-sibling-proof-profiles).
+- **Sibling attestation profile:** the same, for standalone attestations. See
+  [Byte-distinct sibling attestation profiles](#byte-distinct-sibling-attestation-profiles).
+- **Package-major API revision:** see [Package-major API revisions](#package-major-api-revisions).
+- **Wire or verification change to an existing profile:** a new contract-major only.
+
+[Package versions](#package-versions) states the version each class requires.
 
 ## Package versions
 
@@ -31,8 +35,6 @@ From package 1.0.0:
 - **Patch:** an editorial erratum, or a fix that changes no documented behavior or verdict.
 - **Major:** a package-major API revision, removing a namespace, or changing a struct field,
   a function arity, a return shape, an enforced key, or a documented error.
-
-Before 1.0.0, a breaking change shipped as a `0.x.0` release; that rule ends at 1.0.0.
 
 ## Package-major API revisions
 
@@ -72,20 +74,18 @@ return the pre-repair verdict, which the errata entry records. A change that fai
 remains contract-major work. The first soundness repair was erratum 2 (strict Ed25519
 verification).
 
-*Note (2026-11-09):* condition 6 distinguishes keyless repairs from signer-bound ones. Erratum 2
-(strict Ed25519) is keyless: anyone can produce a malleable `S + L` signature, so it shipped with
-advisories and the earlier releases were retired. Erratum 6 (selector float zero) is signer-bound:
-every affected selector value sits inside issuer-signed bytes, so its errata entry is the
-disclosure and the earlier releases stay installable. The distinction was introduced with
-erratum 6.
+Condition 6 separates two cases. Erratum 2 (strict Ed25519) is keyless: anyone can produce the
+affected signatures, so it shipped with advisories and the earlier releases were retired. Erratum 6
+(selector float zero) is signer-bound: every affected value sits inside issuer-signed bytes, so its
+errata entry is the disclosure.
 
 ## Byte-distinct sibling proof profiles
 
 A sibling proof profile is permitted only when a new signed protected `typ` gives its artifacts a machine-visible
 identity, every existing profile rejects those bytes, and no byte accepted by an existing profile changes meaning or
 verdict. It has its own public namespace, normative specification, stable requirement namespace, conformance corpus
-identity, registry entry, and independent implementations. Every shipped SDK implements its relevant verification
-surface before release. Its first publication is a package minor release (§ [Package versions](#package-versions))
+identity, registry entry, and independent implementations. A shipped SDK that implements the profile
+passes its whole corpus first, and [Other languages](../sdks/other-languages.md) lists which SDKs do. Its first publication is a package minor release (§ [Package versions](#package-versions))
 with immutable source, package, corpus, and real-substrate evidence.
 
 This class does not create an open extension mechanism: there is no runtime profile registry,
@@ -95,57 +95,44 @@ algorithms, bounds, suite, or verdicts remains contract-major work.
 
 ## Byte-distinct sibling attestation profiles
 
-A sibling attestation profile is the second sibling class, permitted only when its artifact carries a new signed protected `typ`, is standalone and grant-unbound (parsed by no existing profile's
-verification path, verified only through its own named API), cross-rejects every existing profile by corpus leg in both directions, and changes no byte, bound, or verdict anywhere. It has its own
+A sibling attestation profile is the second sibling class, permitted only when its artifact carries a new signed protected `typ`, is standalone (parsed by no existing profile's
+verification path, verified only through its own named API; it can name the digest of a grant it refers to), cross-rejects every existing profile by corpus leg in both directions, and changes no byte, bound, or verdict anywhere. It has its own
 public namespace, normative specification, profile-scoped requirement range, conformance corpus identity, and registry entry; it single-sources the shared primitives of the contract-major it binds;
-every shipped SDK implements its verification surface before any release bearing it; its first publication is a package minor release (§ [Package versions](#package-versions)) with immutable source,
-package, corpus, and real-substrate release evidence. No runtime registry, negotiation, inference, fallback, or plugin mechanism exists. The charter's reserve-and-activate-in-a-major discipline for
-attestation shapes governs verifier-integration-bound artifacts; a consumer-gated artifact no major verifier ingests takes this class.
+a shipped SDK that implements the profile passes its whole corpus first, and [Other languages](../sdks/other-languages.md) lists which SDKs do; its first publication is a package minor release (§ [Package versions](#package-versions)) with immutable source,
+package, corpus, and real-substrate release evidence. No runtime registry, negotiation, inference, fallback, or plugin mechanism exists.
 
 ## Change control
 
-Every product-shaping decision is published through this policy, a normative specification, or the errata
-registry. Once at least two independent external implementations pass the conformance corpus, contract-major
-and sibling-profile proposals gain a published comment window of no fewer than thirty days and a change-control
-group with implementer representation. The hand-off criterion to a formal standards body is adoption, not
-ceremony: when a venue (see the charter § [Venue strategy](../implementers/standards-track.md#venue-strategy))
-accepts the work, that venue's process supersedes this one.
+Contract-major and sibling-profile changes are published in a normative specification with its
+conformance corpus. Open a design discussion in the repository before proposing one; see
+[CONTRIBUTING](https://github.com/baselabs/bounded_authority_protocol/blob/main/CONTRIBUTING.md).
 
 ## Errata channel
 
-[documentation/topics/project/errata.md](errata.md) is the numbered errata registry; each entry names affected versions and its corpus impact, and the
-no-verdict-flip invariant is checked at review. **No erratum may flip a verdict of an existing certified corpus**. Any change that would alter such an
-accept/reject outcome is by definition a contract-major change and follows the evolution contract, never this registry. The one exception is a
-soundness repair (§ [Soundness repairs](#soundness-repairs) ), which adds its cases in a new corpus, flips no existing corpus verdict, and is recorded
-in this registry with its corpus impact. A sibling proof profile is not an erratum and cannot reclassify an existing case (the no-verdict-flip
-invariant, stated in the [evolution contract](../implementers/standards-track.md#the-evolution-contract) as `REQ1-EVO-no-verdict-flip` ).
+The [errata registry](errata.md) numbers every erratum and names the affected versions and the
+corpus impact. **No erratum may flip a verdict of an existing certified corpus.** A change that
+would alter such an outcome is a contract-major change. The one exception is a
+[soundness repair](#soundness-repairs), which adds its cases in a new corpus and flips no existing
+corpus verdict. A sibling profile is not an erratum and cannot reclassify an existing case. The
+[evolution contract](protocol-versions.md#the-evolution-contract) states this rule as
+`REQ1-EVO-no-verdict-flip`.
 
 ## Deprecation policy
 
-A contract-major enters deprecation only after its successor has a published normative profile, a
-published conformance corpus, and **at least two independent implementations passing that corpus**.
-
-The deprecation window is published at announcement and is **never shorter than twelve months**, except for a security contract-major (§
-[Security policy](#security-policy) below); during the window, conforming verifier deployments support both majors in parallel. Sunset of a major is a
-deployment decision after the published window, never a silent library change. The authoritative deprecation prose and the conformance-traced
-requirement identifiers (`REQ1-EVO-deprecation-prerequisites`, `-window-minimum`, `-parallel-support-during-window`, `-sunset-is-deployment-decision`
-) live in the charter § [Parallel-version support and deprecation](../implementers/standards-track.md#parallel-version-support-and-deprecation) and are
-not duplicated here.
+[Parallel-version support and deprecation](protocol-versions.md#parallel-version-support-and-deprecation)
+states when a contract-major can be deprecated, how long the window lasts, and who decides its
+sunset.
 
 ## Security policy
 
-[SECURITY.md](../../../SECURITY.md) governs vulnerability intake; a vulnerability whose fix would change a verdict and that does not meet every soundness-repair condition (§
-[Soundness repairs](#soundness-repairs)) is handled as a contract-major security release with an accelerated overlap window published at announcement and set proportional to
-the vulnerability's severity, exempt from the twelve-month deprecation minimum (charter § [The evolution contract](../implementers/standards-track.md#the-evolution-contract)
-), yet still a published, deployment-decided sunset rather than a flag-day, never as a silent verdict change. A fix that meets every soundness-repair condition lands as an
-erratum, disclosed as condition 6 of § Soundness repairs requires, in the same release across every implementation. [SECURITY.md](../../../SECURITY.md) cross-references this
-section instead of restating the rule, so the verdict-change rule lives in one place.
+[SECURITY.md](../../../SECURITY.md) governs how to report a vulnerability. A fix that would change a
+verdict takes one of two routes:
 
-## Errata registry posture
+- It meets every [soundness-repair](#soundness-repairs) condition and lands as an erratum, disclosed
+  as condition 6 requires, in the same release of every implementation.
+- Otherwise it is a contract-major security release. Its overlap window is published at
+  announcement, is proportional to the severity, and is exempt from the twelve-month minimum in the
+  [evolution contract](protocol-versions.md#the-evolution-contract). Sunset remains a deployment
+  decision.
 
-The **live** errata registry at [documentation/topics/project/errata.md](errata.md) is the operational no-verdict-flip governance instrument, with a numbered
-entry and per-entry corpus impact. It currently carries Erratum 1, the correction for the contract-major 1 `all` selector's three recognized member sets;
-Erratum 2, the strict Ed25519 verification soundness repair; Erratum 3, producer-surface signature canonicality; Erratum 4, an editorial correction of the
-torsion encoding count in `spec/bap-v1.md` § 14.1; Erratum 5, editorial heading anchors and cross-reference links in the contract-major specifications; Erratum
-6, the signer-bound selector float-zero soundness repair; and Erratum 7, the IPv6-only bracketed StringOrURI host clarification for specifications published
-through package 1.1.0. New errata follow the § [Errata channel](#errata-channel) no-verdict-flip process above.
+A verdict never changes silently.

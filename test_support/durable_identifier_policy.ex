@@ -3,7 +3,7 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
 
   @owned_roots ~w(lib priv scripts sdks test test_support docs documentation)
   @requirement_surfaces ~w(B64 BOUNDS CHAIN CLAIM CORE CORPUS DIGEST EVO EXPORT HEADER HOST JSON KEY LOCATOR SCHEMA SELECTOR SIGNING URI VERIFY)
-  @wire_domains ~w(BAP1-CONTENT BAP1-ARCHIVE BAP1-CHAIN BAP1-GRANT BAP1-PROOF BAP1-REQUEST BAP2-ARCHIVE BAP2-CHAIN BAP2-REQUEST BAP3-ARCHIVE BAP3-CHAIN BAP3-REQUEST)
+  @wire_domains ~w(BAP1-CONTENT BAP1-RESPONSE-BODY BAP1-ARCHIVE BAP1-CHAIN BAP1-GRANT BAP1-PROOF BAP1-REQUEST BAP2-ARCHIVE BAP2-CHAIN BAP2-REQUEST BAP3-ARCHIVE BAP3-CHAIN BAP3-REQUEST)
   @external_v1_paths MapSet.new([
                        # Shared rendering covers every accepted contract-major.
                        "lib/bounded_authority_protocol/diagnostic_rendering.ex",
@@ -20,6 +20,8 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
                        "scripts/check_local_loopback_http.exs",
                        "scripts/check_role_attestation.exs",
                        "scripts/check_content_assertion.exs",
+                       "scripts/check_signed_response.exs",
+                       "scripts/check_budget_window.exs",
                        "scripts/corpus_verdicts.exs",
                        "scripts/check_spec_facts.exs",
                        "spec/tools/build_examples.exs",
@@ -48,6 +50,256 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
                        "test/fixtures/docs_consumer/middleware_suite.exs",
                        "test/spec_facts_test.exs"
                      ])
+  # This unnumbered sibling reuses the existing major-2 verifier and shared major-1
+  # primitives. These exact dependency names do not create a numbered profile identity.
+  @artifact_external_namespaces %{
+    "lib/bounded_authority_protocol/approval_document.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2",
+      "BoundedAuthorityProtocol.V3"
+    ],
+    "lib/bounded_authority_protocol/approval_document/codec.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/approval_document/expected_answer.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/approval_document/grant_terms.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2",
+      "BoundedAuthorityProtocol.V3"
+    ],
+    "lib/bounded_authority_protocol/approval_document/grants.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/approval_document/web_authn.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/effect_statement.ex" => ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/effect_statement/expected.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "test/conformance/approval_document_corpus_test.exs" => ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/evidence_archive.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2",
+      "BoundedAuthorityProtocol.V3"
+    ],
+    "lib/bounded_authority_protocol/evidence_archive/chain_pin.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/evidence_archive/codec.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/evidence_archive/expected_generation.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/evidence_archive/segment_facts.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2",
+      "BoundedAuthorityProtocol.V3"
+    ],
+    "test/conformance/evidence_archive_corpus_test.exs" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2",
+      "BoundedAuthorityProtocol.V3"
+    ],
+    "lib/bounded_authority_protocol/holder_admission.ex" => ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/host_projection.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/expected_artifact_holder.ex" =>
+      ["BoundedAuthorityProtocol.V1"],
+    # Public input and result types name the existing wire primitives they carry.
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/consumption_record/expected.ex" =>
+      ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/budget_assertion/expected.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/budget_assertion/expected_link.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/delegation/decoded_grant.ex" => [
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/delegation/envelope_facts.ex" => [
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/delegation/expected.ex" => ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/delegation/expected_leaf.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/delegation/grant.ex" => ["BoundedAuthorityProtocol.V2"],
+    "lib/bounded_authority_protocol/offline_grant/decoded_grant.ex" => [
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/offline_grant/envelope_facts.ex" => [
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/offline_grant/facts.ex" => ["BoundedAuthorityProtocol.V2"],
+    "lib/bounded_authority_protocol/offline_grant/grant.ex" => ["BoundedAuthorityProtocol.V2"],
+    "test/bounded_authority_protocol/protocol_input_boundaries_test.exs" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/consumption_record.ex" =>
+      ["BoundedAuthorityProtocol.V1", "BoundedAuthorityProtocol.V2"],
+    "lib/bounded_authority_protocol/budget_assertion.ex" => ["BoundedAuthorityProtocol.V1"],
+    # The dev/test fixture-key deny-set census fingerprints raw keys through the shared
+    # major-1 Ed25519 JWK and major-3 P-256 JWK codecs.
+    "test_support/denied_keys_census.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V3"
+    ],
+    "lib/bounded_authority_protocol/offline_grant.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "test/bounded_authority_protocol/budget_assertion_test.exs" => ["BoundedAuthorityProtocol.V1"],
+    "test/bounded_authority_protocol/offline_chain_test.exs" => ["BoundedAuthorityProtocol.V1"],
+    "test/bounded_authority_protocol/offline_grant_test.exs" => ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/session_bounds.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/session_bounds/codec.ex" => ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/conformance/session_bounds.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/session_bounds/expected_acknowledgment.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/session_bounds/expected_bounds_statement.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/session_bounds/expected_session.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/session_bounds/session_context.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "test/bounded_authority_protocol/session_bounds_test.exs" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2",
+      "BoundedAuthorityProtocol.V3"
+    ],
+    "lib/bounded_authority_protocol/application_profile/permission_answer.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/application_profile/permission_answer/expected_answer.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/application_profile/permission_answer/request.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/application_profile/permission_answer/request_encoding.ex" =>
+      ["BoundedAuthorityProtocol.V1", "BoundedAuthorityProtocol.V2"],
+    "lib/bounded_authority_protocol/conformance/permission_answer.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "test/conformance/permission_answer_corpus_test.exs" => ["BoundedAuthorityProtocol.V1"],
+    "test/bounded_authority_protocol/application_profile/permission_answer_test.exs" => [
+      "BoundedAuthorityProtocol.SignedResponse.V1",
+      "BoundedAuthorityProtocol.BudgetWindow.V1",
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2",
+      "BoundedAuthorityProtocol.V3"
+    ],
+    "test/bounded_authority_protocol/application_profile/signed_native_boundary_corpus_test.exs" =>
+      [
+        "BoundedAuthorityProtocol.V1",
+        "BoundedAuthorityProtocol.V2",
+        "BoundedAuthorityProtocol.V3"
+      ],
+    "lib/bounded_authority_protocol/delegation.ex" => ["BoundedAuthorityProtocol.V1"],
+    "test/bounded_authority_protocol/delegation_test.exs" => ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/query_projection.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "test/bounded_authority_protocol/query_projection_test.exs" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "test/bounded_authority_protocol/query_projection_boundary_test.exs" => [
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "integration/query_projection_engine/test/query_projection_engine_test.exs" => [
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "integration/query_projection_engine/test/support/reference_adapter.ex" => [
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/tool_call.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/tool_call/schema.ex" =>
+      ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/tool_call/prepared_tool_call.ex" =>
+      ["BoundedAuthorityProtocol.V1"],
+    "test/bounded_authority_protocol/application_profile/tool_call_test.exs" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "test/bounded_authority_protocol/application_profile/tool_call_error_boundary_test.exs" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "scripts/check_tool_call_artifact_transport.exs" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "test/bounded_authority_protocol/application_profile/detached_artifact_ingestion_corpus_test.exs" =>
+      ["BoundedAuthorityProtocol.V1"],
+    "test/bounded_authority_protocol/application_profile/detached_artifact_ingestion_test.exs" =>
+      ["BoundedAuthorityProtocol.V1", "BoundedAuthorityProtocol.V2"],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/recovery_context.ex" =>
+      ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/recovery_members.ex" =>
+      ["BoundedAuthorityProtocol.V1"],
+    "test/bounded_authority_protocol/application_profile/detached_artifact_digest_corpus_test.exs" =>
+      ["BoundedAuthorityProtocol.V1", "BoundedAuthorityProtocol.V2"],
+    "test/bounded_authority_protocol/application_profile/detached_artifact_recovery_test.exs" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/digest.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/expected_artifact.ex" =>
+      ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/application_profile/detached_artifact/proof.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
+    "lib/bounded_authority_protocol/conformance/detached_artifact.ex" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "scripts/check_detached_artifact.exs" => ["BoundedAuthorityProtocol.V1"],
+    "scripts/check_detached_artifact_transport.exs" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "test/bounded_authority_protocol/application_profile/detached_artifact_corpus_test.exs" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "test/bounded_authority_protocol/application_profile/detached_artifact_cross_profile_test.exs" =>
+      ["BoundedAuthorityProtocol.V1"],
+    "test/bounded_authority_protocol/application_profile/detached_artifact_test.exs" => [
+      "BoundedAuthorityProtocol.V1",
+      "BoundedAuthorityProtocol.V2"
+    ],
+    "sdks/typescript-browser/test/interop_test.exs" => ["BoundedAuthorityProtocol.V1"]
+  }
   @local_loopback_profile_paths MapSet.new([
                                   "lib/bounded_authority_protocol/application_profile/local_loopback_http/v1.ex",
                                   "lib/bounded_authority_protocol/application_profile/local_loopback_http/v1/uri.ex",
@@ -134,6 +386,43 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
                                    "priv/conformance/content-profiles/action-approval/v1/record-cases.json",
                                    "priv/conformance/content-profiles/action-approval/v1/rendering-cases.json"
                                  ])
+  @signed_response_profile_paths MapSet.new([
+                                   "lib/bounded_authority_protocol/signed_response/v1.ex",
+                                   "lib/bounded_authority_protocol/signed_response/v1/codec.ex",
+                                   "lib/bounded_authority_protocol/signed_response/v1/decoded_signed_response.ex",
+                                   "lib/bounded_authority_protocol/signed_response/v1/expected_signed_response.ex",
+                                   "lib/bounded_authority_protocol/signed_response/v1/signed_response.ex",
+                                   "lib/bounded_authority_protocol/signed_response/v1/signed_response_facts.ex",
+                                   "test/bounded_authority_protocol/signed_response/v1_test.exs",
+                                   "test/bounded_authority_protocol/signed_response/corpus_test.exs",
+                                   "priv/conformance/attestation-profiles/signed-response-http/v1/body-digest-cases.json",
+                                   "priv/conformance/attestation-profiles/signed-response-http/v1/content-base.raw",
+                                   "priv/conformance/attestation-profiles/signed-response-http/v1/index.json",
+                                   "priv/conformance/attestation-profiles/signed-response-http/v1/profile.json",
+                                   "priv/conformance/attestation-profiles/signed-response-http/v1/response-bound-cases.json",
+                                   "priv/conformance/attestation-profiles/signed-response-http/v1/response-claim-cases.json",
+                                   "priv/conformance/attestation-profiles/signed-response-http/v1/response-structure-cases.json",
+                                   "priv/conformance/attestation-profiles/signed-response-http/v1/response-verification-cases.json"
+                                 ])
+  @budget_window_profile_paths MapSet.new([
+                                 "lib/bounded_authority_protocol/budget_window/v1.ex",
+                                 "lib/bounded_authority_protocol/budget_window/v1/budget_window.ex",
+                                 "lib/bounded_authority_protocol/budget_window/v1/budget_window_facts.ex",
+                                 "lib/bounded_authority_protocol/budget_window/v1/codec.ex",
+                                 "lib/bounded_authority_protocol/budget_window/v1/decoded_budget_window.ex",
+                                 "lib/bounded_authority_protocol/budget_window/v1/expected_budget_window.ex",
+                                 "test/bounded_authority_protocol/budget_window/v1_test.exs",
+                                 "test/bounded_authority_protocol/budget_window/corpus_test.exs",
+                                 "priv/conformance/attestation-profiles/budget-window/v1/attestation-claim-cases.json",
+                                 "priv/conformance/attestation-profiles/budget-window/v1/attestation-structure-cases.json",
+                                 "priv/conformance/attestation-profiles/budget-window/v1/attestation-verification-cases.json",
+                                 "priv/conformance/attestation-profiles/budget-window/v1/equivocation-cases.json",
+                                 "priv/conformance/attestation-profiles/budget-window/v1/grant-digest-cases.json",
+                                 "priv/conformance/attestation-profiles/budget-window/v1/headroom-cases.json",
+                                 "priv/conformance/attestation-profiles/budget-window/v1/index.json",
+                                 "priv/conformance/attestation-profiles/budget-window/v1/profile.json",
+                                 "priv/conformance/attestation-profiles/budget-window/v1/successor-cases.json"
+                               ])
   @requirement_ids "test/fixtures/durable_identifier_requirements.txt"
                    |> File.read!()
                    |> String.split()
@@ -156,7 +445,9 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
     "Ipv",
     "RFC",
     "ROW",
+    "RS",
     "Rfc",
+    "Rs",
     "P",
     "S",
     "SHA",
@@ -287,7 +578,9 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
               "BoundedAuthorityProtocol.V2",
               "BoundedAuthorityProtocol.V3"
             ],
-       do: external_namespace_path?(path)
+       do:
+         external_namespace_path?(path) or
+           namespace in Map.get(@artifact_external_namespaces, path, [])
 
   defp contract_identity?("scripts/check_package.exs", :atom, "V1"), do: true
 
@@ -328,6 +621,10 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
          MapSet.member?(@es256_assertion_profile_paths, path)) or
       (String.starts_with?(name, "BoundedAuthorityProtocol.ActionApproval.V1") and
          MapSet.member?(@action_approval_profile_paths, path)) or
+      (String.starts_with?(name, "BoundedAuthorityProtocol.SignedResponse.V1") and
+         MapSet.member?(@signed_response_profile_paths, path)) or
+      (String.starts_with?(name, "BoundedAuthorityProtocol.BudgetWindow.V1") and
+         MapSet.member?(@budget_window_profile_paths, path)) or
       (String.starts_with?(name, "BoundedAuthorityProtocol.RoleAttestation.V1") and
          MapSet.member?(@role_attestation_profile_paths, path)) or
       (String.starts_with?(name, "BoundedAuthorityProtocol.HolderCustodyAttestation.V1") and
@@ -350,7 +647,9 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
        )
        when path in [
               "sdks/python/src/bounded_authority_verifier/digest.py",
-              "sdks/python/src/bounded_authority_verifier/__init__.py"
+              "sdks/python/src/bounded_authority_verifier/__init__.py",
+              # Private projection controls exercise the accepted major-2 digest explicitly.
+              "sdks/python/tests/test_query_projection.py"
             ] and
               name in [
                 "REQUEST_PREFIX_V2",
@@ -390,7 +689,9 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
         MapSet.member?(@holder_custody_attestation_profile_paths, path) or
         MapSet.member?(@content_assertion_profile_paths, path) or
         MapSet.member?(@es256_assertion_profile_paths, path) or
-        MapSet.member?(@action_approval_profile_paths, path)
+        MapSet.member?(@action_approval_profile_paths, path) or
+        MapSet.member?(@signed_response_profile_paths, path) or
+        MapSet.member?(@budget_window_profile_paths, path)
 
   defp current_major_path?(path, "v2"), do: successor_major_source_path?(path)
 
@@ -421,7 +722,9 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
        "v1_test"},
       {"test/bounded_authority_protocol/role_attestation/v1_test.exs", "v1_test"},
       {"test/bounded_authority_protocol/holder_custody_attestation/v1_test.exs", "v1_test"},
-      {"test/bounded_authority_protocol/content_assertion/v1_test.exs", "v1_test"}
+      {"test/bounded_authority_protocol/content_assertion/v1_test.exs", "v1_test"},
+      {"test/bounded_authority_protocol/signed_response/v1_test.exs", "v1_test"},
+      {"test/bounded_authority_protocol/budget_window/v1_test.exs", "v1_test"}
     ]
   end
 
@@ -579,8 +882,7 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
       String.starts_with?(path, [
         "documentation/topics/implementers/",
         "documentation/topics/project/",
-        "documentation/topics/concepts/",
-        "documentation/topics/proposals/"
+        "documentation/topics/concepts/"
       ]) or
       String.starts_with?(path, "spec/") or
       String.starts_with?(path, "lib/") or
@@ -602,6 +904,8 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
       MapSet.member?(@content_assertion_profile_paths, path) or
       MapSet.member?(@es256_assertion_profile_paths, path) or
       MapSet.member?(@action_approval_profile_paths, path) or
+      MapSet.member?(@signed_response_profile_paths, path) or
+      MapSet.member?(@budget_window_profile_paths, path) or
       MapSet.member?(@external_v1_paths, path) or
       path == "scripts/check_package.exs" or
       String.starts_with?(path, "test/conformance/") or

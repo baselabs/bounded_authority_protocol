@@ -163,7 +163,7 @@ release precondition coordinated at corpus freeze. A corpus disagreement or any
 contract-major byte or verdict change blocks release (`REQ-RA1-CONFORMANCE-sdks`). Release
 evidence additionally includes the authority-runtime issuance receipt and the
 companion-signer consumption receipt from their own repositories
-(`REQ-RA1-CONFORMANCE-cross-repo-receipts`). Release is the owner's decision.
+(`REQ-RA1-CONFORMANCE-cross-repo-receipts`).
 
 The profile is adopted only from an immutable public package and exact source/corpus
 identities, never a path or mutable Git dependency (`REQ-RA1-RELEASE-immutable`).

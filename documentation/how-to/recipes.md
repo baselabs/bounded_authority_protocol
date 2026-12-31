@@ -36,8 +36,7 @@ The core wire profile does not prescribe general-purpose HTTP header names. This
 uses the deployment convention `authorization: DPoP <grant>` and `dpop: <proof>`, following the
 carriage shape in [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449), plus `invocation-id`.
 
-Document your chosen convention. A2A integrations instead use the existing `BA-Grant` and
-`BA-Proof` carriage in the [A2A binding](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/proposals/a2a-capability-binding-profile.md).
+Document your chosen convention.
 
 ### Turn already-parsed params into tagged arguments
 
@@ -790,7 +789,7 @@ bounds how old a proof may be. A proof is accepted from `issued_at - clock_skew`
 The package ships every certified corpus in its `priv` directory, and
 `BoundedAuthorityProtocol.Conformance.Cli.run/1` verifies one and returns the exit status: `0`
 on complete agreement, `1` on any disagreement or integrity failure, `2` on a usage error. Run
-all fourteen from your own project's test suite, or after each upgrade:
+all seventeen from your own project's test suite, or after each upgrade:
 
 ```elixir
 alias BoundedAuthorityProtocol.Conformance.Cli
@@ -809,7 +808,10 @@ corpora = [
   "attestation-profiles/content-assertion-es256/v1",
   "attestation-profiles/holder-custody-attestation/v1",
   "content-profiles/action-approval/v1",
-  "authenticated-operations"
+  "authenticated-operations",
+  "application-profiles/detached-artifact",
+  "application-profiles/permission-answer",
+  "attestation-profiles/session-bounds"
 ]
 
 report = Path.join(System.tmp_dir!(), "bap-conformance-report.json")
@@ -840,7 +842,7 @@ only cases run in Elixir. For action approval, Elixir runs 202 of the 331 cases,
 Install the shell command for the same Hex version as your Mix project. For example:
 
 ```sh
-mix escript.install hex bounded_authority_protocol 2.0.1
+mix escript.install hex bounded_authority_protocol 2.1.0
 ```
 
 From your project directory, run `bounded_authority_conformance` once per corpus with

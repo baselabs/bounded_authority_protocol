@@ -99,7 +99,7 @@ defmodule BoundedAuthorityProtocol.CorpusToolingTest do
     end
   end
 
-  test "rotation updates all corpora, SDK pins, and Elixir mirrors", %{root: root} do
+  test "rotation updates every certified corpus, SDK pins, and Elixir mirrors", %{root: root} do
     for entry <- Catalog.entries() do
       path = Path.join([root, entry.source, "index.json"])
       File.write!(path, File.read!(path) <> "\n")
@@ -150,30 +150,37 @@ defmodule BoundedAuthorityProtocol.CorpusToolingTest do
     end
   end
 
-  test "every preservation pin and prose quotation is checked but never written", %{root: root} do
-    for {class, references} <- [
-          {"hand-kept preservation", Catalog.preservation()},
-          {"prose", Catalog.prose()}
-        ],
-        {relative, pins} <- references,
-        {key, encoding, _count} <- pins do
-      path = Path.join(root, relative)
+  # Each file is its own control: the corpora have more than a hundred citations,
+  # and one process for every read-only/write refusal exceeds one test's time budget.
+  for {class, references} <- [
+        {"hand-kept preservation", Catalog.preservation()},
+        {"prose", Catalog.prose()}
+      ],
+      {relative, pins} <- references do
+    @citation_class class
+    @citation_path relative
+    @citation_pins pins
+    test "#{class} citations in #{relative} are checked but never written", %{root: root} do
+      path = Path.join(root, @citation_path)
       original = File.read!(path)
-      expected = Catalog.reference_digest(key, encoding)
 
-      mutated =
-        String.replace(original, expected, String.duplicate("0", byte_size(expected)),
-          global: false
-        )
+      for {key, encoding, _count} <- @citation_pins do
+        expected = Catalog.reference_digest(key, encoding)
 
-      File.write!(path, mutated)
-      {output, status} = run(root, "regen_corpus_digests")
-      assert status != 0
-      assert output =~ "#{relative}: #{class} corpus digest drift"
-      {_, status} = run(root, "regen_corpus_digests", ["--write"])
-      assert status != 0
-      assert File.read!(path) == mutated
-      File.write!(path, original)
+        mutated =
+          String.replace(original, expected, String.duplicate("0", byte_size(expected)),
+            global: false
+          )
+
+        File.write!(path, mutated)
+        {output, status} = run(root, "regen_corpus_digests")
+        assert status != 0
+        assert output =~ "#{@citation_path}: #{@citation_class} corpus digest drift"
+        {_, status} = run(root, "regen_corpus_digests", ["--write"])
+        assert status != 0
+        assert File.read!(path) == mutated
+        File.write!(path, original)
+      end
     end
   end
 

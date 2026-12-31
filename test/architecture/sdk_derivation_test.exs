@@ -60,6 +60,20 @@ defmodule BoundedAuthorityProtocol.SdkDerivationTest do
     end
   end
 
+  test "derivation scanners distinguish source suffixes from reverse-domain metadata" do
+    for {sdk, checker, command, source, comment} <- @sdks do
+      {root, checker} = scratch(sdk, checker, source, comment)
+      File.write!(Path.join(root, "README.md"), "com.ex-ample2/a-b_c.d9\n")
+      assert {_, 0} = run(command, checker)
+
+      plant(root, "README.md", "grant.ex:96\n", fn ->
+        {output, status} = run(command, checker)
+        assert status == 1
+        assert output =~ "reference source citation"
+      end)
+    end
+  end
+
   for {sdk, checker, command, source, comment} <- @sdks do
     @sdk sdk
     @checker checker

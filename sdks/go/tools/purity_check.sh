@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# BAP-16: enforce the library-path purity invariant for the Go SDK.
+# Enforce the library-path purity invariant for the Go SDK.
 #
 # The library path (every non-test .go file at the module root, the `verifier`
 # package) must contain no I/O, filesystem,
@@ -25,6 +25,41 @@ patterns='os\.|io\.|net\.|time\.|math/rand|crypto/rand|os/exec|unsafe\.|syscall\
 
 # Import allowlist: the pure stdlib packages the library consumes.
 allowed_imports='^"(crypto/ecdsa|crypto/ed25519|crypto/elliptic|crypto/sha256|crypto/subtle|encoding/binary|errors|fmt|math|math/big|slices|sort|strconv|strings|unicode/utf16|unicode/utf8)"$'
+# Keep API matching on Go code tokens. Protocol names and URLs inside ordinary
+# strings, raw strings, runes, or comments are data, not io/net/process access.
+# State persists across raw literals and block comments; lines are preserved.
+code_without_literals() {
+  awk '
+    BEGIN { mode = 0; single_quote = sprintf("%c", 39) }
+    {
+      output = ""
+      for (i = 1; i <= length($0); i++) {
+        ch = substr($0, i, 1)
+        next_ch = substr($0, i + 1, 1)
+        if (mode == 3) {
+          if (ch == "*" && next_ch == "/") { mode = 0; i++ }
+          continue
+        }
+        if (mode == 2) {
+          if (ch == "`") mode = 0
+          continue
+        }
+        if (mode == 1 || mode == 4) {
+          if (ch == "\\") { i++; continue }
+          if ((mode == 1 && ch == "\"") || (mode == 4 && ch == single_quote)) mode = 0
+          continue
+        }
+        if (ch == "/" && next_ch == "/") break
+        if (ch == "/" && next_ch == "*") { mode = 3; i++; continue }
+        if (ch == "\"") { mode = 1; continue }
+        if (ch == "`") { mode = 2; continue }
+        if (ch == single_quote) { mode = 4; continue }
+        output = output ch
+      }
+      print output
+    }
+  ' "$1"
+}
 
 status=0
 if [ "${1:-}" != "--derivation-top-level" ]; then
@@ -32,10 +67,10 @@ for f in "$lib_dir"/*.go; do
   case "$f" in
     *_test.go) continue ;; # test files are not the library path
   esac
-  # strip // comment tails first so doc prose (e.g. "I/O", "context.") cannot
-  # false-positive: only code is scanned
-  code=$(sed 's://.*$::' "$f")
-  if matches=$(grep -En "$patterns" <<< "$code"); then
+  # Exclude Go literal/comment content while preserving actual API selectors.
+  code=$(code_without_literals "$f")
+  matches=$(printf '%s\n' "$code" | BAP_PURITY_PATTERN="$patterns" awk 'BEGIN {pattern=ENVIRON["BAP_PURITY_PATTERN"]} $0 ~ pattern {print NR ":" $0}')
+  if [ -n "$matches" ]; then
     echo "purity_check: FAIL: forbidden API in library path of ${f##*/}:" >&2
     printf '%s\n' "$matches" >&2
     status=1
@@ -45,11 +80,19 @@ for f in "$lib_dir"/*.go; do
   # any import line (block, aliased, dotted, or single) whose quoted path
   # is outside the allowlist fails (aliases and dot-imports cannot hide it):
   # extract the import block plus single imports, then filter quoted paths
-  imp_block=$(awk '/^import \(/ {flag=1} flag {print} /^\)/ {if (flag) flag=0}' "$f")
-  imp_single=$(grep -E '^import ' "$f") || [ "$?" -eq 1 ]
-  import_lines=$(printf '%s\n%s\n' "$imp_block" "$imp_single")
-  imports=$(grep -oE '"[^"]+"' <<< "$import_lines") || [ "$?" -eq 1 ]
-  bad_imports=$(grep -vE "$allowed_imports" <<< "$imports") || [ "$?" -eq 1 ]
+  bad_imports=$(awk -v file="${f##*/}" '
+    /^import \(/ {block=1}
+    block || /^import / {
+      line=$0
+      while (match(line, /"[^"]+"/)) {
+        path=substr(line, RSTART+1, RLENGTH-2)
+        approval_import = file == "approval_document.go" && path ~ /^(crypto|crypto\/rsa|slices)$/
+        if (!approval_import && path !~ /^(bytes|regexp|crypto\/ecdsa|crypto\/ed25519|crypto\/elliptic|crypto\/sha256|crypto\/subtle|encoding\/binary|errors|fmt|math|math\/big|sort|strconv|strings|unicode\/utf16|unicode\/utf8)$/) print path
+        line=substr(line, RSTART+RLENGTH)
+      }
+    }
+    /^\)/ {block=0}
+  ' "$f")
   if [ -n "$bad_imports" ]; then
     echo "purity_check: FAIL: non-allowlisted import in ${f##*/}:" >&2
     printf '%s\n' "$bad_imports" >&2
@@ -79,7 +122,7 @@ from pathlib import Path
 # Split and escaped literals keep this checker inside its own scan boundary.
 DERIVATION_PATTERNS = [
     ("reference source citation", re.compile(
-        rb"lib[/\\]" rb"bounded_authority_protocol|\b[A-Za-z0-9_][A-Za-z0-9_./\\-]*[.]exs?\b",
+        rb"lib[/\\]" rb"bounded_authority_protocol|\b[A-Za-z0-9_][A-Za-z0-9_./\\-]*[.]exs?(?![A-Za-z0-9_.-])",
         re.IGNORECASE,
     )),
     ("reference function citation", re.compile(

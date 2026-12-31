@@ -2,10 +2,10 @@
 
 Document revision: rev 3 (2026-11-09: erratum 6; rev 2, 2026-10-12: erratum 2; errata 3 and 5
 amend revision 2 in place; see the [errata registry](../documentation/topics/project/errata.md)). Status: normative.
-Contract-major 2, suite `BAP2-Ed25519-SHA256`. This profile was activated under the
-[successor-major charter](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/topics/project/successor-major-charter.md);
-the selector mechanism it adds, the inclusive range kinds `lte` and `gte`, is specified in full in
-§4.
+Contract-major 2, suite `BAP2-Ed25519-SHA256`. It adds
+the inclusive range selector kinds `lte` and `gte`, specified in full in §4. See
+[protocol versions and evolution](../documentation/topics/project/protocol-versions.md) for how
+contract-majors relate.
 
 The v2 profile is a complete closed wire profile parallel to the frozen v1 profile
 ([bap-v1.md](bap-v1.md)). Conformance language, the abstract data model, JSON decoding and

@@ -18,7 +18,7 @@ git ls-files --others --exclude-standard -z >> "$changed"
 declare -A stages=()
 tests=()
 all_proofs() {
-  for stage in source corpus tests conformance mutations package livebooks; do
+  for stage in source corpus tests conformance mutations profiles package livebooks; do
     stages[$stage]=1
   done
 }
@@ -48,6 +48,7 @@ while IFS= read -r -d '' path; do
       stages[corpus]=1
       stages[conformance]=1
       stages[mutations]=1
+      stages[profiles]=1
       stages[package]=1
       ;;
     *.md|*.cheatmd|*.livemd)
@@ -61,7 +62,7 @@ while IFS= read -r -d '' path; do
 done < "$changed"
 
 export MIX_ENV=test BAP_TEST_PROGRESS=1
-for stage in source corpus tests conformance mutations package; do
+for stage in source corpus tests conformance mutations profiles package; do
   if [[ ${stages[$stage]:-} == 1 ]]; then
     mix "quality.$stage"
   fi

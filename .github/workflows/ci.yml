@@ -21,7 +21,7 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Peak fan-out is 24 hosted runners. Matrix limits are explicit on dynamic jobs.
+# Peak fan-out is 28 hosted runners. Matrix limits are explicit on dynamic jobs.
 jobs:
   gate:
     name: "Gate: edit-computable checks"
@@ -65,8 +65,8 @@ jobs:
           BEAM_LANES: ${{ steps.toolchain.outputs.beam_lanes }}
         run: |
           matrix="$(jq -cn --arg elixir "$ELIXIR" --arg otp "$OTP" --argjson lanes "$BEAM_LANES" '
-            {include: (($lanes | to_entries | map(.value + {primary: false, lane: .key, timeout: (if .key == 0 then 19 else 18 end)}))
-              + [{elixir: $elixir, otp: $otp, primary: true, lane: ($lanes | length), timeout: 18}])}')"
+            {include: (($lanes | to_entries | map(.value + {primary: false, lane: .key, timeout: 40}))
+              + [{elixir: $elixir, otp: $otp, primary: true, lane: ($lanes | length), timeout: 40}])}')"
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
           coverage_matrix="$(jq -c '
             {include: (.include + [(.include[-1] + {lane: "seeded"})])}' <<< "$matrix")"
@@ -177,7 +177,7 @@ jobs:
     name: ${{ matrix.primary && 'Elixir and OTP from .tool-versions' || format('Elixir {0} / OTP {1}', matrix.elixir, matrix.otp) }}
     needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.timeout }} # OTP 27: 679s + 461s (46320432592), OTP 28: 693s + 387s (46687727410), primary: 654s + 426s (46160736417).
+    timeout-minutes: ${{ matrix.timeout }} # Provisional for the added profile suites; earlier greens took up to 693s.
     env:
       BAP_REQUIRE_FULL_HISTORY: "1"
       BAP_TEST_PROGRESS: "1"
@@ -238,7 +238,7 @@ jobs:
     name: "Quality: source, static analysis and docs"
     needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 7 # Slowest green 275s + 145s margin, run 45869267737 (before moving source checks).
+    timeout-minutes: 15 # Provisional for the added modules; earlier green 275s, run 45869267737.
     env:
       # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
       # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
@@ -284,7 +284,7 @@ jobs:
     name: "Quality: corpus and distribution"
     needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 12 # Slowest green 531s + 189s margin, run 46194387105.
+    timeout-minutes: 30 # Provisional for the added corpora; earlier green 531s, run 46194387105.
     env:
       GOTOOLCHAIN: local
     steps:
@@ -367,7 +367,7 @@ jobs:
     name: "Quality: seeded coverage suite and performance"
     needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 20 # Slowest green 875s + 325s margin, run 46160736417.
+    timeout-minutes: 45 # Provisional for the added profile suites; earlier green 875s, run 46160736417.
     env:
       BAP_REQUIRE_FULL_HISTORY: "1"
       BAP_TEST_PROGRESS: "1"
@@ -562,9 +562,9 @@ jobs:
     name: "Quality: conformance (${{ matrix.shard }})"
     needs: conformance-setup
     runs-on: ubuntu-24.04
-    # New shards; 18-minute provisional bound for one third of the old mutation work.
+    # 25-minute provisional bound for one third of the mutation work or every profile check.
     # Unsplit stage 1283s including setup, run 46866851908. Previous bound was 40 minutes.
-    timeout-minutes: 18
+    timeout-minutes: 25
     env:
       BAP_REQUIRE_FULL_HISTORY: "1"
       BAP_TEST_PROGRESS: "1"
@@ -700,11 +700,69 @@ jobs:
       - name: Run mutations quality stage
         run: mix quality.mutations
 
+  quality-profiles:
+    name: "Quality: application and evidence profile mutations"
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30 # New job; provisional bound until its first green.
+    env:
+      BAP_REQUIRE_FULL_HISTORY: "1"
+      BAP_TEST_PROGRESS: "1"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read toolchain versions
+        id: toolchain
+        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+
+      - name: Set up BEAM
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ steps.toolchain.outputs.elixir }}
+          otp-version: ${{ steps.toolchain.outputs.otp }}
+          version-type: strict
+          install-hex: false
+
+      - name: Refuse BEAM version drift
+        run: scripts/toolchain.sh --installed elixir=${{ steps.toolchain.outputs.elixir }} erlang=${{ steps.toolchain.outputs.otp }}
+
+      - name: Install the Hex client pinned by the release action
+        working-directory: ${{ runner.temp }}
+        run: |
+          version="$(curl -fsSL 'https://raw.githubusercontent.com/baselabs/.github/fe2c1212960622307bcd496b89bc9a04f4016867/.github/actions/hex-publish/hex-version')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test ! -e mix.exs
+          mix local.hex "$version" --force
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # The independent Node second-implementation runners in `mix quality` use this
+          # exact toolchain, matching .tool-versions. Pinned exactly (the
+          # TypeScript repositories pin the same release): node:crypto's Ed25519 verdict on
+          # small-order inputs differs across Node releases, so a floating major would make the
+          # runners' ungated behavior depend on the runner image (documentation/topics/project/errata.md erratum 2).
+          node-version: ${{ steps.toolchain.outputs.nodejs }}
+          package-manager-cache: false
+
+      - name: Refuse Node version drift
+        run: scripts/toolchain.sh --installed nodejs=${{ steps.toolchain.outputs.nodejs }}
+
+      - name: Install dependencies
+        run: mix deps.get --check-locked
+
+      - name: Run profile mutation quality stage
+        run: mix quality.profiles
+
   hex-qualification:
     name: Qualify Hex archives
     needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor: green 87s + 213s margin, run 46687727410.
+    timeout-minutes: 10 # Provisional for the added files; earlier green 87s + 213s margin, run 46687727410.
     env:
       BAP_REQUIRE_FULL_HISTORY: "1"
       BAP_TEST_PROGRESS: "1"
@@ -758,7 +816,7 @@ jobs:
     outputs:
       version: ${{ steps.archive.outputs.version }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10 # Slowest handoff green 273s + 327s margin, run 46736879175.
+    timeout-minutes: 15 # Provisional for the added files; earlier green 273s + 327s margin, run 46736879175.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -888,6 +946,195 @@ jobs:
       - name: Run the formal harness
         run: opam exec -- scripts/run_formal.sh --proof-only
 
+  browser-profiles:
+    name: Browser profiles and Elixir interoperability
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10 # New job; provisional bound until its first green.
+    env:
+      # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
+      # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
+      MIX_OS_CONCURRENCY_LOCK: "0"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read toolchain versions
+        id: toolchain
+        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+
+      - name: Set up BEAM
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ steps.toolchain.outputs.elixir }}
+          otp-version: ${{ steps.toolchain.outputs.otp }}
+          version-type: strict
+          install-hex: false
+
+      - name: Refuse BEAM version drift
+        run: scripts/toolchain.sh --installed elixir=${{ steps.toolchain.outputs.elixir }} erlang=${{ steps.toolchain.outputs.otp }}
+
+      - name: Install the Hex client pinned by the release action
+        working-directory: ${{ runner.temp }}
+        run: |
+          version="$(curl -fsSL 'https://raw.githubusercontent.com/baselabs/.github/fe2c1212960622307bcd496b89bc9a04f4016867/.github/actions/hex-publish/hex-version')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test ! -e mix.exs
+          mix local.hex "$version" --force
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.toolchain.outputs.nodejs }}
+          package-manager-cache: false
+
+      - name: Refuse Node version drift
+        run: scripts/toolchain.sh --installed nodejs=${{ steps.toolchain.outputs.nodejs }}
+
+      - name: Install dependencies
+        run: mix deps.get --check-locked
+
+      - name: Audit the browser package lock
+        run: npm --prefix sdks/typescript-browser audit --audit-level=high --package-lock-only
+
+      # The copy proves the package needs nothing from the rest of the repository.
+      - name: Test the copied package and verify its output in Elixir
+        run: |
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          cp -R sdks/typescript-browser "$scratch/sdk"
+          corpus="$scratch/conformance"
+          mkdir -p "$corpus/application-profiles" "$corpus/attestation-profiles/budget-window"
+          for profile in detached-artifact detached-artifact-digests permission-answer delegated-grant holder-admission host-projection approval-document effect-statement; do
+            cp -R "priv/conformance/application-profiles/$profile" "$corpus/application-profiles/"
+          done
+          cp -R priv/conformance/attestation-profiles/budget-window/v1 "$corpus/attestation-profiles/budget-window/"
+          npm --prefix "$scratch/sdk" ci
+          BAP_BROWSER_CORPUS_ROOT="$corpus/" npm --prefix "$scratch/sdk" test
+          mix test "$scratch/sdk/test/interop_test.exs"
+          # npm ci runs the prepare script, which built the bundle tested above.
+          mkdir -p artifacts/browser
+          cp "$scratch/sdk/dist/bap-browser-profiles.mjs" "$scratch/sdk/dist/bap-browser-profiles.LICENSES.txt" artifacts/browser/
+          (cd artifacts/browser && sha256sum bap-browser-profiles.mjs bap-browser-profiles.LICENSES.txt > SHA256SUMS)
+
+      - name: Upload the tested browser bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bap-browser-profiles-${{ github.sha }}
+          path: |
+            artifacts/browser/bap-browser-profiles.mjs
+            artifacts/browser/bap-browser-profiles.LICENSES.txt
+            artifacts/browser/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  query-engine:
+    name: Query projection through a GraphQL engine
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10 # New job; provisional bound until its first green.
+    env:
+      # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
+      # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
+      MIX_OS_CONCURRENCY_LOCK: "0"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read toolchain versions
+        id: toolchain
+        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+
+      - name: Set up BEAM
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ steps.toolchain.outputs.elixir }}
+          otp-version: ${{ steps.toolchain.outputs.otp }}
+          version-type: strict
+          install-hex: false
+
+      - name: Refuse BEAM version drift
+        run: scripts/toolchain.sh --installed elixir=${{ steps.toolchain.outputs.elixir }} erlang=${{ steps.toolchain.outputs.otp }}
+
+      - name: Install the Hex client pinned by the release action
+        working-directory: ${{ runner.temp }}
+        run: |
+          version="$(curl -fsSL 'https://raw.githubusercontent.com/baselabs/.github/fe2c1212960622307bcd496b89bc9a04f4016867/.github/actions/hex-publish/hex-version')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test ! -e mix.exs
+          mix local.hex "$version" --force
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.toolchain.outputs.python }}
+
+      - name: Refuse Python version drift
+        run: scripts/toolchain.sh --installed python=${{ steps.toolchain.outputs.python }}
+
+      - name: Install dependencies
+        working-directory: integration/query_projection_engine
+        run: mix deps.get --check-locked
+
+      - name: Audit the engine dependencies
+        working-directory: integration/query_projection_engine
+        run: |
+          mix hex.audit
+          mix deps.audit
+
+      - name: Verify the engine, the server-policy boundary and the adapter guards
+        working-directory: integration/query_projection_engine
+        run: |
+          mix test --seed 42
+          MIX_ENV="test" mix run --no-start adapter_mutations.exs
+
+  wasm-verification:
+    name: WebAssembly verifier identity and build record
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10 # New job; provisional bound until its first green.
+    steps:
+      # The build record names an earlier commit, so the checkout needs full history.
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read toolchain versions
+        id: toolchain
+        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.toolchain.outputs.python }}
+
+      - name: Refuse Python version drift
+        run: scripts/toolchain.sh --installed python=${{ steps.toolchain.outputs.python }}
+
+      - name: Install the WebAssembly Rust toolchain
+        run: |
+          rustup toolchain install ${{ fromJSON(steps.toolchain.outputs.rust_lanes)[0] }} --profile minimal --target wasm32-unknown-unknown --no-self-update
+          echo "RUSTUP_TOOLCHAIN=${{ fromJSON(steps.toolchain.outputs.rust_lanes)[0] }}" >> "$GITHUB_ENV"
+
+      - name: Refuse Rust version drift
+        run: scripts/toolchain.sh --installed rust=${{ fromJSON(steps.toolchain.outputs.rust_lanes)[0] }}
+
+      - name: Check the builder inputs and the bundle comparison
+        run: python3 -B scripts/test_wasm_builder.py
+
+      - name: Verify the stored module against its source and build record
+        run: python3 sdks/rust/wasm/build.py --root . --check
+
   sdks:
     name: SDK conformance
     needs: gate
@@ -901,7 +1148,7 @@ jobs:
 
   attest:
     name: Supply chain
-    needs: [quality-source, quality-corpus, quality-tests, quality-conformance, quality-mutations, package]
+    needs: [quality-source, quality-corpus, quality-tests, quality-conformance, quality-mutations, quality-profiles, package]
     # Attest the archive and SBOM produced by package, only after every quality job is green.
     permissions:
       contents: read
@@ -916,7 +1163,7 @@ jobs:
     name: livebooks-local
     needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor: green 60s + 240s margin, run 46160736417.
+    timeout-minutes: 10 # Provisional for the added notebook; earlier green 60s, run 46160736417.
     env:
       # Mix build-lock self-wait (Elixir 1.16.3-1.20.5). Safe only because this job's mix processes run one at a time.
       # Remove when the Elixir pin moves to the first stable release carrying elixir-lang/elixir d3f4cc8.
@@ -967,9 +1214,13 @@ jobs:
       - conformance-setup
       - quality-conformance
       - quality-mutations
+      - quality-profiles
       - hex-qualification
       - package
       - formal-analysis
+      - browser-profiles
+      - query-engine
+      - wasm-verification
       - sdks
       - dependency-review
       - attest

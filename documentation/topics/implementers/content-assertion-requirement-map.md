@@ -4,13 +4,11 @@ This map traces the normative `REQ-CA1-*` requirements in
 [BAP Content Assertion Profile 1](../../../spec/bap-content-assertion-v1.md).
 It is a sibling attestation profile under [governance § Byte-distinct sibling attestation
 profiles](../project/governance.md#byte-distinct-sibling-attestation-profiles).
-The evidence column names the required checks. The profile was first released in
-package 0.7.0.
+The evidence column names the required checks.
 
-Current releases follow the package 2.x policy in [API stability](../reference/api-stability.md)
-and the [release-candidate contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/release-candidate-contract.md). A new sibling profile
-requires a minor release; this released profile keeps its bytes and verdicts except for a
-soundness repair meeting the published governance conditions.
+This released profile keeps its bytes and verdicts except for a soundness repair that meets the
+[governance](../project/governance.md) conditions. [API stability](../reference/api-stability.md)
+covers the Elixir API.
 
 Corpus: `priv/conformance/attestation-profiles/content-assertion/v1`, revision 1;
 131 assertion cases, 9 digest cases, and 14 successor cases. Frozen index SHA-256:
@@ -56,34 +54,34 @@ profile; its registry-installed output verified through the independent Python v
 
 | Requirements (`REQ-CA1-` prefix) | Required evidence | Status |
 |---|---|---|
-| `CORE-identity`, `CORE-separation`, `CORE-no-dispatch` | Explicit namespace/type; bidirectional cross-profile corpus against every contract-major, loopback proof, and role attestation; architecture checks; old corpus verdicts retained. | local focused checks passed |
-| `HEADER-closed` | Exact alg/kid/typ positive; missing/extra members, wrong alg/type, kid charset/length, signed-header tamper negatives. | local focused checks passed |
-| `CLAIM-closed` | Each of thirteen members omitted separately; unknown/duplicate members; wrong scalar types; each integer float-lexeme negative; identifier bounds and StringOrUri cases; audience array rejection. | local focused checks passed |
-| `CLAIM-digests` | Every digest field wrong-width, padding, alphabet, tagged-value, and noncanonical-base64url negatives. | local focused checks passed |
-| `CLAIM-time`, `CLAIM-genesis` | iat/nbf ordering and empty/inverted windows; generation bounds; both incorrect zero-predecessor/genesis pairings through producer, decode, assembly, verify. | local focused checks passed |
-| `CLAIM-canonical` | Canonical baseline; independently signed noncanonical header and payload; duplicate keys; exact producer bytes. | local focused checks passed |
-| `BOUND-symmetry` | Tightened valid limits; widened limits refused; emitted JSON/segment/compact bounds agree with consumption; both signs of numeric magnitude; fixed widths cannot change. | local focused checks passed |
-| `DIGEST-content` | Independent exact-byte/domain hash vectors; 1-byte and maximum content; empty/over-limit refusal; tightened content_bytes; changed byte changes digest. | local focused checks passed |
-| `DIGEST-profile` | Exact opaque schema identity comparison; profile digest not interpreted or recomputed. | local focused checks passed |
-| `DIGEST-assertion` | Exact compact SHA-256; malformed profile refusal before hashing; structurally valid bad-signature digest remains a non-verification result. | local focused checks passed |
-| `VERIFY-context` | Wrong/null/incomplete context, malformed key/window/digests, fractional and over-magnitude times, invalid bounds fail with one closed error. | local focused checks passed |
-| `VERIFY-key`, `VERIFY-identities`, `VERIFY-digests` | Each key ID and expected string/digest mismatch independently refused; matched baseline accepted; content-digest equality cannot be disabled. | local focused checks passed |
-| `VERIFY-containment`, `VERIFY-now` | iat before key window; nbf before key window; exp beyond window; exp equal ceiling accepted; now equal nbf accepted and equal exp refused. | local focused checks passed |
-| `VERIFY-signature` | Correct signature; changed meaningful signature bytes and wrong signer; ES256 confusion refused. | local focused checks passed |
-| `VERIFY-pure`, `VERIFY-facts` | Purity checks; exact facts field set/markers/digest/fingerprint; redacted Inspect; no raw key/signature/decision/authorization field. | local focused checks passed |
-| `SUCCESSOR-input` | Complete facts baseline; decoded/malformed/partial/forged-marker shapes refused; field types, bounds, genesis/time structure validated. | local focused checks passed |
-| `SUCCESSOR-context`, `SUCCESSOR-generation`, `SUCCESSOR-predecessor` | Each stable context field mismatch; jumps/regression/overflow; exact prior compact digest mismatch. | local focused checks passed |
-| `SUCCESSOR-time`, `SUCCESSOR-identity`, `SUCCESSOR-provenance` | Backdated issuance and repeated artifact ID refused; expired predecessor comparison accepted; changed signer/current content allowed; no current-time or provenance guarantee. | local focused checks passed |
-| `API-complete`, `API-no-signer`, `API-decoded`, `API-assembly` | Every public surface/return shape; no private-key/callback input; decode marker distinct from facts; kind and assembly revalidation gates. | local focused checks passed |
-| `SECURITY-not-authority`, `SECURITY-trust`, `SECURITY-knowledge` | Non-authorizing facts/pure boundary; documentation of explicit trust/windows and offline/restore knowledge limits; no implicit transition-derived trust. | local focused checks passed |
-| `CONFORMANCE-pin`, `CONFORMANCE-cases` | Certified index/file hashes, exact case census, independent bytes/verdicts, and named red-capable mutation receipts. | local corpus and guard checks passed |
-| `CONFORMANCE-sdks` | Elixir reference and independent Python/Rust/Go/TypeScript implementations against the same frozen corpus; graduated snapshot coordinated at freeze. | all five passed the frozen corpus before release |
-| `CONFORMANCE-receipts` | Real companion-signer issuance plus independent non-Elixir consumption and content-digest equality against the exact immutable candidate. Evidence states the checked public contract without private work tracking. | historical first-release evidence against package 0.7.0; required for profile qualification |
-| `IANA-template` | Matching registry and RFC 6838 source/rendered template; specification requests registration without claiming completed registration. | source-reviewed; IANA registration submission gated |
-| `RELEASE-immutable` | Exact qualified source commit, package checksum, corpus, and provenance under the release-candidate contract. Only the maintainers' release operator publishes from `main`. Companion admission remains the adopting host's policy. | historical first release in 0.7.0; current package 1.x release qualification |
+| `CORE-identity`, `CORE-separation`, `CORE-no-dispatch` | Explicit namespace/type; bidirectional cross-profile corpus against every contract-major, loopback proof, and role attestation; architecture checks; old corpus verdicts retained. | populated |
+| `HEADER-closed` | Exact alg/kid/typ positive; missing/extra members, wrong alg/type, kid charset/length, signed-header tamper negatives. | populated |
+| `CLAIM-closed` | Each of thirteen members omitted separately; unknown/duplicate members; wrong scalar types; each integer float-lexeme negative; identifier bounds and StringOrUri cases; audience array rejection. | populated |
+| `CLAIM-digests` | Every digest field wrong-width, padding, alphabet, tagged-value, and noncanonical-base64url negatives. | populated |
+| `CLAIM-time`, `CLAIM-genesis` | iat/nbf ordering and empty/inverted windows; generation bounds; both incorrect zero-predecessor/genesis pairings through producer, decode, assembly, verify. | populated |
+| `CLAIM-canonical` | Canonical baseline; independently signed noncanonical header and payload; duplicate keys; exact producer bytes. | populated |
+| `BOUND-symmetry` | Tightened valid limits; widened limits refused; emitted JSON/segment/compact bounds agree with consumption; both signs of numeric magnitude; fixed widths cannot change. | populated |
+| `DIGEST-content` | Independent exact-byte/domain hash vectors; 1-byte and maximum content; empty/over-limit refusal; tightened content_bytes; changed byte changes digest. | populated |
+| `DIGEST-profile` | Exact opaque schema identity comparison; profile digest not interpreted or recomputed. | populated |
+| `DIGEST-assertion` | Exact compact SHA-256; malformed profile refusal before hashing; structurally valid bad-signature digest remains a non-verification result. | populated |
+| `VERIFY-context` | Wrong/null/incomplete context, malformed key/window/digests, fractional and over-magnitude times, invalid bounds fail with one closed error. | populated |
+| `VERIFY-key`, `VERIFY-identities`, `VERIFY-digests` | Each key ID and expected string/digest mismatch independently refused; matched baseline accepted; content-digest equality cannot be disabled. | populated |
+| `VERIFY-containment`, `VERIFY-now` | iat before key window; nbf before key window; exp beyond window; exp equal ceiling accepted; now equal nbf accepted and equal exp refused. | populated |
+| `VERIFY-signature` | Correct signature; changed meaningful signature bytes and wrong signer; ES256 confusion refused. | populated |
+| `VERIFY-pure`, `VERIFY-facts` | Purity checks; exact facts field set/markers/digest/fingerprint; redacted Inspect; no raw key/signature/decision/authorization field. | populated |
+| `SUCCESSOR-input` | Complete facts baseline; decoded/malformed/partial/forged-marker shapes refused; field types, bounds, genesis/time structure validated. | populated |
+| `SUCCESSOR-context`, `SUCCESSOR-generation`, `SUCCESSOR-predecessor` | Each stable context field mismatch; jumps/regression/overflow; exact prior compact digest mismatch. | populated |
+| `SUCCESSOR-time`, `SUCCESSOR-identity`, `SUCCESSOR-provenance` | Backdated issuance and repeated artifact ID refused; expired predecessor comparison accepted; changed signer/current content allowed; no current-time or provenance guarantee. | populated |
+| `API-complete`, `API-no-signer`, `API-decoded`, `API-assembly` | Every public surface/return shape; no private-key/callback input; decode marker distinct from facts; kind and assembly revalidation gates. | populated |
+| `SECURITY-not-authority`, `SECURITY-trust`, `SECURITY-knowledge` | Non-authorizing facts/pure boundary; documentation of explicit trust/windows and offline/restore knowledge limits; no implicit transition-derived trust. | populated |
+| `CONFORMANCE-pin`, `CONFORMANCE-cases` | Certified index/file hashes, exact case census, independent bytes/verdicts, and mutation checks that fail when a guard is removed. | populated |
+| `CONFORMANCE-sdks` | Elixir reference and independent Python/Rust/Go/TypeScript implementations against the same frozen corpus. | populated |
+| `CONFORMANCE-receipts` | Issue with a signer, verify with an independent implementation in another language, and compare content digests against the same released package. | issuer and verifier obligation |
+| `IANA-template` | Matching registry and RFC 6838 source/rendered template; specification requests registration without claiming completed registration. | populated; IANA registration is a separate step |
+| `RELEASE-immutable` | A release is qualified as one exact source commit, package checksum, corpus and provenance record. See [verifying a release](https://github.com/baselabs/bounded_authority_protocol/blob/main/SECURITY.md). | release qualification |
 
 A structural traceability check only establishes that requirements have entries.
-Execution receipts establish observed outcomes. Neither proves live revocation,
+Running the checks establishes observed outcomes. Neither proves live revocation,
 trust admission, durable replay state, restored-state continuity, content truth,
 or a host's operational decision.
 
@@ -93,9 +91,7 @@ The [ES256 sibling](../../../spec/bap-content-assertion-es256-v1.md) has its own
 range and 223-case corpus. Structure, verification, digest, assembly, successor and separation
 cases cover the corresponding normative rules. The pinned signing known answer covers
 signing-input and compact byte equality. The Elixir CLI and the in-tree Python, Rust and Go
-source-checkout runners exercise the full index. Shipped-SDK certification and independent
-signer evidence remain release conditions.
-
+source-checkout runners exercise the full index.
 
 ## Authenticated successor API revision
 
@@ -110,5 +106,5 @@ The additive corpus has 15 cases and index SHA-256
 `7d9c75d21d8040728e4e1ccbe346c6e9499dddc8747e1d2e6cd58686af9833df`. The
 [legacy map](https://github.com/baselabs/bounded_authority_protocol/blob/baselabs_bounded_authority_protocol-v2.0.0/priv/conformance/authenticated-operations/legacy-map.json) marks three EdDSA
 facts mutations as unrepresentable and maps twelve ES256 facts pairs to signed replacements.
-The archived API rows above describe 1.x evidence. The mutation gate checks that skipping
+The mutation gate checks that skipping
 either signature and weakening each relation check fails the covering tests.

@@ -7,3 +7,6 @@
 # is already all-LF, so introducing this file renormalizes nothing.
 * text=auto eol=lf
 priv/conformance/** -text
+
+# The verifier module, its records and the retained upstream notices are byte-exact.
+priv/wasm-verifier/** -text

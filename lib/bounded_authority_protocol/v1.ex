@@ -41,6 +41,8 @@ defmodule BoundedAuthorityProtocol.V1 do
   producers and verify them with `check_envelope/2`; the repository's test suite runs both.
   """
 
+  alias BoundedAuthorityProtocol.HolderAdmission
+  alias BoundedAuthorityProtocol.V1.AnchoredExportCodec
   alias BoundedAuthorityProtocol.V1.AnchoredExportFacts
   alias BoundedAuthorityProtocol.V1.AnchoredExportInput
   alias BoundedAuthorityProtocol.V1.AnchorFacts
@@ -50,6 +52,7 @@ defmodule BoundedAuthorityProtocol.V1 do
   alias BoundedAuthorityProtocol.V1.Bounds
   alias BoundedAuthorityProtocol.V1.ChainFacts
   alias BoundedAuthorityProtocol.V1.ChainInput
+  alias BoundedAuthorityProtocol.V1.ConsumptionChain
   alias BoundedAuthorityProtocol.V1.ConsumptionEntry
   alias BoundedAuthorityProtocol.V1.Credentials
   alias BoundedAuthorityProtocol.V1.DecodedGrant
@@ -62,6 +65,8 @@ defmodule BoundedAuthorityProtocol.V1 do
   alias BoundedAuthorityProtocol.V1.ExpectedChain
   alias BoundedAuthorityProtocol.V1.ExpectedExport
   alias BoundedAuthorityProtocol.V1.ExpectedGrant
+  alias BoundedAuthorityProtocol.V1.ExpectedHolder
+  alias BoundedAuthorityProtocol.V1.ExpectedInvocation
   alias BoundedAuthorityProtocol.V1.ExpectedKeyTransition
   alias BoundedAuthorityProtocol.V1.ExpectedRequest
   alias BoundedAuthorityProtocol.V1.Grant
@@ -72,11 +77,80 @@ defmodule BoundedAuthorityProtocol.V1 do
   alias BoundedAuthorityProtocol.V1.KeyLocator
   alias BoundedAuthorityProtocol.V1.KeyTransition
   alias BoundedAuthorityProtocol.V1.KeyTransitionFacts
+  alias BoundedAuthorityProtocol.V1.OutsideFacts
   alias BoundedAuthorityProtocol.V1.Proof
   alias BoundedAuthorityProtocol.V1.RequestDigest
   alias BoundedAuthorityProtocol.V1.Runtime
   alias BoundedAuthorityProtocol.V1.SigningInput
   alias BoundedAuthorityProtocol.V1.TrustedIssuer
+
+  @doc """
+  Encodes a major-1 consumption row carrying the signed offline marker.
+
+  ## Examples
+
+      iex> BoundedAuthorityProtocol.V1.encode_offline_consumption_entry(nil, %{})
+      {:error, :invalid}
+  """
+  @spec encode_offline_consumption_entry(ConsumptionEntry.t(), Bounds.t() | map()) ::
+          {:ok, EncodedConsumptionEntry.t()} | {:error, :invalid}
+  def encode_offline_consumption_entry(entry, limits),
+    do: ConsumptionChain.encode(entry, limits, :offline)
+
+  @doc """
+  Checks mixed marked and unmarked rows and returns the authenticated marked count.
+
+  ## Examples
+
+      iex> BoundedAuthorityProtocol.V1.check_offline_chain(nil, nil)
+      {:error, :invalid}
+  """
+  @spec check_offline_chain(ChainInput.t(), ExpectedChain.t()) ::
+          {:ok, ChainFacts.t(), non_neg_integer()} | {:error, :invalid}
+  def check_offline_chain(input, expected),
+    do: ConsumptionChain.check(input, expected, :offline)
+
+  @doc """
+  Frames an anchored archive whose rows may carry offline markers.
+
+  ## Examples
+
+      iex> BoundedAuthorityProtocol.V1.encode_offline_anchored_export(nil, %{})
+      {:error, :invalid}
+  """
+  @spec encode_offline_anchored_export(AnchoredExportInput.t(), ExpectedExport.t()) ::
+          {:ok, EncodedAnchoredExport.t()} | {:error, :invalid}
+  def encode_offline_anchored_export(input, expected),
+    do: AnchoredExportCodec.encode(input, expected, :offline)
+
+  @doc """
+  Verifies every archive boundary and returns the marked row count.
+
+  ## Examples
+
+      iex> BoundedAuthorityProtocol.V1.verify_offline_anchored_export(nil, nil, %{})
+      {:error, :invalid}
+  """
+  @spec verify_offline_anchored_export(
+          ArchivedObject.t(),
+          HistoricalKeyChain.t(),
+          ExpectedAnchoredExport.t()
+        ) :: {:ok, AnchoredExportFacts.t(), non_neg_integer()} | {:error, :invalid}
+  def verify_offline_anchored_export(archived, keys, expected),
+    do: AnchoredExportCodec.verify(archived, keys, expected, :offline)
+
+  @doc """
+  Counts markers using boundaries authenticated only by supplied anchor keys.
+
+  ## Examples
+
+      iex> BoundedAuthorityProtocol.V1.count_offline_entries(nil, nil, %{})
+      {:error, :invalid}
+  """
+  @spec count_offline_entries(ArchivedObject.t(), HistoricalKeyChain.t(), Bounds.t() | map()) ::
+          {:ok, AnchoredExportFacts.t(), non_neg_integer()} | {:error, :invalid}
+  def count_offline_entries(archived, keys, limits),
+    do: AnchoredExportCodec.count_offline(archived, keys, limits)
 
   @doc """
   Parses only the protected grant header and returns its untrusted `kid` hint.
@@ -412,6 +486,64 @@ defmodule BoundedAuthorityProtocol.V1 do
   @spec check_envelope(Credentials.t(), ExpectedRequest.t()) ::
           {:ok, EnvelopeFacts.t()} | {:error, :invalid}
   defdelegate check_envelope(credentials, expected_request), to: Runtime
+
+  @doc """
+  Verifies a grant and HTTP holder proof before the host casts the operation's arguments.
+
+  ## Examples
+
+      iex> BoundedAuthorityProtocol.V1.verify_holder(nil, nil)
+      {:error, :invalid}
+  """
+  @spec verify_holder(Credentials.t(), ExpectedHolder.t()) ::
+          {:ok, HolderAdmission.t()} | {:error, :invalid}
+  defdelegate verify_holder(credentials, expected), to: Runtime
+
+  @doc """
+  Binds the host's typed invocation against an HTTP holder admission from this major.
+
+  ## Examples
+
+      iex> BoundedAuthorityProtocol.V1.check_request(nil, nil)
+      {:error, :invalid}
+  """
+  @spec check_request(HolderAdmission.t(), ExpectedInvocation.t()) ::
+          {:ok, EnvelopeFacts.t()} | {:error, :invalid}
+  defdelegate check_request(admission, expected), to: Runtime
+
+  @doc """
+  Classifies the host's typed invocation against an HTTP holder admission from this major.
+
+  It decides one thing: whether the grant covers a request that the proof is bound to.
+
+  - `{:ok, facts}`: the proof is bound to this request and the grant covers it. This is exactly
+    when `check_request/2` succeeds, with equal facts.
+  - `{:outside, facts}`: the proof is bound to this request, but the grant has no operation of that
+    name or one of the operation's selectors does not match.
+  - `{:error, :invalid}`: any other refusal, including a proof for another request.
+
+  Neither facts value is an authorization.
+
+  ## Examples
+
+      iex> path = Application.app_dir(:bounded_authority_protocol, "priv/conformance/application-profiles/holder-admission/cases.json")
+      iex> row = path |> File.read!() |> :json.decode() |> Enum.find(&(&1["major"] == 1 and &1["binding"] == "http" and &1["id"] == "ungranted-operation"))
+      iex> alias BoundedAuthorityProtocol.V1
+      iex> input = row["holder"]
+      iex> credentials = %V1.Credentials{grant: Enum.join(row["grant"], "."), proof: Enum.join(row["proof"], ".")}
+      iex> expected = %V1.ExpectedHolder{trusted_issuer: %V1.TrustedIssuer{key_id: input["kid"], public_key: :erlang.list_to_binary(row["keys"]["issuer_raw"])}, issuer: input["issuer"], audience: input["audience"], method: input["method"], target_uri: input["target_uri"], evaluation_time: input["evaluation_time"], clock_skew: input["clock_skew"], proof_max_age: input["proof_max_age"], nonce: :not_required, bounds: %{}}
+      iex> {:ok, admission} = BoundedAuthorityProtocol.V1.verify_holder(credentials, expected); :ok
+      :ok
+      iex> invocation = %V1.ExpectedInvocation{invocation_id: row["invocation"]["invocation_id"], operation: "remove", cast_arguments: {:object, [{"quantity", {:integer, 3}}]}}
+      iex> {:outside, facts} = BoundedAuthorityProtocol.V1.classify_request(admission, invocation)
+      iex> {facts.operation, facts.authorization}
+      {"remove", :not_evaluated}
+      iex> BoundedAuthorityProtocol.V1.check_request(admission, invocation)
+      {:error, :invalid}
+  """
+  @spec classify_request(HolderAdmission.t(), ExpectedInvocation.t()) ::
+          {:ok, EnvelopeFacts.t()} | {:outside, OutsideFacts.t()} | {:error, :invalid}
+  defdelegate classify_request(admission, expected), to: Runtime
 
   @doc """
   Returns `{:ok, digest}`, the base64url SHA-256 request digest over the operation and the

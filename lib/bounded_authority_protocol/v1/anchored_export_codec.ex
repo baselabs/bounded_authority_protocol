@@ -30,13 +30,18 @@ defmodule BoundedAuthorityProtocol.V1.AnchoredExportCodec do
 
   @spec encode(AnchoredExportInput.t(), ExpectedExport.t()) ::
           {:ok, EncodedAnchoredExport.t()} | {:error, :invalid}
-  def encode(%AnchoredExportInput{} = input, %ExpectedExport{} = expected) do
+  def encode(input, expected), do: encode(input, expected, :standard)
+
+  @doc false
+  def encode(%AnchoredExportInput{} = input, %ExpectedExport{} = expected, mode)
+      when mode in [:standard, :offline] do
     with {:ok, bounds} <- Bounds.coerce(expected.bounds),
          :ok <- validate_expected_export(expected, bounds),
-         {:ok, _facts} <-
+         {:ok, _facts, _offline_count} <-
            ConsumptionChain.check(
              %ChainInput{rows: input.rows},
-             %{expected.chain | bounds: bounds}
+             %{expected.chain | bounds: bounds},
+             mode
            ),
          {:ok, start_parsed} <- BoundaryAnchorCodec.parse(input.start_anchor, bounds),
          true <- anchor_matches?(start_parsed, expected.start_anchor),
@@ -81,7 +86,7 @@ defmodule BoundedAuthorityProtocol.V1.AnchoredExportCodec do
     end
   end
 
-  def encode(_input, _expected), do: {:error, :invalid}
+  def encode(_input, _expected, _mode), do: {:error, :invalid}
 
   # Encoding is a producer surface (erratum 3): it frames signatures and verifies none, and it
   # refuses any framed signature that fails the keyless part of rule S1, never rewriting its
@@ -96,11 +101,19 @@ defmodule BoundedAuthorityProtocol.V1.AnchoredExportCodec do
 
   @spec verify(ArchivedObject.t(), HistoricalKeyChain.t(), ExpectedAnchoredExport.t()) ::
           {:ok, AnchoredExportFacts.t()} | {:error, :invalid}
+  def verify(archived, key_chain, expected) do
+    with {:ok, facts, _count} <- verify(archived, key_chain, expected, :standard),
+         do: {:ok, facts}
+  end
+
+  @doc false
   def verify(
         %ArchivedObject{} = archived,
         %HistoricalKeyChain{} = key_chain,
-        %ExpectedAnchoredExport{} = expected
-      ) do
+        %ExpectedAnchoredExport{} = expected,
+        mode
+      )
+      when mode in [:standard, :offline] do
     with {:ok, bounds} <- Bounds.coerce(expected.bounds),
          :ok <- validate_expected_anchored_export(expected, bounds),
          :ok <-
@@ -165,10 +178,11 @@ defmodule BoundedAuthorityProtocol.V1.AnchoredExportCodec do
              %{expected.end_anchor | bounds: bounds}
            ),
          true <- chronological_end?(end_facts.anchored_at, last_transition_at),
-         {:ok, _chain_facts} <-
+         {:ok, _chain_facts, offline_count} <-
            ConsumptionChain.check(
              %ChainInput{rows: parsed.rows},
-             %{expected_chain | bounds: bounds}
+             %{expected_chain | bounds: bounds},
+             mode
            ),
          true <- authenticated_boundaries?(start_facts, end_facts, expected_chain) do
       {:ok,
@@ -191,13 +205,97 @@ defmodule BoundedAuthorityProtocol.V1.AnchoredExportCodec do
          verification: :anchored_export,
          trust: :not_evaluated,
          authorization: :not_evaluated
-       }}
+       }, offline_count}
     else
       _failure -> {:error, :invalid}
     end
   end
 
-  def verify(_archived, _key_chain, _expected), do: {:error, :invalid}
+  def verify(_archived, _key_chain, _expected, _mode), do: {:error, :invalid}
+
+  @doc false
+  def count_offline(%ArchivedObject{} = archived, %HistoricalKeyChain{} = keys, limits) do
+    with {:ok, bounds} <- Bounds.coerce(limits),
+         {:ok, _chunks, _bytes} <- validate_chunks(archived.chunks, bounds, 0, 0),
+         {:ok, parsed} <- parse_archive(archived.chunks, bounds) do
+      chain =
+        struct!(
+          ExpectedChain,
+          Map.take(parsed.header, [
+            :chain_id,
+            :first_sequence,
+            :last_sequence,
+            :row_count,
+            :previous_hash,
+            :last_hash
+          ])
+          |> Map.put(:bounds, bounds)
+        )
+
+      start_anchor =
+        struct!(
+          ExpectedAnchor,
+          Map.take(parsed.start_anchor_parsed, [
+            :anchor_id,
+            :anchored_at,
+            :chain_hash,
+            :chain_id,
+            :key_fingerprint,
+            :key_id,
+            :sequence
+          ])
+          |> Map.put(:bounds, bounds)
+        )
+
+      end_anchor =
+        struct!(
+          ExpectedAnchor,
+          Map.take(parsed.end_anchor_parsed, [
+            :anchor_id,
+            :anchored_at,
+            :chain_hash,
+            :chain_id,
+            :key_fingerprint,
+            :key_id,
+            :sequence
+          ])
+          |> Map.put(:bounds, bounds)
+        )
+
+      transitions =
+        Enum.map(parsed.transition_parsed, fn transition ->
+          struct!(
+            ExpectedKeyTransition,
+            Map.take(transition, [
+              :transition_id,
+              :chain_id,
+              :effective_at,
+              :current_key_id,
+              :current_key_fingerprint,
+              :next_key_id,
+              :next_key_fingerprint
+            ])
+            |> Map.put(:bounds, bounds)
+          )
+        end)
+
+      expected = %ExpectedAnchoredExport{
+        chain: chain,
+        start_anchor: start_anchor,
+        transitions: transitions,
+        end_anchor: end_anchor,
+        digest: hash_chunks(archived.chunks),
+        object_version: archived.version,
+        bounds: bounds
+      }
+
+      verify(archived, keys, expected, :offline)
+    else
+      _ -> {:error, :invalid}
+    end
+  end
+
+  def count_offline(_, _, _), do: {:error, :invalid}
 
   defp parse_archive(chunks, bounds) do
     state = {<<>>, chunks}

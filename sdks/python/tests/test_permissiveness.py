@@ -273,7 +273,7 @@ def test_jcs_astral_codepoint_emits_4_byte_utf8():
 
 
 def test_lone_high_surrogate_at_eof_is_invalid_not_indexerror():
-    """Claude opus cross-vendor finding: a lone high-surrogate \\uXXXX escape at end-of-buffer
+    """A lone high-surrogate \\uXXXX escape at end-of-buffer
     (b'\"\\\\uD800') must fail closed as InvalidError, not raise IndexError on src[ctx.pos+1].
     The TS sibling is safe (out-of-range Uint8Array access yields undefined); Python raises.
     Defect: revert json_alg.py to `if src[ctx.pos] != 0x5C ...` (no _byte_at guard) → IndexError.
@@ -287,7 +287,7 @@ def test_lone_high_surrogate_at_eof_is_invalid_not_indexerror():
 
 
 def test_malformed_utf8_member_name_is_invalid():
-    """Cross-vendor #14: an object member name with invalid UTF-8 bytes (e.g. 0xff) must fail closed
+    """An object member name with invalid UTF-8 bytes (e.g. 0xff) must fail closed
     as InvalidError, not raise UnicodeDecodeError past the closed-error whitelist
     (spec/bap-v1.md §§8,16, REQ1-VERIFY-return-shape). Defect: revert to bare `name_bytes.decode('utf-8')`
     → UnicodeDecodeError.
@@ -298,7 +298,7 @@ def test_malformed_utf8_member_name_is_invalid():
 
 
 def test_float_magnitude_checked_on_raw_lexeme_not_lossy_conversion():
-    """Cross-vendor #7: a float lexeme whose value exceeds the maximum but rounds to it under
+    """A float lexeme whose value exceeds the maximum but rounds to it under
     float() (9007199254740991.0001 → 9007199254740991.0) MUST be rejected by exact
     decimal comparison (spec/bap-v1.md §7, REQ1-JSON-raw-lexeme). Defect: revert to the post-
     conversion `abs(n) > MAX_FLOAT` check → this lexeme is accepted (lossy).
@@ -312,7 +312,7 @@ def test_float_magnitude_checked_on_raw_lexeme_not_lossy_conversion():
 
 
 def test_malformed_ipv6_literal_rejected():
-    """Cross-vendor #6: a structurally-invalid IPv6 literal (e.g. [:::]) must be rejected, not
+    """A structurally-invalid IPv6 literal (e.g. [:::]) must be rejected, not
     normalized. The contract (spec/bap-v1.md §13; RFC 3986 §3.2.2) validates group count + compression
     rules; the prior implementation only checked the character class. Defect: revert _ipv6_kind to
     the regex-only branch → [:::] normalizes to Ok.
@@ -337,7 +337,7 @@ def test_malformed_ipv6_literal_rejected():
 
 
 def test_jcs_del_emits_raw_byte_matching_reference():
-    """Cross-vendor #8: JCS serialization of DEL (U+007F) MUST emit the raw byte 0x7f. This is
+    """JCS serialization of DEL (U+007F) MUST emit the raw byte 0x7f. This is
     RFC-CONFORMANT, not a deviation: RFC 8785 §3.2.2.2 escapes only U+0000–U+001F plus quote (0x22)
     and backslash (0x5c); DEL (0x7f) is outside that range, so it is serialized "as is" (raw). The
     contract (spec/bap-v1.md §8: the < 0x20 branch skips DEL, the general codepoint clause emits it
@@ -351,7 +351,7 @@ def test_jcs_del_emits_raw_byte_matching_reference():
 
 
 def test_jcs_enforces_per_node_bounds_at_encode():
-    """Cross-vendor #9: the JCS encoder MUST enforce per-node resource bounds DURING encode (mirrors
+    """The JCS encoder MUST enforce per-node resource bounds DURING encode (mirrors
     spec/bap-v1.md §8 encode_value), not only the final jcs_bytes total. A 257-item array (array_items
     bound 256), a depth-33 nested array (depth bound 32), and an 8193-byte string (string_bytes bound
     8192) must all reject (spec/bap-v1.md §17, REQ1-BOUNDS-ordering). Defect: revert _emit to the boundless
@@ -379,11 +379,11 @@ def test_jcs_enforces_per_node_bounds_at_encode():
     assert isinstance(_unwrap(jcs_encode(JString(v=b"x" * 8192))), bytes)
 
 
-# === FIX-C cross-vendor remediation: v1 facade closed-boundary (defect-injected) ===
+# === v1 facade closed-boundary (defect-injected) ===
 
 
 def test_untrusted_key_locator_decodes_only_protected_segment():
-    """Cross-vendor #13: untrusted_key_locator MUST decode ONLY the protected segment
+    """Untrusted_key_locator MUST decode ONLY the protected segment
     (spec/bap-v1.md §18, REQ1-LOCATOR-opaque-payload). A compact with a valid grant
     header but garbage (non-base64url) payload+signature must return the kid (Ok), not reject. The
     prior implementation called _parse_compact (decodes all 3) → wrongly rejected. Defect: revert to
@@ -404,7 +404,7 @@ def test_untrusted_key_locator_decodes_only_protected_segment():
 
 
 def test_check_envelope_rejects_null_trusted_issuer_fail_closed():
-    """Cross-vendor #22: a null trusted_issuer must fail closed (return Err), not raise
+    """A null trusted_issuer must fail closed (return Err), not raise
     AttributeError on the .public_key deref. The _trying wrapper only catches InvalidError, so without
     the guard an AttributeError propagates out of the public API. Defect: revert the
     `if t is None: _fail(...)` guard → AttributeError is raised (not caught).
@@ -483,7 +483,7 @@ def _envelope_expectation(issuer_pub: bytes, **overrides):
 
 
 def test_check_envelope_rejects_fractional_and_zero_temporal_context():
-    """Cross-vendor #19: temporal context requires integer evaluation_time and clock_skew,
+    """Temporal context requires integer evaluation_time and clock_skew,
     and proof_max_age > 0 (spec/bap-v1.md §16, REQ1-VERIFY-time-bounds). A range-only `< 0` check accepts fractional times and
     proof_max_age=0. These guards fire before grant parsing. Defect: revert the isinstance/`<= 0`
     guards -> a valid grant under a fractional eval time would wrongly verify.
@@ -761,7 +761,7 @@ def _hand_frame_archive(input_: AnchoredExportInput) -> bytes:
 
 
 def test_encode_consumption_entry_rejects_genesis_row_with_nonzero_previous_hash():
-    """Cross-vendor #16: encode_consumption_entry MUST reject a sequence-1 row whose previous_hash is
+    """Encode_consumption_entry MUST reject a sequence-1 row whose previous_hash is
     not the all-zero hash (spec/bap-v1.md §15, Consumption rows). Defect: revert
     the genesis check → Ok."""
     nonzero = bytes([9] * 32)
@@ -786,7 +786,7 @@ def test_encode_consumption_entry_rejects_genesis_row_with_nonzero_previous_hash
 
 
 def test_boundary_anchor_signing_input_rejects_genesis_anchor_with_nonzero_chain_hash():
-    """Cross-vendor #16: boundary_anchor_signing_input MUST reject a sequence-0 (genesis) anchor whose
+    """Boundary_anchor_signing_input MUST reject a sequence-0 (genesis) anchor whose
     chain_hash is not the all-zero hash (spec/bap-v1.md §15, Boundary anchors).
     Defect: revert the genesis check → Ok."""
     pub, _ = _fresh_key()
@@ -818,7 +818,7 @@ def test_boundary_anchor_signing_input_rejects_genesis_anchor_with_nonzero_chain
 
 
 def test_check_chain_rejects_noncanonical_row_and_sequence_zero():
-    """Cross-vendor #15: check_chain MUST re-encode each row canonically and require byte-equality
+    """Check_chain MUST re-encode each row canonically and require byte-equality
     and reject sequence zero (spec/bap-v1.md §15, Consumption rows).
     Defect A: revert the canonical check → a whitespace-padded row passes. Defect B: revert the
     sequence-positive check → a sequence-0 row passes."""
@@ -904,11 +904,11 @@ def test_check_chain_rejects_noncanonical_row_and_sequence_zero():
 
 
 def test_encode_anchored_export_rejects_transition_count_over_bound():
-    """Cross-vendor #17: encode_anchored_export MUST validate inputs before framing: at minimum the
-    transition count <= key_transitions bound (256). The SDK previously accepted 257 transitions.
+    """Encode_anchored_export MUST validate inputs before framing: at minimum the
+    transition count <= key_transitions bound (256).
     Defect: revert the bound check -> encode returns Ok.
 
-    FIX-D delta-review FINDING 2: supply 257 matching ExpectedKeyTransition entries over a 258-key
+    Supply 257 matching ExpectedKeyTransition entries over a 258-key
     chain so the count-mismatch check passes and the key_transitions=256 BOUND check is the
     load-bearing gate (otherwise transitions=() makes count-mismatch fire first). The 258-key path is
     chronology-clean (distinct keys, strictly-increasing effective_at, no fingerprint cycle)."""
@@ -1008,7 +1008,7 @@ def test_encode_anchored_export_rejects_transition_count_over_bound():
 
 
 def test_encode_anchored_export_rejects_misbound_start_anchor():
-    """Cross-vendor #17 (anchor binding): encode_anchored_export MUST reject when the start anchor's
+    """Encode_anchored_export MUST reject when the start anchor's
     sequence != chain.first_sequence - 1 (spec/bap-v1.md §15 (archives)). Defect: revert the binding
     check → encode returns Ok with a mis-bound anchor."""
     pub, priv = _fresh_key()
@@ -1026,7 +1026,7 @@ def test_encode_anchored_export_rejects_misbound_start_anchor():
 
 
 def test_verify_anchored_export_accepts_valid_one_key_zero_transition_archive():
-    """Cross-vendor #3: a valid 1-key / 0-transition archive MUST verify
+    """A valid 1-key / 0-transition archive MUST verify
     (spec/bap-v1.md §15, Authenticated key transitions, permits keys == transitions+1). The SDK previously gated on keys.length < 2 and falsely rejected it. Defect: revert
     to the `< 2` gate → this valid archive returns Err."""
     built = _build_archive([_fresh_key()])
@@ -1040,7 +1040,7 @@ def test_verify_anchored_export_accepts_valid_one_key_zero_transition_archive():
 
 
 def test_verify_anchored_export_rejects_zero_key_chain_fail_closed():
-    """Cross-vendor re-review F2: a zero-key key chain MUST fail closed (Err), not raise
+    """A zero-key key chain MUST fail closed (Err), not raise
     IndexError on key_chain.keys[0]. The length check (keys == transitions+1) must fire BEFORE the
     keys[0] deref. Defect: revert the length-check-before-deref ordering → IndexError propagates."""
     from bounded_authority_verifier.v1 import HistoricalKeyChain
@@ -1056,7 +1056,7 @@ def test_verify_anchored_export_rejects_zero_key_chain_fail_closed():
 
 
 def test_verify_anchored_export_rejects_bad_chunk_lists():
-    """Cross-vendor #18: verify_anchored_export MUST validate the chunk list BEFORE concatenation
+    """Verify_anchored_export MUST validate the chunk list BEFORE concatenation
     (spec/bap-v1.md §§16-17, REQ1-EXPORT-input-shape, REQ1-BOUNDS-tighten-only): reject
     empty chunks, chunk count > archive_chunks, and total > archive_bytes. Defect: revert _validate_chunks → these pass."""
     built = _build_archive([_fresh_key()])
@@ -1080,7 +1080,7 @@ def test_verify_anchored_export_rejects_bad_chunk_lists():
 
 
 def test_verify_anchored_export_rejects_non_monotonic_rollover():
-    """Cross-vendor #2: verify_anchored_export MUST enforce rollover chronology (effective_at strictly
+    """Verify_anchored_export MUST enforce rollover chronology (effective_at strictly
     increasing) and reject fingerprint cycles (spec/bap-v1.md §15 (archives)). The signed
     transitions are built with the actual non-monotonic effective_at sequence (each compact
     individually valid), so the chronology check is the load-bearing gate. Defect: revert
@@ -1113,7 +1113,7 @@ def test_verify_anchored_export_rejects_non_monotonic_rollover():
 
 
 def test_verify_anchored_export_rejects_fingerprint_cycle():
-    """Cross-vendor #2 (cycle): a key-path where a fingerprint repeats (A→B→A) must reject. Built with
+    """A key-path where a fingerprint repeats (A→B→A) must reject. Built with
     a REAL repeated key (positions 0 and 2 reuse key A) so each transition (A→B, B→A) is individually
     valid, and the cycle check is the load-bearing gate. Defect: revert _validate_key_path → verifies."""
     a = _fresh_key()
@@ -1193,7 +1193,7 @@ def _signed_proof(grant_compact: bytes, holder_pub: bytes, holder_priv: Ed25519P
 
 
 def test_decode_grant_honors_caller_bounds():
-    """#10/#11: decode_grant MUST thread caller-supplied bounds into key-ID validation
+    """decode_grant MUST thread caller-supplied bounds into key-ID validation
     (spec/bap-v1.md §10, REQ1-HEADER-kid-bytes). A
     grant with a 13-byte kid is accepted at MAX, rejected under kid_bytes=5. Defect: revert
     _require_kid to MAXIMUM_BOUNDS → the tightened call returns Ok."""
@@ -1208,7 +1208,7 @@ def test_decode_grant_honors_caller_bounds():
 
 
 def test_decode_grant_threads_caller_bounds_into_selector_decode():
-    """#10 delta-review F1: decode_grant MUST enforce caller bounds during selector decoding
+    """decode_grant MUST enforce caller bounds during selector decoding
     (spec/bap-v1.md §§12,17, REQ1-SELECTOR-one-of-size, REQ1-BOUNDS-tighten-only). A grant with a
     one_of selector of 2 values is accepted at MAX, rejected under one_of_values=1. Defect: revert
     the parse_selector(s) call to default bounds → the tightened call returns Ok."""
@@ -1246,7 +1246,7 @@ def test_decode_grant_threads_caller_bounds_into_selector_decode():
 
 
 def test_verify_grant_honors_caller_bounds():
-    """#10/#11: verify_grant MUST thread ExpectedGrant.bounds into key-ID validation
+    """verify_grant MUST thread ExpectedGrant.bounds into key-ID validation
     (spec/bap-v1.md §10, REQ1-HEADER-kid-bytes). The
     grant is validly signed, so the only load-bearing gate under the tightening is the kid bound.
     Defect: revert verify_grant's bounds threading → the tightened call returns Ok."""
@@ -1275,7 +1275,7 @@ def test_verify_grant_honors_caller_bounds():
 
 
 def test_check_envelope_honors_caller_bounds():
-    """#10/#11: check_envelope MUST thread ExpectedRequest.bounds into the grant header parse. The
+    """check_envelope MUST thread ExpectedRequest.bounds into the grant header parse. The
     grant + proof are both validly signed; the only load-bearing gate under the tightening is the
     grant kid bound. Defect: revert check_envelope's bounds threading → the tightened call returns Ok."""
     issuer_pub, issuer_priv = _fresh_key()
@@ -1339,7 +1339,7 @@ def test_check_envelope_honors_caller_bounds():
 
 
 def test_expected_structs_bounds_absent_defaults_to_max():
-    """#11 control: bounds absent on every Expected* MUST default to MAX (the conformance runner
+    """Control: bounds absent on every Expected* MUST default to MAX (the conformance runner
     constructs Expected* without bounds; a missing default would break 283/283). The 13-byte kid grant
     verifies at MAX via every entry point that takes an Expected*."""
     g = _signed_grant()
@@ -1385,7 +1385,7 @@ def test_assemble_segments_and_request_digest_return_result_contract():
 
 
 def test_check_envelope_rejects_bool_temporal_context():
-    """Cross-vendor re-review F4: Python's isinstance(True, int) is True, so a bool-typed
+    """Python's isinstance(True, int) is True, so a bool-typed
     evaluation_time/clock_skew/proof_max_age passed the isinstance(x, int) check.
     Temporal context excludes booleans (spec/bap-v1.md §16, REQ1-VERIFY-revalidate). Defect: revert _is_int to isinstance(x, int) ->
     bool values pass the guard.
@@ -1408,7 +1408,7 @@ def test_check_envelope_rejects_bool_temporal_context():
 
 
 def test_forged_widening_bounds_rejected_at_entry_points():
-    """Cross-vendor F2: a hand-crafted Bounds with a widening override bypasses bounds_new. Resolution
+    """A hand-crafted Bounds with a widening override bypasses bounds_new. Resolution
     and every entry point must re-validate the supplied limits. Defect: revert
     coerce_bounds -> a forged widening is honored."""
     g = _signed_grant()
@@ -1427,7 +1427,7 @@ def test_forged_widening_bounds_rejected_at_entry_points():
 
 
 def test_jcs_encode_rejects_non_integer_int_tag():
-    """Cross-vendor F3: a non-integer int-tag value (1.5) or a bool must fail closed at jcs_encode
+    """A non-integer int-tag value (1.5) or a bool must fail closed at jcs_encode
     (spec/bap-v1.md §7, REQ1-JSON-number-bounds). Defect: remove the isinstance check ->
     JInt(1.5) emits b'1.5', JInt(True) emits b'True'."""
     from bounded_authority_verifier.jcs import jcs_encode
@@ -1438,7 +1438,7 @@ def test_jcs_encode_rejects_non_integer_int_tag():
 
 
 def test_jcs_encode_rejects_invalid_utf8_string():
-    """Cross-vendor (JCS UTF-8): a programmatically-built JString with invalid UTF-8 must fail closed
+    """A programmatically-built JString with invalid UTF-8 must fail closed
     (spec/bap-v1.md §7, REQ1-JSON-no-normalization), not raise UnicodeDecodeError past the Result contract.
     Defect: remove the is_valid_utf8 gate -> invalid bytes reach utf8_str -> UnicodeDecodeError."""
     from bounded_authority_verifier.jcs import jcs_encode
@@ -1447,7 +1447,7 @@ def test_jcs_encode_rejects_invalid_utf8_string():
 
 
 def test_untrusted_key_locator_accepts_empty_payload_signature_segments():
-    """Cross-vendor (key-locator empty segments): the contract (spec/bap-v1.md §18) accepts empty
+    """The contract (spec/bap-v1.md §18) accepts empty
     payload/signature segments: it decodes ONLY the protected segment. Defect: re-add the empty-
     segment rejection -> RED."""
     g = _signed_grant()
@@ -1461,7 +1461,7 @@ def test_untrusted_key_locator_accepts_empty_payload_signature_segments():
 
 
 def test_verify_anchored_export_rejects_nested_bounds_mismatch():
-    """Cross-vendor (nested bounds pinning): nested bounds must resolve to the outer limits
+    """Nested bounds must resolve to the outer limits
     (spec/bap-v1.md §§16-17, REQ1-VERIFY-revalidate, REQ1-BOUNDS-tighten-only). A tightened top + nested default-MAX must reject. Defect:
     remove _require_bounds_equal -> a tightened top silently overrides nested."""
     built = _build_archive([_fresh_key()])
@@ -1480,7 +1480,7 @@ def test_verify_anchored_export_rejects_nested_bounds_mismatch():
 
 
 def test_check_chain_rejects_genesis_previous_hash_mismatch():
-    """Cross-vendor F4: genesis chain must not return an unchecked chain.previous_hash as a verified
+    """Genesis chain must not return an unchecked chain.previous_hash as a verified
     fact. The SDK now validates chain.previous_hash == expected.previous_hash in BOTH cases. Defect:
     revert the equality check + return chain.previous_hash -> a forged genesis input flows through."""
     zero = bytes(32)
@@ -1521,12 +1521,12 @@ def test_check_chain_rejects_genesis_previous_hash_mismatch():
         last_hash=last_hash,
     )
     assert not check_chain(forged, expected).is_ok, (
-        "genesis chain.previous_hash != expected.previous_hash must reject (F4)"
+        "genesis chain.previous_hash != expected.previous_hash must reject"
     )
 
 
 def test_malformed_trusted_issuer_fails_closed():
-    """Cross-vendor (fail-closed shallow): a malformed trusted issuer (missing public_key/key_id) must
+    """A malformed trusted issuer (missing public_key/key_id) must
     fail closed as Err, not raise AttributeError past the Result contract. Defect: revert the shape
     check -> AttributeError."""
     g = _signed_grant()
@@ -1560,9 +1560,9 @@ def test_malformed_trusted_issuer_fails_closed():
     )
 
 
-# === BAP-09 derisk: cross-vendor reference-divergence tripwires (TS/Python derisk, pre-BAP-07) ===
+# === Reference-divergence tripwires ===
 
-# The corpus grant/proof protected headers (typ=ba+cap / typ=dpop+jwt): used by the #11 facade tests.
+# The corpus grant/proof protected headers (typ=ba+cap / typ=dpop+jwt): used by the facade tests.
 _DERISK_GRANT_PROTECTED = b"eyJhbGciOiJFZERTQSIsImtpZCI6Imlzc3VlciIsInR5cCI6ImJhK2NhcCJ9"
 _DERISK_PROOF_PROTECTED = (
     b"eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6Ilcxczd5RTlmR0RNQmJtZHBx"
@@ -1612,7 +1612,7 @@ def test_encode_anchored_export_rejects_when_archive_chunks_exceeded():
 
 
 def test_assemble_compact_facade_rejects_invalid_signing_input():
-    """#11: the public assemble_compact facade MUST validate the signing input (kind↔typ, segment
+    """The public assemble_compact facade MUST validate the signing input (kind↔typ, segment
     bounds, base64url payload) and reparse the composed kind (spec/bap-v1.md §16,
     REQ1-VERIFY-revalidate). It must NOT assemble a mislabeled or malformed compact."""
     sig = _GATE_PASSING_SIG
@@ -1648,7 +1648,7 @@ def test_assemble_compact_facade_rejects_invalid_signing_input():
 
 
 def test_assemble_compact_facade_rejects_numeric_iss():
-    """#11 (codex): the grant re-parse must validate FIELD values, not just the closed key-set. A
+    """The grant re-parse must validate FIELD values, not just the closed key-set. A
     payload with every required key + a numeric iss passes the structural validator but must be
     rejected by the full decode_grant re-parse."""
     json_payload = (
@@ -2151,7 +2151,7 @@ def test_encode_parity_chain_pin_isolated_rejects():
 
 
 def test_encode_parity_tightened_anchor_bytes_rejects():
-    """Round-2 codex probe: anchor_bytes=1 tightened outer: _parse_compact only gates
+    """Anchor bound: anchor_bytes=1 tightened outer: _parse_compact only gates
     compact_bytes, so without the explicit per-anchor ceiling the ~440-byte anchors
     framed fine (spec/bap-v1.md §17, REQ1-BOUNDS-tighten-only)."""
     from dataclasses import replace as _replace
@@ -2325,7 +2325,7 @@ def test_bounds_magnitude_valid_from_half_rejects():
 
 
 def test_bounds_magnitude_non_integral_rejects():
-    """Cross-vendor (codex live probe): bool/fractional key-validity endpoints must
+    """Bool/fractional key-validity endpoints must
     fail closed: Python ``1 == True`` and floats pass ``abs()``; the type-strict
     integral gate refuses them."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -2376,7 +2376,7 @@ def b64_32_ea(v, k):
 
 
 def test_archive_verify_key_validity_guards():
-    """Cross-vendor round 7: the ARCHIVE verify path guards key-window validity
+    """The ARCHIVE verify path guards key-window validity
     (integral + magnitude). Built on the corpus' REAL signed anchored export,
     the keys are caller-supplied, so only they are tampered."""
     import json as _json
@@ -2469,7 +2469,7 @@ def test_archive_verify_key_validity_guards():
     # Fractional valid_from on the first key -> fail closed at the archive path.
     # Shape-coupling guard: the tampered chains below rebuild keys_ok in full,
     # replacing exactly one entry: a corpus reshape changes the count here and
-    # trips this assert, not a silent vacuity (the closing cross-vendor note).
+    # trips this assert, not a silent vacuity.
     assert len(keys_ok.keys) == len(exp.transitions) + 1
     bad0 = HistoricalPublicKey(
         key_id=keys_ok.keys[0].key_id,
@@ -2535,7 +2535,7 @@ def test_bounds_inverted_window_rejects():
 
 
 def test_expected_anchor_non_integral_rejects():
-    """The codex closing probe: float/bool EXPECTED fields equate to decoded ints
+    """Float/bool EXPECTED fields equate to decoded ints
     (1000.0 == 1000, False == 0): type-strict expected ints fail closed."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -2584,25 +2584,14 @@ def replace_ok(ok, **kw):
 
 
 # ---------------------------------------------------------------------------
-# The closed-Result family sweep (closed results and exact structured-input types (spec/bap-v1.md
-# §§15-17); the 2026-08-18 alignment-audit
-# §1 defect, swept across the whole facade surface).
+# The closed-Result sweep (closed results and exact structured-input types, spec/bap-v1.md
+# §§15-17). Every facade is called with every wrong-typed sentinel for every parameter, then for
+# every struct field. Each call must return Err, never raise AttributeError or TypeError.
 #
-# The 2026-08-17 risk ledger named two Python escape paths (request_digest operation,
-# ConsumptionEntry.chain_id). A mechanical sibling sweep (every facade × every parameter ×
-# every wrong-typed sentinel, then every dataclass FIELD the same way) found the family is
-# total: 31/34 parameter sites and every caller-supplied struct field escape the closed
-# Result as AttributeError/TypeError (237 + 516 pre-fix findings, probe-evidenced 2026-08-18).
-# The fix is the annotation-driven _closed_shape gate on all 17 public facades (v1.py), so a
-# wrong-typed caller value returns Err BEFORE any attribute deref, len(), or encode consumes it.
-#
-# RED-CAPABILITY: every case below raised (AttributeError/TypeError) at the pre-fix tree,
-# the sweep IS the red run. Mutation-proven 2026-08-18: removing the _closed_shape decorator
-# from any single facade reddens exactly that facade's cases (verified for request_digest:
-# 2 failures). The shape layer's bool-is-not-int exclusion is DEFENSE-IN-DEPTH: every current
-# bool-on-int path is also body-gated (probe-verified for issued_at/anchored_at/sequence), so
-# no sweep case pins it alone; the body-level type-strict tests (cross-vendor rounds 14/17)
-# own that contract. The named legs pin the two ledgered paths specifically.
+# The _closed_shape gate on each facade makes this hold: a wrong-typed value returns Err before any
+# attribute access, len(), or encode uses it. Removing the decorator from one facade fails that
+# facade's cases. The bool-is-not-int exclusion is also checked in each body, so the body-level
+# type-strict tests own that rule.
 # ---------------------------------------------------------------------------
 
 _SWEEP_SENTINELS = [123, True, None, "s", b"s", [], {}, 3.5, object()]
@@ -2935,7 +2924,7 @@ def test_closed_result_family_field_sweep():
 
 
 def test_request_digest_nonstring_operation_returns_err():
-    """The ledgered defect (2026-08-17 risk ledger; spec/bap-v1.md §§15-17 exception 1): a non-string
+    """Closed results (spec/bap-v1.md §§15-17): a non-string
     operation must return Err: pre-fix it raised AttributeError('int' object has no
     attribute 'encode') out of the public facade."""
     for bad in [123, True, None, b"read", 3.5, [], {}]:
@@ -3098,25 +3087,16 @@ def test_assemble_compact_threads_caller_bounds():
 
 
 # ---------------------------------------------------------------------------
-# The round-12..17 per-clause pin debt, paid on the surfaces the 2026-08-18 fix
-# cluster touched (maintainer direction: legs land alongside the fix that touches
-# each clause's surface). These legs pin the pre-digest export-verify gates the
-# hardening arc added (rounds 12-14). Each gate is VERDICT-SUBSUMED by a later
-# gate (probe-evidenced: count → "key chain length", charset → "start: kid",
-# magnitude → "end: valid_before magnitude", shape/equality → the parse), so the
-# red-capable pin is the WORK form in the monkeypatched-counter leg below: each
-# was verified load-bearing at authoring by mechanically removing its gate and
-# watching the work pin go RED (all five proven 2026-08-18). The verdict-matrix
-# leg that follows is regression coverage, not the red-capable pin. Clauses on
-# UNTOUCHED surfaces (the standalone verify_historical_anchor /
-# verify_key_transition anchor_bytes gates, allocation bounds) remain disclosed
-# debt when a later guard subsumes the removed check.
+# The pre-digest export-verify gates. A later gate gives the same verdict when one of these is
+# removed (count: "key chain length"; charset: "start: kid"; magnitude: "end: valid_before
+# magnitude"; shape and equality: the parse). So the counter test below proves each gate by counting
+# hash calls, and the verdict test after it is regression coverage.
 # ---------------------------------------------------------------------------
 
 
-def test_round12_14_export_predigest_gates_work_pinned(monkeypatch):
-    """The round-12..14 pre-digest export gates as WORK pins. Each is verdict-subsumed by a
-    later gate (probe-evidenced 2026-08-18: count → "key chain length", charset → "start:
+def test_export_predigest_gates_work_pinned(monkeypatch):
+    """The pre-digest export gates as WORK pins. Each is verdict-subsumed by a
+    later gate (count → "key chain length", charset → "start:
     kid", magnitude → "end: valid_before magnitude" fire AFTER the digest when the pre-digest
     gate is removed), so a verdict leg cannot be red-capable: the red-capable form is the
     work pin: each malformation must reject with ZERO sha256 calls. Removing any pre-digest
@@ -3181,7 +3161,7 @@ def test_round12_14_export_predigest_gates_work_pinned(monkeypatch):
         )
 
 
-def test_round12_14_export_predigest_gates_pinned():
+def test_export_predigest_gates_pinned():
     from dataclasses import replace as _replace
 
     built = _build_archive([_fresh_key(), _fresh_key()])
@@ -3225,7 +3205,7 @@ def test_round12_14_export_predigest_gates_pinned():
 # defect-injection discipline of the 8-item battery at the top of this file: each
 # entry names the closure, the mutation, and the test that goes RED when the
 # mutation is applied. All four mutations were executed at authoring
-# (2026-09-13: mutation applied → pytest run → observed red → reverted):
+# (apply the mutation, run pytest, see it fail, revert):
 #   v2-1. INCLUSIVE boundary (inclusive range boundaries (spec/bap-v2.md §4)): `<=`/`>=` mutated to `<`/`>` in
 #         v2.selector_matches → test_v2_range_selectors_are_inclusive goes RED
 #         (boundary-equal stops matching). Observed: 1 failed; the v2 corpus
@@ -3346,7 +3326,7 @@ def test_range_member_set_is_kind_path_value():
 
 
 def test_facades_reject_each_others_major_bytes():
-    """Cross-major isolation (the successor-major charter): the v2 facade rejects v1 bytes and
+    """Cross-major isolation: the v2 facade rejects v1 bytes and
     the v1 facade rejects v2 bytes: an in-major decode of the other major's grant is Err on the
     version claim alone, and the v1 facade still rejects the v2-only selector kinds. Defect:
     widen v2's `v != VERSION` grant gate to accept v:1 → the v2-decodes-v1 assertion goes RED."""
@@ -3394,7 +3374,7 @@ def test_facades_reject_each_others_major_bytes():
 # the defect-injection discipline of the v1/v2 batteries above: each leg names
 # its closure, the mutation, and the red observation recorded when the mutation
 # was executed (mutation applied → pytest run → observed red → reverted).
-# All six mutations were executed at authoring (2026-09-21):
+# Each of these six mutations fails its test:
 #   v3-1. LOW-S (REQ3-SIGNING-low-s): the `if s > _LOW_S_MAX: fail(...)` gate in
 #         v3.es256_verify removed → test_es256_low_s_enforced goes RED (the high-S
 #         re-spelling of a genuinely valid ECDSA signature wrongly verifies).
@@ -3405,7 +3385,7 @@ def test_facades_reject_each_others_major_bytes():
 #         RED on the work pins (each crafted signature reaches the backend: the
 #         call count goes 0 → 1). VERDICT-subsumed by the backend (it also
 #         rejects r=0/s=0/r≥n/s≥n), so the red-capable form is the WORK pin,
-#         the same discipline as the round-12..14 legs above.
+#         the same method as the pre-digest legs above.
 #   v3-3. EC JWK CLOSED MEMBER SET (REQ3-HEADER-proof-jwk /
 #         REQ3-HEADER-no-private-jwk): the `_require_object_exact(obj,
 #         ["crv","kty","x","y"], ...)` gate in v3._ec_public_from_tagged
@@ -3518,7 +3498,7 @@ def test_es256_low_s_enforced():
 def test_es256_rs_range_checked_before_backend(monkeypatch):
     """REQ3-SIGNING-range: r=0, s=0, r≥n, s≥n are invalid ENCODINGS rejected BEFORE any backend
     call. The verdict is subsumed by the backend (it rejects these too), so the red-capable pin
-    is the WORK form (the round-12..14 discipline): each crafted signature must reject with
+    is the WORK form: each crafted signature must reject with
     ZERO crossings of the DER-encode step: the last pure step immediately preceding the
     cryptography verify call (the backend's verify method lives on a Rust-overriding subclass,
     not reliably patchable, so the module-level encode_dss_signature boundary is the

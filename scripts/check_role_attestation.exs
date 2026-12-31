@@ -1,4 +1,4 @@
-# Role-attestation profile check (BAP-23): certified-corpus verification receipt.
+# Role-attestation profile check: certified-corpus verification receipt.
 #
 # Verifies the profile corpus exactly as the ExUnit suite does: the pinned certified index
 # digest, per-file digests, profile identity/revision/counts, every case's decode/verify

@@ -1,23 +1,27 @@
 # Bounded Authority Protocol verifier SDKs
 
-Typed, provider-neutral verifier libraries for the Bounded Authority Protocol in Python, Rust, and Go. Each
-implements contract-majors 1, 2, and 3 and the local-loopback, role-attestation, and content-assertion sibling
-profiles, from the specifications ([v1](../spec/bap-v1.md), [v2](../spec/bap-v2.md), [v3](../spec/bap-v3.md),
-and the profile specifications under [`spec/`](../spec/)) and the certified conformance corpora under
-[`priv/conformance/`](../priv/conformance/). They are distribution surfaces for third-party verifiers, not
-additional normative text.
+Typed, provider-neutral verifier libraries for the Bounded Authority Protocol in Python, Rust, and Go,
+and a browser package. Use one when a service outside Elixir must check BAP artifacts itself.
+
+Python, Rust, and Go implement contract-majors 1, 2, and 3 and the profiles
+[listed below](#profiles-each-sdk-implements). They follow the specifications
+([v1](../spec/bap-v1.md), [v2](../spec/bap-v2.md), [v3](../spec/bap-v3.md), and the profile
+specifications under [`spec/`](../spec/)) and pass the certified corpora under
+[`priv/conformance/`](../priv/conformance/). The specifications are normative; the SDKs are not.
 
 Verification takes already-trusted public keys, expected context, and time as explicit inputs.
 The SDKs have no private-key access or custody and do not choose trust or authorize execution.
 
-## Publication boundary
+## Install
 
-**None of the three is published to a registry yet.** Install them from this repository by local path or Git commit; each README shows how. Each SDK moves to its own
-repository when it is first published, never publishing from this one ([publication guard](../scripts/check_sdk_publish_infra.sh)); a pre-commit hook and a CI job
-reject SDK registry-publish setup here in every `kci/<sha>` qualification run. Pull requests, including forks, get no CI run of their own; a maintainer's landing run
-qualifies the exact commit before `main` moves. The sole publication exception is the Elixir package in `.github/workflows/publish.yml`. The release operator
-dispatches it from `main` for a qualified commit, and the shared Hex action uses workload identity to publish the archives. Each SDK root already contains its full
-test suite and corpus inputs; CI proves that closure from a copied directory and from the language's distributable format.
+No package in this directory is published to a registry. Install one from this repository by local
+path or Git commit; each README shows how. The TypeScript verifier is on npm as
+[`@bounded-authority-protocol/verifier`](https://www.npmjs.com/package/@bounded-authority-protocol/verifier),
+from [`baselabs/bounded_authority_protocol_typescript`](https://github.com/baselabs/bounded_authority_protocol_typescript).
+
+<a id="publication-boundary"></a>
+An SDK publishes only from its own repository. A
+[guard](../scripts/check_sdk_publish_infra.sh) rejects registry-publish setup under `sdks/`.
 
 ## What is here
 
@@ -31,42 +35,37 @@ test suite and corpus inputs; CI proves that closure from a copied directory and
   later; standard library only (`crypto/ed25519`, `crypto/ecdsa`, `crypto/elliptic`,
   `crypto/sha256`, `crypto/subtle`, `math/big`). See the
   [deployment notes](../documentation/how-to/go-sdk.md).
+- **[`typescript-browser/`](typescript-browser/)**: an ES module that prepares and checks
+  detached-artifact proofs, permission answers, delegated grants, budget windows, and approval
+  documents in a web page. Build it from source.
 
-The TypeScript verifier was the first to move (September 14, 2026). It is published to npm as
-[`@bounded-authority-protocol/verifier`](https://www.npmjs.com/package/@bounded-authority-protocol/verifier)
-from [`baselabs/bounded_authority_protocol_typescript`](https://github.com/baselabs/bounded_authority_protocol_typescript);
-its source and conformance runners no longer live here.
-
-All four are pure verification libraries (no I/O, clock, randomness, or network in the library).
-Their verification facades return facts or a single value-free rejection, never an authorization
-decision. Facts exclude raw credentials and secrets; field-redacted display is a separate
+The Python, Rust, and Go packages are pure verification libraries: no I/O, clock, randomness, or
+network. Their verification functions return facts or a single value-free rejection, never an
+authorization decision. Facts exclude raw credentials and secrets; field-redacted display is a separate
 requirement.
 
-The standalone snapshot suites cover `GrantFacts`, `EnvelopeFacts`, `ChainFacts`,
-`AnchorFacts`, `KeyTransitionFacts`, `AnchoredExportFacts`, `AttestationFacts`, and
-`ContentAssertionFacts`. The last two belong to the role-attestation and content-assertion
-profiles. All carry a not-evaluated marker and follow the same redaction contract. Action approval
-adds verified approval facts and suite-specific assertion facts in source checkouts.
+Every facts type, such as `GrantFacts`, `EnvelopeFacts`, or `ContentAssertionFacts`, carries a
+not-evaluated marker and follows the same redaction contract. Each package README names the facts
+its functions return.
 
 Decoded diagnostics and redacted facts follow the
 [diagnostic rendering contract](../spec/diagnostic-rendering.md#diagnostic-rendering).
-Their behavior is defined by the specifications and the corpora; the in-repository SDKs' source
-comments cite the tracked normative specifications and independent conformance corpora.
 
-## Implemented corrections and import notes
+## Rules to know before you import
 
-- **Erratum 3 (producer canonicality) is implemented in all three** (compact assembly for every
-  profile and anchored-export encoding refuse a signature no conforming signer emits, and each
-  SDK runs all 75 cases in the certified `bap-producer-canonicality/1` corpus). The npm verifier
-  implemented it in 0.8.0.
-- **Erratum 6 (selector float zero) is implemented in all three.** Grant decode rejects a
-  float-tagged zero inside an `equals` value or `one_of` member on every contract-major, and the
-  grant producer refuses a float-tagged integral selector value; each SDK runs the certified
-  `bap-selector-float-zero/1` corpus (161 cases).
-- **Python `v3` export.** `bounded_authority_verifier.v3` is not listed in the package's
-  `__all__`; import it explicitly.
+- **Producer canonicality (erratum 3).** Compact assembly and anchored-export encoding refuse a
+  signature no conforming signer emits, for every profile.
+- **Selector float zero (erratum 6).** Grant decode rejects a float-tagged zero inside an `equals`
+  value or `one_of` member on every contract-major. The grant producer refuses a float-tagged
+  integral selector value.
+- **Python `v3`.** `bounded_authority_verifier.v3` is not listed in the package's `__all__`; import
+  it explicitly.
 
 ## Profiles each SDK implements
+
+All three SDKs implement every profile here. Each package README lists the function names under
+"Other profiles", and [Other languages](../documentation/topics/sdks/other-languages.md)
+compares them with the Elixir package.
 
 - **Local-loopback HTTP proofs**: five surfaces, protected `typ: "ba+loopback-proof"`, a
   mandatory nonce, literal `127.0.0.1`/`[::1]` targets only, and mutual rejection with standard
@@ -84,6 +83,17 @@ comments cite the tracked normative specifications and independent conformance c
   cases in 14 families, index SHA-256 `732117dfe1881b553998126a9524a95bfb1171257e388d5430a0a099f2287cb9` ). All three SDKs carry it inside the
   whole snapshot at `conformance/priv/conformance/strict-ed25519/`. Its 12 "Taming the many EdDSAs" vectors come from
   [ed25519-speccheck](https://github.com/novifinancial/ed25519-speccheck) (Apache-2.0), attributed in the root and per-SDK `NOTICE` files.
+- **Artifacts and tool calls**: [detached artifacts](../spec/bap-detached-artifact.md) with
+  received-operation and retry checks, [MCP tool-call bytes](../spec/bap-tool-call-artifact.md), and
+  [query projection](../documentation/how-to/query-projection.md).
+- **Approvals and sessions**: [permission answers](../spec/bap-permission-answer.md),
+  [session bounds](../spec/bap-session-bounds.md), [approval documents](../spec/bap-approval-document.md),
+  and [action approvals](../spec/bap-action-approval-v1.md).
+- **Delegation and budgets**: [delegated grants](../spec/bap-delegated-grant.md),
+  [budget windows](../spec/bap-budget-window-v1.md), [budget assertions](../spec/bap-budget-assertion.md),
+  and [offline grants](../spec/bap-offline-grant.md) and [chains](../spec/bap-offline-chain.md).
+- **Responses and evidence**: [signed responses](../spec/bap-signed-response-http-v1.md) and
+  [consumption records](../spec/bap-consumption-record.md).
 
 ## Conformance
 
@@ -110,24 +120,14 @@ cargo test --locked
 go test ./...
 ```
 
-The TypeScript verifier publishes and runs its vendored corpora in its own repository.
-Python, Rust, and Go each carry ten standalone corpora under their own
-`conformance/priv/conformance/` directory, including erratum 7's StringOrURI corpus. Every indexed input is hashed, exact file and ID
-sets are required, and a skipped case fails. Each runner hashes computed outcomes in index
+Python, Rust, and Go each carry the corpora they run under their own
+`conformance/priv/conformance/` directory, including erratum 7's StringOrURI corpus. Every indexed
+input is hashed, exact file and ID sets are required, and a skipped case fails. Each runner hashes computed outcomes in index
 order and compares the result with the sibling `verdict-digests.json` manifest. See the
 [projection and ordering contract](../documentation/topics/implementers/corpus-verdict-digests.md).
 
-CI copies each SDK root alone and runs its suite there. It also tests the Python sdist and
-Rust crate after unpacking, keeps the Python wheel runtime-only, and checks that the Go
-module zip includes all standalone conformance inputs. CI compares the shared bytes and
-verdict entries against an actual Hex build and verifies every corpus generator's inputs.
-
-Separate source-checkout suites exercise the 223 ES256 content-assertion cases and all 331
-action-approval cases, including the 129 SDK-owned helper cases. They authenticate all 15
-signed ES256 successor pairs and use the migration map to project the original twelve
-ES256 facts-only verdicts. Those two corpora ship
-in Hex, alongside the 76-case holder custody corpus that Elixir executes. The published
-TypeScript verifier qualifies the profiles in its own repository.
+Two corpora run from a source checkout: the 223 ES256 content-assertion cases and all 331
+action-approval cases, including the 129 SDK-owned helper cases.
 
 Beyond the corpora, each SDK has a permissiveness battery: for every parser closure that guards
 against a host-language trap (duplicate-rejecting decoding, raw numeric-lexeme limits, a single
@@ -136,9 +136,6 @@ the closure exists to reject and proves the closure catches it. This applies the
 [independent-runner discipline](../documentation/topics/implementers/conformance-contract.md) per language,
 covering a class the corpus has no cases for.
 
-CI also runs `python scripts/check_sdk_closures.py python` (or `rust` or `go`) from the
-repository root. After a green baseline, it removes each closure independently in a temporary
-SDK copy and requires its named test to fail an assertion. Compilation errors, missing tests,
-and unrelated failures fail the gate. Numeric byte limits and exact magnitude limits are
-removed separately; Rust's tagged-value construction guards are also tested. Temporary copies
-and build outputs are removed on exit.
+To run those mutation tests, run `python scripts/check_sdk_closures.py python` (or `rust` or `go`)
+from the repository root. It removes each closure in a temporary copy and requires its named test to
+fail.
