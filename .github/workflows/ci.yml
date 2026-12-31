@@ -645,7 +645,7 @@ jobs:
     name: "Quality: archive, assertion and spec mutations"
     needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 18 # Slowest green 774s + 306s margin, run 46194387105.
+    timeout-minutes: 30 # Green 814s, run 52927434413; a slower runner needed over 1080s.
     env:
       BAP_REQUIRE_FULL_HISTORY: "1"
       BAP_TEST_PROGRESS: "1"
