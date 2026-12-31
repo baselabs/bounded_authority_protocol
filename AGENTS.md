@@ -49,7 +49,7 @@ grant operational authority by itself.
    removal, witnesses, recovery, and operational health belong to the host or its stateful
    authority runtime.
 5. **No product vocabulary.** Runtime and wire surfaces contain no host-product, Ash, AshAI,
-   ScopeAxis, tenant, merchant, asset, partition, or provider-specific semantics.
+   tenant, merchant, asset, partition, or provider-specific semantics.
 6. **No secret material.** The verifier accepts public keys only. Private keys, signing callbacks,
    KMS/HSM clients, credentials, and secrets cannot enter the package or conformance fixtures.
 7. **Canonical bytes are the contract.** Grant and proof signatures use the exact standard JWS
