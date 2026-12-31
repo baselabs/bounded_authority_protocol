@@ -35,7 +35,7 @@ defmodule QueryProjectionEngineTest do
   defp member({:object, members}, name), do: members |> List.keyfind(name, 0) |> elem(1)
 
   test "exact engine version and real Float/Integer coercion enter distinct descriptors" do
-    assert to_string(Application.spec(:absinthe, :vsn)) == "1.12.0"
+    assert to_string(Application.spec(:absinthe, :vsn)) == "1.14.2"
     {_result, capture, execution} = accepted("{ records(threshold: 3, minimum: 1) { id score } }")
     assert argument(capture, "threshold") === {:float, 3.0}
     ["threshold", neutral_float] = Enum.find(capture.neutral_query["arguments"], fn [name, _] ->
@@ -63,7 +63,7 @@ defmodule QueryProjectionEngineTest do
     assert capture.source.document == document
     assert capture.source.variables == %{}
     assert capture.source.engine == "absinthe"
-    assert capture.source.version == "1.12.0"
+    assert capture.source.version == "1.14.2"
   end
 
   test "actual nested input defaults, omitted/null members, list coercion and ID strings survive" do

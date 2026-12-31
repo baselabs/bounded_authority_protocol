@@ -27,10 +27,10 @@ defmodule QueryProjectionEngineCaptureTest do
       assert_received {:query_projection_capture, ^reference, capture}
       assert_received {:query_projection_executed, ^reference, execution}
       assert capture.source.origin == :engine
-      assert capture.source.engine == "absinthe" and capture.source.version == "1.12.0"
+      assert capture.source.engine == "absinthe" and capture.source.version == "1.14.2"
       %{
         "id" => id, "query" => capture.neutral_query,
-        "source" => %{"engine" => "absinthe", "version" => "1.12.0", "origin" => "engine",
+        "source" => %{"engine" => "absinthe", "version" => "1.14.2", "origin" => "engine",
                        "document" => document, "variables" => variables,
                        "schema_field" => capture.source.schema_field},
         "observed_artifact_hex" => Base.encode16(capture.artifact, case: :lower),

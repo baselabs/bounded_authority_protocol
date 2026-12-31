@@ -127,7 +127,7 @@ try do
     results: results,
     input_sha256: before,
     elapsed_seconds: System.monotonic_time(:second) - started,
-    construction: "real Absinthe 1.12.0 and actual Dataset; adapter-only fresh-VM compilation",
+    construction: "real Absinthe 1.14.2 and actual Dataset; adapter-only fresh-VM compilation",
     temporary_source_overlays: 0,
     child_timeout_seconds: 120,
     total_timeout_seconds: 900
