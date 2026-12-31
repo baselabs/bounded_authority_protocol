@@ -1,0 +1,87 @@
+name: WebAssembly reproducible rebuild
+
+# A maintainer dispatches this on the branch whose sdks/rust/wasm/builder/image.ref names the
+# builder image. Two clean builds must match byte for byte before the bundle is uploaded.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rebuild:
+    if: contains(fromJSON('["corepay","palermo-git"]'), github.actor) && contains(fromJSON('["corepay","palermo-git"]'), github.triggering_actor)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90 # Provisional bound until its first green.
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: First independent clean checkout of the dispatched commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: first
+          persist-credentials: false
+          fetch-depth: 1 # A rebuild records this commit, and needs no ancestor history.
+
+      - name: Second independent clean checkout of the dispatched commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: second
+          persist-credentials: false
+          fetch-depth: 1 # Separate Git directory and files; the identical commit is explicit.
+
+      - name: Read exact toolchain versions
+        id: toolchain
+        working-directory: first
+        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.toolchain.outputs.python }}
+
+      - name: Refuse Python version drift
+        working-directory: first
+        run: scripts/toolchain.sh --installed python=${{ steps.toolchain.outputs.python }}
+
+      - name: Read the committed image reference and refuse pending values
+        id: image
+        run: |
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/wasm-rebuild-docker" >> "$GITHUB_ENV"
+          python3 first/sdks/rust/wasm/builder/ci.py reference --file first/sdks/rust/wasm/builder/image.ref >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate to GHCR with this job's read-only token
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          install -d -m 0700 "$DOCKER_CONFIG"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Pull by digest, verify the image ID, and compare both builds
+        run: |
+          python3 first/sdks/rust/wasm/builder/ci.py rebuild \
+            --file first/sdks/rust/wasm/builder/image.ref \
+            --first "$GITHUB_WORKSPACE/first" --second "$GITHUB_WORKSPACE/second" \
+            --head "$GITHUB_SHA" --artifact "$RUNNER_TEMP/wasm-verifier-rebuild"
+
+      - name: Upload the module, complete record, SBOM and notice bundle together
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-verifier-rebuild-${{ github.sha }}
+          path: ${{ runner.temp }}/wasm-verifier-rebuild/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+
+      - name: Remove this job's credentials, checkouts and build outputs
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/wasm-rebuild-docker" "$RUNNER_TEMP/wasm-verifier-rebuild"
+          rm -rf "$GITHUB_WORKSPACE/first" "$GITHUB_WORKSPACE/second"

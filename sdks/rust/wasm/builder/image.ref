@@ -1,0 +1,5 @@
+{
+  "_comment": "Pending: the wasm-builder-image workflow supplies both values",
+  "image_ref": "",
+  "image_id": ""
+}

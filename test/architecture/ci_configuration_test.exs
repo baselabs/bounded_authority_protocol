@@ -6,8 +6,13 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
   @gate ".github/workflows/ci.yml"
   @quality_jobs ~w(quality-source quality-corpus quality-tests quality-conformance quality-mutations package)
   @suite_jobs ~w(compatibility quality-tests quality-conformance coverage quality-mutations hex-qualification)
-  # Maintainers dispatch publication and site deployment only after landing.
-  @not_gates [".github/workflows/pages.yml", ".github/workflows/publish.yml"]
+  # Maintainers dispatch publication, site deployment and the WebAssembly rebuild.
+  @not_gates [
+    ".github/workflows/pages.yml",
+    ".github/workflows/publish.yml",
+    ".github/workflows/wasm-builder-image.yml",
+    ".github/workflows/wasm-rebuild.yml"
+  ]
 
   defp workflows, do: Path.wildcard(".github/workflows/*.{yml,yaml}")
   defp read(path), do: YamlElixir.read_from_file!(path)
@@ -425,6 +430,21 @@ defmodule BoundedAuthorityProtocol.CiConfigurationTest do
     assert_default_branch_first(pages["jobs"]["build"])
     assert_default_branch_first(pages["jobs"]["deploy"])
     assert pages["jobs"]["deploy"]["environment"]["name"] == "github-pages"
+  end
+
+  test "a maintainer dispatches the WebAssembly builder and its rebuild" do
+    image = read(".github/workflows/wasm-builder-image.yml")
+    rebuild = read(".github/workflows/wasm-rebuild.yml")
+
+    for workflow <- [image, rebuild] do
+      assert workflow["on"] == %{"workflow_dispatch" => nil}
+      [job] = Map.values(workflow["jobs"])
+      assert job["if"] == read(".github/workflows/publish.yml")["jobs"]["upload"]["if"]
+    end
+
+    assert_default_branch_first(image["jobs"]["builder"])
+    assert image["permissions"] == %{"contents" => "read", "packages" => "write"}
+    assert rebuild["permissions"] == %{"contents" => "read", "packages" => "read"}
   end
 
   test "attestation consumes the checked archive from its producer" do
