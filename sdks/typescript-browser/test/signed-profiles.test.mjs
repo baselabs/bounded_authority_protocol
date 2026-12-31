@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import test from "node:test";
 import {
-  base64urlEncode, boundsNew, budgetAssertion, detachedArtifact, evidenceArchive, holderAdmission,
+  base64urlEncode, boundsNew, budgetAssertion, budgetWindow, detachedArtifact, evidenceArchive, holderAdmission,
   jsonDecode, offlineGrant, publicKeyThumbprintRaw, queryProjection, sessionBounds, signedResponse,
   strUtf8, toolCallArtifact, utf8Str, v2,
 } from "../dist/bap-browser-profiles.mjs";
@@ -173,4 +173,28 @@ test("bundle verifies a signed evidence archive witness receipt", async () => {
     },
   };
   take(evidenceArchive.verifyWitness(record, measured.digest, witness.publicKey, bounds));
+});
+
+test("bundle compares verified budget windows for succession and equivocation", async () => {
+  const attestor = await signer("attestor-1");
+  const grantDigest = new Uint8Array(32).fill(7);
+  async function verified(claims) {
+    const signed = await compact(attestor, budgetWindow.attestationSigningInput({
+      attestorKeyId: attestor.keyId, iss: issuer, aud: audience, budget: "budget-1", unit: "count",
+      grantDigest, allot: 10, windowStart: 10, windowEnd: 60, iat: 12, nbf: 12, exp: 50, ...claims,
+    }, bounds), budgetWindow.assembleCompact);
+    return take(budgetWindow.verifyAttestation(signed, {
+      attestor: { keyId: attestor.keyId, publicKey: attestor.publicKey, validFrom: 0, validBefore: null },
+      issuer, audience, budget: "budget-1", grantDigest, unit: "count", minSeq: 1, maxAge: 60, now: time,
+    }));
+  }
+  const first = await verified({ jti: "window-1", seq: 1 });
+  const next = await verified({ jti: "window-2", seq: 2 });
+  const conflicting = await verified({ jti: "window-3", seq: 1 });
+
+  assert.equal(budgetWindow.verifySuccessor(first, next).ok, true);
+  assert.deepEqual(budgetWindow.verifySuccessor(next, first), { ok: false });
+  assert.equal(budgetWindow.equivocation(first, conflicting), true);
+  assert.equal(budgetWindow.equivocation(first, first), false);
+  assert.equal(budgetWindow.equivocation(first, next), false);
 });
