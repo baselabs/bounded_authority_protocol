@@ -56,9 +56,7 @@ async function packageNotices(path) {
 }
 
 const notices = [
-  "@baselabs/bap-browser-profiles\nCopyright 2026 BaseLabs Holdings LLC
-
-" +
+  "@baselabs/bap-browser-profiles\nCopyright 2026 BaseLabs Holdings LLC\n\n" +
     (await readFile(resolve(root, "LICENSE"), "utf8")).replaceAll("\r\n", "\n").trimEnd(),
   ...await Promise.all([...packagePaths].sort().map(packageNotices)),
 ];

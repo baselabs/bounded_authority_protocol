@@ -32,6 +32,7 @@ jobs:
           fail-on-scopes: runtime, development, unknown
           allow-licenses: >-
             Apache-2.0,
+            Apache-2.0 WITH LLVM-exception,
             BSD-2-Clause,
             BSD-3-Clause,
             CC0-1.0,
@@ -42,7 +43,9 @@ jobs:
             MPL-2.0,
             PSF-2.0,
             Python-2.0,
-            Python-2.0.1
+            Python-2.0.1,
+            Unicode-3.0,
+            Zlib
           # typing-extensions declares PSF-2.0 (its PyPI license expression); GitHub's detection
           # also reads the GPL row in the license file's Python release-history table.
           allow-dependencies-licenses: pkg:pypi/typing-extensions

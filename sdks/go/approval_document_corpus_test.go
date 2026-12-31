@@ -155,12 +155,12 @@ func TestApprovalDocumentCorpus(t *testing.T) {
 func testApprovalAnswerCase(t *testing.T, c approvalCorpusCase, b Bounds) {
 	var fields struct {
 		approvalCorpusChallenge
-		Context    ApprovalContext `json:"context"`
-		Person     string          `json:"person"`
-		RPID       string          `json:"rp_id"`
-		Origin     string          `json:"origin"`
-		Time       int64           `json:"time"`
-		Separation string          `json:"separation"`
+		Context    ApprovalDocumentContext `json:"context"`
+		Person     string                  `json:"person"`
+		RPID       string                  `json:"rp_id"`
+		Origin     string                  `json:"origin"`
+		Time       int64                   `json:"time"`
+		Separation string                  `json:"separation"`
 		Credential *struct {
 			ID          string `json:"credential_id"`
 			Person      string `json:"person"`

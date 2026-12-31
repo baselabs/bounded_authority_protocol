@@ -20,8 +20,8 @@ const approvalAnswerProfile = "io.bounded-authority/approval-answer"
 const approvalDocumentDomain = "BAP-APPROVAL-DOCUMENT\x00DOCUMENT\x00"
 const approvalChallengeDomain = "BAP-APPROVAL-DOCUMENT\x00CHALLENGE\x00"
 
-// ApprovalContext describes the exact context in which the host proposes a grant.
-type ApprovalContext struct {
+// ApprovalDocumentContext describes the exact context in which the host proposes a grant.
+type ApprovalDocumentContext struct {
 	Domain, Environment, Realm, Application string
 }
 
@@ -41,7 +41,7 @@ type ApprovalEffect struct {
 
 // ApprovalDocument contains the grant's exact payload bytes.
 type ApprovalDocument struct {
-	Context                             ApprovalContext
+	Context                             ApprovalDocumentContext
 	Requester                           string
 	Initiator                           *string
 	BasisKind, BasisID, ProfileRevision string
@@ -93,7 +93,7 @@ type ApprovalCredential struct {
 
 // ExpectedApprovalAnswer binds the expected ceremony to one registered credential.
 type ExpectedApprovalAnswer struct {
-	Context                                                      ApprovalContext
+	Context                                                      ApprovalDocumentContext
 	CaseID, Slot, Role, Action, Person, RPID, Origin, Separation string
 	Revision, Time                                               int64
 	Nonce                                                        []byte
@@ -105,7 +105,7 @@ type ExpectedApprovalAnswer struct {
 type ApprovalAnswerFacts struct {
 	Version                                                   int
 	DocumentDigest                                            [32]byte
-	Context                                                   ApprovalContext
+	Context                                                   ApprovalDocumentContext
 	CaseID, Slot, Role, Action, Person, RPID, Origin, GrantID string
 	Revision                                                  int64
 	Nonce, CredentialID                                       []byte
@@ -496,10 +496,6 @@ func VerifyApprovalAnswer(document, raw []byte, expected ExpectedApprovalAnswer)
 	}, nil
 }
 
-func approvalTime(t int64, b Bounds) bool {
-	return -int64(b.IntegerMagnitude) <= t && t <= int64(b.IntegerMagnitude)
-}
-
 // ApprovalInvocationDigest binds a complete one-operation request to the proposed grant.
 func ApprovalInvocationDigest(payload []byte, operation string, arguments Value, bounds *Bounds) ([32]byte, error) {
 	b, err := resolveBounds(bounds)
@@ -632,12 +628,12 @@ func approvalDecodeCap(value Value, b Bounds) (*ApprovalCap, error) {
 	}, nil
 }
 
-func approvalDecodeContext(value Value, b Bounds) (ApprovalContext, error) {
+func approvalDecodeContext(value Value, b Bounds) (ApprovalDocumentContext, error) {
 	fields := approvalMembers(value)
 	if !approvalShape(fields, "domain", "environment", "realm", "application") {
-		return ApprovalContext{}, ErrInvalid
+		return ApprovalDocumentContext{}, ErrInvalid
 	}
-	var binding ApprovalContext
+	var binding ApprovalDocumentContext
 	for _, item := range []struct {
 		name string
 		into *string
@@ -646,7 +642,7 @@ func approvalDecodeContext(value Value, b Bounds) (ApprovalContext, error) {
 	} {
 		*item.into = approvalString(fields[item.name])
 		if !approvalIdentifier(*item.into, b.IdentifierBytes) {
-			return ApprovalContext{}, ErrInvalid
+			return ApprovalDocumentContext{}, ErrInvalid
 		}
 	}
 	return binding, nil
