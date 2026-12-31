@@ -131,7 +131,7 @@ class _Builder:
         )
         if not parts:
             _fail("query projection: nonempty field path")
-        projected = []
+        projected: list[JString] = []
         for part in parts:
             self.enter(level + 1)
             projected.append(
@@ -253,7 +253,7 @@ class _Builder:
         self.enter(level, container=True)
         sources = _sequence(value, _unwrap(bounds_resolve(self.bounds, "array_items")))
         paths: set[bytes] = set()
-        pairs = []
+        pairs: list[JArray] = []
         for source in sources:
             pair = _sequence(source, min(2, _unwrap(bounds_resolve(self.bounds, "array_items"))))
             _arity(pair, 2)
@@ -271,12 +271,13 @@ class _Builder:
 
     def page(self, value: object, level: int) -> JObject:
         self.enter(level, container=True)
-        if type(value) is not dict or len(value) > min(
-            2, _unwrap(bounds_resolve(self.bounds, "object_members"))
-        ):
+        if type(value) is not dict:
+            _fail("query projection: page object")
+        entries = cast(dict[object, object], value)
+        if len(entries) > min(2, _unwrap(bounds_resolve(self.bounds, "object_members"))):
             _fail("query projection: page object")
         result: dict[str, Tagged] = {}
-        for name, number in value.items():
+        for name, number in entries.items():
             if type(name) is not str or name not in ("limit", "offset"):
                 _fail("query projection: page member")
             self.enter(level + 1)

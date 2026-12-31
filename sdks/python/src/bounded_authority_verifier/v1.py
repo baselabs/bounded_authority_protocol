@@ -1136,7 +1136,9 @@ def _decode_grant_body(compact: bytes, bounds: Bounds | None) -> GrantDecoded:
     return _grant_claims(p, kid, b)
 
 
-def _approval_grant_payload(p: Tagged, b: Bounds) -> GrantDecoded:
+def _approval_grant_payload(  # pyright: ignore[reportUnusedFunction]
+    p: Tagged, b: Bounds
+) -> GrantDecoded:
     _validate_grant_payload(p, b)
     return _grant_claims(p, "", b)
 
@@ -3485,7 +3487,7 @@ def count_offline_entries(
             last_hash=_require_b64url_n(h.v.get("last_hash"), "last", 32),
             bounds=b,
         )
-        transitions = []
+        transitions: list[ExpectedKeyTransition] = []
         for wire in parsed.transitions:
             seg = _parse_compact(wire, b)
             kid = _parse_transition_header(seg, b)

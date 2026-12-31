@@ -235,7 +235,7 @@ def verify(compact: bytes, grant_compact: bytes, expected: Expected) -> Result[F
     def body() -> Facts:
         b = _unwrap(coerce_bounds(expected.bounds or MAXIMUM_BOUNDS))
         _expected(expected, b)
-        seg, a = _parse(compact, b)
+        _parse(compact, b)
         grant = _root(grant_compact, b)
         _signature(_parse_compact(grant_compact, b), _key(expected.root_keys, grant.key_id))
         return _verify_bound(compact, grant_compact, grant, expected, b)

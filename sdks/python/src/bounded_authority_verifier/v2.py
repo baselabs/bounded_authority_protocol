@@ -1358,7 +1358,9 @@ def _decode_grant_body(
     return _grant_claims(p, kid, b)
 
 
-def _approval_grant_payload(p: Tagged, b: Bounds) -> GrantDecoded:
+def _approval_grant_payload(  # pyright: ignore[reportUnusedFunction]
+    p: Tagged, b: Bounds
+) -> GrantDecoded:
     _validate_grant_payload(p, b)
     return _grant_claims(p, "", b)
 

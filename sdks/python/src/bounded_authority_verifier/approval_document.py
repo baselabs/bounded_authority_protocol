@@ -368,7 +368,7 @@ def _cap(value: Tagged, bounds: Bounds) -> Cap | None:
     )
     window = _num(fields["window_seconds"])
     _require(window >= 1)
-    maxima = []
+    maxima: list[int | None] = []
     for name, minimum in (("max_count", 1), ("max_sum", 0), ("max_distinct", 1)):
         member = fields[name]
         maximum = None if isinstance(member, JNull) else _num(member)
@@ -376,7 +376,7 @@ def _cap(value: Tagged, bounds: Bounds) -> Cap | None:
         maxima.append(maximum)
     count, total, distinct = maxima
     _require(any(maximum is not None for maximum in maxima))
-    paths = []
+    paths: list[tuple[str, ...] | None] = []
     for name, maximum in (("sum_path", total), ("distinct_path", distinct)):
         path = fields[name]
         _require(isinstance(path, JNull) == (maximum is None))

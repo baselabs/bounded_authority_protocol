@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import cast
 
 from .base64url import base64url_decode, base64url_encode
 from .bounds import MAXIMUM_BOUNDS, Bounds, bounds_resolve, coerce_bounds
@@ -158,17 +159,19 @@ def _content(value: object, bounds: Bounds) -> bytes:
 def _provenance(tokens: object) -> tuple[str, ...]:
     if not isinstance(tokens, (tuple, list)):
         _fail("signed response: provenance list")
-    assert isinstance(tokens, (tuple, list))
-    if len(tokens) > PROVENANCE_TOKENS:
+    items = cast(tuple[object, ...] | list[object], tokens)
+    if len(items) > PROVENANCE_TOKENS:
         _fail("signed response: provenance count")
-    for token in tokens:
+    accepted: list[str] = []
+    for token in items:
         if not isinstance(token, str) or not token.isascii():
             _fail("signed response: provenance token type")
         if not (1 <= len(token) <= TOKEN_BYTES) or _TOKEN_CHARSET.fullmatch(token) is None:
             _fail("signed response: provenance token")
-    if len(set(tokens)) != len(tokens):
+        accepted.append(token)
+    if len(set(accepted)) != len(accepted):
         _fail("signed response: provenance duplicate")
-    return tuple(tokens)
+    return tuple(accepted)
 
 
 def _json_identifier(value: Tagged | None, bounds: Bounds) -> str:

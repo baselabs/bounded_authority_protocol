@@ -270,7 +270,9 @@ def _limits(value: Bounds | None) -> Bounds:
 
 
 def _record(value: Any, cls: type[Any]) -> None:
-    _require(type(value) is cls and set(vars(value)) == {f.name for f in fields(cls)})
+    _require(type(value) is cls)
+    members: dict[str, object] = vars(value)
+    _require(set(members) == {f.name for f in fields(cls)})
 
 
 def _text(value: Any, maximum: int, nonempty: bool = True) -> str:
@@ -332,8 +334,10 @@ def _closed(value: Any, keys: set[str]) -> dict[str, Any]:
 
 
 def _sequence(value: Any, maximum: int) -> list[Any]:
-    _require(isinstance(value, (list, tuple)) and len(value) <= maximum)
-    return list(value)
+    _require(isinstance(value, (list, tuple)))
+    items = cast(list[Any], value)
+    _require(len(items) <= maximum)
+    return list(items)
 
 
 def _typed(value: Any, b: Bounds) -> Tagged:
@@ -347,14 +351,15 @@ def _typed(value: Any, b: Bounds) -> Tagged:
             and depth <= _unwrap(bounds_resolve(b, "depth"))
         )
         if type(v) is dict:
+            members = cast(dict[object, object], v)
             _require(
                 depth < _unwrap(bounds_resolve(b, "depth"))
-                and len(v) <= _unwrap(bounds_resolve(b, "object_members"))
+                and len(members) <= _unwrap(bounds_resolve(b, "object_members"))
             )
             return JObject(
                 {
                     _text(k, _unwrap(bounds_resolve(b, "key_bytes")), False): walk(x, depth + 1)
-                    for k, x in v.items()
+                    for k, x in members.items()
                 }
             )
         if isinstance(v, (list, tuple)):

@@ -63,6 +63,7 @@ def _decode_utf8(value: bytes) -> str:
 
 
 _T = TypeVar("_T")
+_NATIVE_SCALARS: tuple[object, ...] = (str, bytes, int, float, bool)
 
 
 @overload
@@ -88,7 +89,8 @@ def _normalize_arg(
 
     if depth > 32:
         _fail()
-    if native and annotation in (str, bytes, int, float, bool) and type(value) is not annotation:
+    actual = type(value)
+    if native and annotation in _NATIVE_SCALARS and actual is not annotation:
         _fail()
     if annotation is Any or annotation is object:
         if value is None or type(value) is bool:
@@ -109,7 +111,7 @@ def _normalize_arg(
                 _normalize_arg(v, object, depth + 1, native=native)
                 for v in _sequence(cast(list[object] | tuple[object, ...], value))
             )
-        if native and type(value) is not dict:
+        if native and actual is not dict:
             _fail()
         return {
             _normalize_arg(k, str, depth + 1, native=native): _normalize_arg(
@@ -196,7 +198,7 @@ def _normalize_arg(
             for member in _sequence(cast(list[object] | tuple[object, ...], value))
         )
     if origin is Mapping:
-        if native and type(value) is not dict:
+        if native and actual is not dict:
             _fail()
         key_type, value_type = get_args(annotation)
         return {

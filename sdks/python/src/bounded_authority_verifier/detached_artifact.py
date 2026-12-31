@@ -149,7 +149,9 @@ def _require_artifact_digest(value: bytes) -> None:
         _fail("artifact: nonzero raw digest")
 
 
-def _validate_expected_artifact(expected: ExpectedArtifact, bounds: Bounds) -> None:
+def _validate_expected_artifact(  # pyright: ignore[reportUnusedFunction]
+    expected: ExpectedArtifact, bounds: Bounds
+) -> None:
     _require_artifact_digest(expected.artifact_digest)
     v2._require_operation(
         JString(_unwrap(str_utf8(expected.artifact_format))), "artifact_format", bounds
@@ -205,7 +207,9 @@ def assemble_compact(
     return v2._assemble_compact_for(signing_input, signature, bounds, "detached_artifact")
 
 
-def _require_canonical_signature(signature: bytes, public_key: bytes) -> None:
+def _require_canonical_signature(  # pyright: ignore[reportUnusedFunction]
+    signature: bytes, public_key: bytes
+) -> None:
     if not _strict_gate(signature, public_key):
         _fail("artifact assembly: canonical Ed25519 signature")
 
@@ -273,7 +277,7 @@ def _exact_record(value: object, expected: type[Any]) -> None:
         return
     values = getattr(value, "__dict__", None)
     names = frozenset(field.name for field in fields(cast(Any, expected)))
-    if not isinstance(values, dict) or frozenset(values) != names:
+    if not isinstance(values, dict) or frozenset(cast(dict[str, object], values)) != names:
         _fail("artifact value: exact record fields")
 
 

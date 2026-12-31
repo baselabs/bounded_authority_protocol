@@ -326,7 +326,7 @@ def _root(wire: bytes, b: Bounds) -> tuple[GrantDecoded, offline_grant.Limits | 
 def _operations(wire: bytes, b: Bounds) -> dict[bytes, list[Tagged]]:
     p = cast(JObject, _unwrap(json_decode(_parse_compact(wire, b).payload_bytes, b)))
     ops = cast(JArray, p.v["operations"])
-    result = {}
+    result: dict[bytes, list[Tagged]] = {}
     for op in ops.v:
         op = cast(JObject, op)
         name = cast(JString, op.v["name"]).v
