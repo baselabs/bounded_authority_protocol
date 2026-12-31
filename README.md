@@ -48,10 +48,8 @@ to publish in one section, and a holder signs one article request using throwawa
 
 ```elixir
 alias BoundedAuthorityProtocol.V1
-
 alias BoundedAuthorityProtocol.V1.{Credentials, ExpectedRequest, Grant, Operation, Proof, TrustedIssuer}
 
-# Use throwaway keys for this example.
 {issuer_public, issuer_private} = :crypto.generate_key(:eddsa, :ed25519)
 {holder_public, holder_private} = :crypto.generate_key(:eddsa, :ed25519)
 {:ok, holder_thumbprint} = V1.Jwk.public_key_thumbprint_raw(holder_public, %{})
@@ -110,7 +108,6 @@ expected = %ExpectedRequest{
   nonce: :not_required,
   bounds: %{}
 }
-
 credentials = %Credentials{grant: grant_compact, proof: proof_compact}
 {:ok, facts} = V1.check_envelope(credentials, expected)
 
@@ -118,13 +115,6 @@ credentials = %Credentials{grant: grant_compact, proof: proof_compact}
 ```
 
 The final value is `{"publish_article", :not_evaluated}`. Dispatch only after host admission.
-
-## What else you can verify
-
-- [Files, messages, tool calls and queries](documentation/how-to/detached-artifact.md)
-- [Delegated](documentation/how-to/delegation.md) and [offline](documentation/how-to/offline-grant.md) grants, and [signed budgets](documentation/how-to/budget-assertion.md)
-- [Permission answers](documentation/how-to/permission-answer.md) and [session limits](documentation/how-to/session-bounds.md) for agents
-- [Passkey approvals](documentation/how-to/approve-a-grant-with-a-passkey.md) and [evidence archives](documentation/how-to/verify-an-evidence-archive.md)
 
 ## Tutorials
 
@@ -139,6 +129,10 @@ The final value is `{"publish_article", :not_evaluated}`. Dispatch only after ho
 ## How-to
 
 - [Integrate with a host](documentation/how-to/framework-integration.md)
+- [Files, messages, tool calls and queries](documentation/how-to/detached-artifact.md)
+- [Delegated](documentation/how-to/delegation.md) and [offline](documentation/how-to/offline-grant.md) grants, and [signed budgets](documentation/how-to/budget-assertion.md)
+- [Permission answers](documentation/how-to/permission-answer.md) and [session limits](documentation/how-to/session-bounds.md) for agents
+- [Passkey approvals](documentation/how-to/approve-a-grant-with-a-passkey.md) and [evidence archives](documentation/how-to/verify-an-evidence-archive.md)
 - [Verify action approval](documentation/how-to/verify-action-approval.md)
 - [Run every packaged corpus](documentation/how-to/recipes.md#run-every-packaged-corpus)
 - [Upgrade the package](documentation/how-to/upgrading.md)
@@ -148,8 +142,7 @@ The final value is `{"publish_article", :not_evaluated}`. Dispatch only after ho
 - [Elixir API](https://hexdocs.pm/bounded_authority_protocol/BoundedAuthorityProtocol.html)
 - [API stability and result families](documentation/topics/reference/api-stability.md)
 - [Wire specifications and conformance](documentation/topics/implementers/implementers-guide.md)
-
-See [Compatibility](documentation/topics/reference/compatibility.md) for supported release lines and runtime requirements.
+- [Supported releases and runtimes](documentation/topics/reference/compatibility.md)
 
 ## License
 

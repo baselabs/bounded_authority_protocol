@@ -5,6 +5,18 @@
 Use this notebook to give a device a limited grant, let it pass part of that grant to another
 device, count each use and check a signed budget.
 
+Download this `.livemd` file, open it in [Livebook](https://livebook.dev), and choose
+**Open → Import from file**, then **Run all**. Use a [supported Elixir and Erlang/OTP toolchain](../../topics/reference/compatibility.md)
+with access to Hex. The notebook makes its own temporary keys and needs no secrets or services.
+
+[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.1.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Fdelegation-and-budgets.livemd).
+
+Run the [core walkthrough](bap-walkthrough.livemd) first if grants and holder proofs are new to you.
+
+## Setup
+
+Install the exact published package.
+
 ```elixir
 Mix.install([{:bounded_authority_protocol, "== 2.1.0"}])
 ```
@@ -14,16 +26,6 @@ Mix.install([{:bounded_authority_protocol, "== 2.1.0"}])
 ```
 :ok
 ```
-
-## Before you run
-
-Download this `.livemd` file, open it in [Livebook](https://livebook.dev), and choose
-**Open → Import from file**, then **Run all**. Use a [supported Elixir and Erlang/OTP toolchain](../../topics/reference/compatibility.md)
-with access to Hex. The notebook makes its own temporary keys and needs no secrets or services.
-
-[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.1.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Fdelegation-and-budgets.livemd).
-
-Run the [core walkthrough](bap-walkthrough.livemd) first if grants and holder proofs are new to you.
 
 ## 1. Issue an offline grant
 
@@ -315,7 +317,7 @@ expected_budget = %BudgetAssertion.Expected{
 A 5.00 USD order fits and leaves 3.00 USD. A 19.00 USD order does not fit. The last check fails
 because the host has already accepted a statement with a higher sequence number.
 
-## Next steps
+### Next steps
 
 - [Accept a grant while offline](../../how-to/offline-grant.md): the checks a device makes before it acts.
 - [Delegate part of a grant](../../how-to/delegation.md): what a link can narrow and how to withdraw it.

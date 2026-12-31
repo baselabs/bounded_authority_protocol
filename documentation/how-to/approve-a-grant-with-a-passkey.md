@@ -88,13 +88,19 @@ values and the bytes returned by `prepare/5`. Draw a fresh 32-byte nonce with
 `:refuse`. The service associates the nonce with that choice and slot until it can consume the
 nonce or close the ceremony.
 
-For example, prepare one read of record `record-42`. The fixed names, time and generated holder key
-stand in for your service state: the registered agent's public key and the approver's assigned
-ceremony values.
+The next block stands in for your service state: the registered agent's holder public key, the
+issuer's signer and the approver's assigned ceremony values.
 
 ```elixir
 {holder_public_key, _holder_private_key} = :crypto.generate_key(:eddsa, :ed25519)
+{_issuer_public, issuer_private} = :crypto.generate_key(:eddsa, :ed25519)
+
+issuer_sign = fn message ->
+  {:ok, :crypto.sign(:eddsa, :none, message, [issuer_private, :ed25519])}
+end
+
 issuer_key_id = "records-issuer-1"
+new_grant_id = "grant-record-42"
 ceremony_time = 1_800_000_000
 
 ceremony = %{
@@ -109,6 +115,12 @@ ceremony = %{
   nonce: :crypto.strong_rand_bytes(32)
 }
 
+{byte_size(holder_public_key), byte_size(ceremony.nonce)}
+```
+
+The value is `{32, 32}`. Prepare one read of record `record-42`:
+
+```elixir
 {:ok, thumbprint} = V1.Jwk.public_key_thumbprint_raw(holder_public_key, %{})
 record = {:string, "record-42"}
 expires_at = ceremony_time + 120
@@ -116,7 +128,7 @@ expires_at = ceremony_time + 120
 grant = %V1.Grant{
   key_id: issuer_key_id,
   issuer: "records-issuer",
-  grant_id: "grant-record-42",
+  grant_id: new_grant_id,
   audiences: ["records-service"],
   issued_at: ceremony_time,
   not_before: ceremony_time,
@@ -174,6 +186,8 @@ authenticator keeps the private key, and your service never sees it.
 ```elixir
 rp_id = "example.test"
 origin = "https://example.test"
+assigned_approver = "owner-1"
+verification_time = ceremony_time + 30
 {passkey_public, passkey_private} = :crypto.generate_key(:ecdh, :secp256r1)
 
 # User present and user verified, with a signature counter of 1.
@@ -198,6 +212,15 @@ browser_assertion = %{
   signature: :crypto.sign(:ecdsa, :sha256, signed, [passkey_private, :secp256r1])
 }
 
+# Your service stores this when the approver registers the passkey.
+registered_credential = %Approval.Credential{
+  credential_id: "owner-1-passkey",
+  person: assigned_approver,
+  public_key: {:es256, passkey_public},
+  valid_from: ceremony_time - 3_600,
+  valid_before: :unbounded
+}
+
 byte_size(browser_assertion.authenticator_data)
 ```
 
@@ -209,14 +232,6 @@ registration's public key and validity window. The ID and signature from the bro
 supply the trusted public key.
 
 ```elixir
-registered_credential = %Approval.Credential{
-  credential_id: "owner-1-passkey",
-  person: "owner-1",
-  public_key: {:es256, passkey_public},
-  valid_from: ceremony_time - 3_600,
-  valid_before: :unbounded
-}
-
 expected = %Approval.ExpectedAnswer{
   context: context,
   case_id: ceremony.case_id,
@@ -224,11 +239,11 @@ expected = %Approval.ExpectedAnswer{
   slot: ceremony.slot,
   role: ceremony.role,
   action: ceremony.action,
-  person: "owner-1",
+  person: assigned_approver,
   nonce: ceremony.nonce,
   rp_id: rp_id,
   origin: origin,
-  time: ceremony_time + 30,
+  time: verification_time,
   separation: :required,
   credential: registered_credential,
   bounds: %{}
@@ -246,15 +261,14 @@ service's policy permits issuance, send the signing input's `message` to the iss
 and assemble the compact grant using the selected major.
 
 ```elixir
-{_issuer_public, issuer_private} = :crypto.generate_key(:eddsa, :ed25519)
 {:ok, input} = PasskeyGrant.signing_input(prepared.document, issuer_key_id, %{})
-signature = :crypto.sign(:eddsa, :none, input.message, [issuer_private, :ed25519])
+{:ok, signature} = issuer_sign.(input.message)
 {:ok, compact_grant} = V1.assemble_compact(input, signature, %{})
 length(String.split(compact_grant, "."))
 ```
 
-The value is `3`: the header, payload and signature of one compact grant. In production, the
-issuer's signer holds the private key.
+The value is `3`: the header, payload and signature of one compact grant. In
+production, the issuer's signer holds the private key.
 
 Verify that the first invocation's request digest equals the document's invocation digest.
 Enforce one use in the host runtime. The

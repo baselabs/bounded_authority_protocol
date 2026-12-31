@@ -4,18 +4,6 @@
 
 Use this notebook to sign and verify requests over exact artifact bytes, tool calls and queries.
 
-```elixir
-Mix.install([{:bounded_authority_protocol, "== 2.1.0"}])
-```
-
-<!-- livebook:{"output":true} -->
-
-```
-:ok
-```
-
-## Before you run
-
 Download this `.livemd` file, open it in [Livebook](https://livebook.dev), and choose
 **Open → Import from file**, then **Run all**. Use a [supported Elixir and Erlang/OTP toolchain](../../topics/reference/compatibility.md)
 with access to Hex. All keys are ephemeral and generated here; the package receives only public
@@ -26,6 +14,20 @@ keys and signatures. No secrets or external services are needed.
 See [Choose a profile](../../topics/profiles/choosing-a-profile.md) first. The
 [HTTP walkthrough](bap-walkthrough.livemd) covers majors 1 and 3. This notebook covers
 major 2 and the artifact helpers. The displayed outputs are checked by the test suite.
+
+## Setup
+
+Install the exact published package.
+
+```elixir
+Mix.install([{:bounded_authority_protocol, "== 2.1.0"}])
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+:ok
+```
 
 ## 1. Issue a major-2 grant with a range
 
@@ -379,7 +381,7 @@ operation, and `projection` as the typed arguments. Before
 execution, the receiver re-projects its real engine query and requires exact artifact equality.
 Server policy may narrow the query; a widening rewrite requires new verification.
 
-## Next steps
+### Next steps
 
 - [Detached-artifact host guide](../../how-to/detached-artifact.md): streaming, recovery and retention.
 - [Tool-call host guide](../../how-to/tool-call-artifact.md): metadata limits and input rounds.

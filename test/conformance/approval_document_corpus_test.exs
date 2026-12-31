@@ -128,6 +128,8 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
       assigned_approver: fields["person"],
       verification_time: fields["time"],
       registered_credential: credential(fields["credential"]),
+      rp_id: fields["rp_id"],
+      origin: fields["origin"],
       browser_assertion: answer,
       issuer_sign: fn message ->
         {:ok, :crypto.sign(:eddsa, :none, message, [signer, :ed25519])}
@@ -136,9 +138,15 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
 
     path = "documentation/how-to/approve-a-grant-with-a-passkey.md"
     blocks = Regex.scan(~r/```elixir\n(.*?)```/s, File.read!(path), capture: :all_but_first)
-    assert length(blocks) == 4
-    code = Enum.map_join(blocks, "\n", &hd/1)
-    {{:ok, compact}, binding} = Code.eval_string(code, variables, file: path)
+
+    # The two stand-in blocks are the reader's service state and software passkey. The independent
+    # corpus row supplies those values here instead.
+    assert [[module], [service_state], [prepare], [software_passkey], [verify], [issue]] = blocks
+    assert service_state =~ "ceremony = %{"
+    assert software_passkey =~ "browser_assertion = %{"
+    code = Enum.join([module, prepare, verify, issue], "\n")
+    {3, binding} = Code.eval_string(code, variables, file: path)
+    compact = binding[:compact_grant]
 
     assert binding[:prepared].document == raw(row["document"])
     assert binding[:prepared].challenge == raw(row["expected"]["challenge"])

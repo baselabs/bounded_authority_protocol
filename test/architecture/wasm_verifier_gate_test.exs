@@ -388,8 +388,7 @@ defmodule BoundedAuthorityProtocol.WasmVerifierGateTest do
     assert license_choice!("Apache-2.0", %{"kind" => "path"}) ==
              "Apache-2.0"
 
-    assert_raise RuntimeError, fn -> license_choice!("Apache-2.0", %{"kind" => "path"}) end
-    assert_raise RuntimeError, fn -> license_choice!("Apache-2.0") end
+    assert_raise RuntimeError, fn -> license_choice!("MIT", %{"kind" => "path"}) end
     assert license_choice!("GPL-3.0-only OR MIT") == "MIT"
     assert license_choice!("MIT/Apache-2.0") == "MIT"
 

@@ -378,10 +378,10 @@ defmodule BoundedAuthorityProtocol.PublishedSurfaceHygieneTest do
         do: "#{path}:#{number}: #{String.trim(line)}"
   end
 
-  # Certified corpus bytes, and the vendored MCP schema that a corpus hashes, are data. Never
-  # rewrite them, and never exempt authored SDK sources or tests beside the vendored snapshots.
+  # Certified corpus bytes, the vendored MCP schema that a corpus hashes, and the license texts
+  # reproduced for the WebAssembly bundle are data. Never rewrite them, and never exempt authored SDK sources or tests beside the vendored snapshots.
   defp corpus_data?(path) do
-    String.starts_with?(path, "priv/conformance/") or
+    String.starts_with?(path, ["priv/conformance/", "priv/wasm-verifier/licenses/"]) or
       path == "conformance/generators/mcp-tool-call-schema.json" or
       Regex.match?(~r{^sdks/[^/]+/conformance/priv/conformance/}, path)
   end
