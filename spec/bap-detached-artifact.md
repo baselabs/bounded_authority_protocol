@@ -73,7 +73,7 @@ In particular, `htm` and `htu` are not members of this profile.
 | Member | Meaning |
 |---|---|
 | `v` | Integer 2 |
-| `jti` | Proof UUID under the inherited identifier grammar |
+| `jti` | Proof identifier under the inherited StringOrURI grammar |
 | `iat` | Integral proof issuance time |
 | `ba_inv` | Invocation UUID |
 | `ba_op` | Operation name |

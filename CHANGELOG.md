@@ -19,6 +19,7 @@ All notable changes to `bounded_authority_protocol` are documented here.
 
 - Python selector matching handles deeply nested valid `one_of` candidates in all three
   contract majors while preserving the distinction between integers and floats.
+- The detached-artifact specification describes the proof ID as a StringOrURI.
 
 ## [2.1.0] (2026-12-31)
 
