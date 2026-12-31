@@ -119,11 +119,17 @@ defmodule BoundedAuthorityProtocol.MutationGateSupport do
   end
 
   defp add_worktree!(scratch) do
-    git!(["worktree", "add", "--detach", "--quiet", scratch, "HEAD"])
+    change_worktrees!(["worktree", "add", "--detach", "--quiet", scratch, "HEAD"])
   end
 
   defp remove_worktree!(scratch) do
-    git!(["worktree", "remove", "--force", scratch])
+    change_worktrees!(["worktree", "remove", "--force", scratch])
+  end
+
+  # Git reads every registered worktree while it adds or removes one, and fails on an entry that
+  # another process has only half written. The entries run in parallel, so take turns here.
+  defp change_worktrees!(arguments) do
+    :global.trans({{__MODULE__, :worktrees}, self()}, fn -> git!(arguments) end, [node()])
   end
 
   defp git!(arguments) do
