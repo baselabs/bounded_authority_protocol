@@ -196,10 +196,9 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
     # rewritten, so a rotation edits this entry, not the changelog.
     {"CHANGELOG.md",
      [
-       {:detached_artifact, :hex, 1},
-       {:strict_ed25519, :hex, 1},
+       {:selector_float_zero, :hex, 1},
        {:producer_canonicality, :hex, 1},
-       {:local_loopback_http, :hex, 1},
+       {:strict_ed25519, :hex, 1},
        {:content_assertion, :hex, 1},
        {:authenticated_operations, :hex, 1},
        {2, :hex, 1},
