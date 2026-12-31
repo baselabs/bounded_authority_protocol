@@ -2,26 +2,32 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
 import { inspect } from "node:util";
-import { BACKEND_ID, sha256, strUtf8, utf8Str, verifyStrict } from "@bounded-authority-protocol/verifier";
-import { budgetWindow, delegation, detachedArtifact, hostProjection, permissionAnswer } from "@baselabs/bap-browser-profiles";
-import { parseLink } from "../dist/delegation.js";
-import { canonicalRequest } from "../dist/request.js";
-import { parseProof } from "../dist/proof.js";
-import { attempt, bounds, number, string } from "../dist/wire.js";
-import { agrees, b64, load, raw, tagged, take, unique } from "./corpus.mjs";
+import { BACKEND_ID } from "@bounded-authority-protocol/verifier";
+import { agrees, b64, importSdk, load, raw, tagged, take, unique } from "./corpus.mjs";
+
+const {
+  boundsNew, budgetWindow, delegation, detachedArtifact, hostProjection, permissionAnswer,
+  requestDigest, strUtf8, utf8Str, v2, v3, verifyStrict,
+} = await importSdk();
 
 const exact = (result, compact, id) => assert.equal(utf8Str(take(result, id)), compact, id);
 const request = (r) => ({
   operation: r.operation, sessionId: r.session_id, castArguments: tagged(r.cast_arguments),
 });
 const proofFields = (parsed, grant) => ({
-  holderPublicKey: parsed.publicKey,
+  holderPublicKey: parsed.holderPublicKey,
   grantCompact: strUtf8(grant),
-  proofId: string(parsed.payload.get("jti")),
-  invocationId: string(parsed.payload.get("ba_inv")),
-  issuedAt: number(parsed.payload.get("iat")),
-  nonce: parsed.payload.has("nonce") ? string(parsed.payload.get("nonce")) : null,
+  proofId: parsed.proofId,
+  invocationId: parsed.invocationId,
+  issuedAt: parsed.issuedAt,
+  nonce: parsed.nonce,
 });
+const signature = (compact) => raw(compact.split(".")[2]);
+
+function decodeBrowserLink(compact) {
+  const result = delegation.decodeGrant(strUtf8(compact));
+  return result.ok && result.value.depth === 0 && result.value.limits === null ? result : { ok: false };
+}
 
 test("published primitives resolve the selected runtime backend", () => {
   assert.equal(BACKEND_ID, process.execArgv.includes("--conditions=bap-portable") ? "portable" : "node");
@@ -42,7 +48,7 @@ test("detached artifact matches independent raw digest and exact producer bytes"
   assert.equal(cases.length, 112);
   let produced = 0;
   for (const row of cases) {
-    const parsed = attempt(() => parseProof(strUtf8(row.compact), "ba+artifact-proof", bounds(row.bounds)));
+    const parsed = detachedArtifact.decodeProof(strUtf8(row.compact), boundsNew(row.bounds));
     agrees(parsed, row.expected.decode, row.id);
     if (row.expected.verify !== "valid") continue;
     const p = take(parsed, row.id);
@@ -55,7 +61,7 @@ test("detached artifact matches independent raw digest and exact producer bytes"
       artifactBytes: raw(profile.artifact_base64, "base64"),
     };
     const input = take(detachedArtifact.proofSigningInput(proof, row.bounds), row.id);
-    exact(detachedArtifact.assembleCompact(input, p.signature), row.compact, row.id);
+    exact(detachedArtifact.assembleCompact(input, signature(row.compact)), row.compact, row.id);
     produced++;
   }
   assert.equal(produced, 22);
@@ -66,7 +72,7 @@ test("detached artifact reproduces signed arrivals from the recovery and ingesti
   const arrivals = unique([...files.get("arrivals-1.json"), ...files.get("arrivals-2.json")]);
   assert.equal(arrivals.length, 31);
   for (const row of arrivals) {
-    const p = parseProof(strUtf8(row.proof_compact), "ba+artifact-proof", bounds());
+    const p = take(detachedArtifact.decodeProof(strUtf8(row.proof_compact)), row.id);
     const artifactBytes = raw(row.artifact_base64url);
     assert.equal(b64(take(detachedArtifact.artifactDigest(artifactBytes))), row.expected.artifact_digest, row.id);
     const input = take(detachedArtifact.proofSigningInput({
@@ -76,7 +82,7 @@ test("detached artifact reproduces signed arrivals from the recovery and ingesti
       artifactFormat: row.expected.artifact_format,
       artifactBytes,
     }), row.id);
-    exact(detachedArtifact.assembleCompact(input, p.signature), row.proof_compact, row.id);
+    exact(detachedArtifact.assembleCompact(input, signature(row.proof_compact)), row.proof_compact, row.id);
   }
 });
 
@@ -99,8 +105,8 @@ test("host projection matches complete canonical context and ciphertext digests"
 
     const operation = row.declaration.resource_type + "." + row.declaration.action;
     for (const [major, expected] of Object.entries(row.expected.request_digests)) {
-      const canonical = canonicalRequest(operation, projection.value, bounds());
-      assert.equal(b64(sha256(strUtf8("BAP" + major + "-REQUEST\0"), canonical)), expected, row.id);
+      const digest = { 1: requestDigest, 2: v2.requestDigest, 3: v3.requestDigest }[major];
+      assert.equal(b64(take(digest(operation, projection.value), row.id)), expected, row.id);
     }
   }
 });
@@ -126,7 +132,7 @@ test("holder admission vectors exercise browser Ed25519 verification and detache
     if (row.binding !== "artifact" || row.expected.combined !== "valid") continue;
     const proof = row.proof.join(".");
     const grant = row.grant.join(".");
-    const parsed = parseProof(strUtf8(proof), "ba+artifact-proof", bounds());
+    const parsed = take(detachedArtifact.decodeProof(strUtf8(proof)), id);
     const artifactBytes = strUtf8('{"arguments":{"quantity":3},"name":"update"}');
     const input = take(detachedArtifact.proofSigningInput({
       ...proofFields(parsed, grant),
@@ -135,7 +141,7 @@ test("holder admission vectors exercise browser Ed25519 verification and detache
       artifactBytes,
       artifactFormat: row.holder.artifact_format,
     }), id);
-    exact(detachedArtifact.assembleCompact(input, parsed.signature), proof, id);
+    exact(detachedArtifact.assembleCompact(input, signature(proof)), proof, id);
     assembled++;
   }
 
@@ -173,7 +179,7 @@ test("permission answer matches independent R, bounds, and exact producer bytes"
   assert.equal(cases.length, 96);
   let produced = 0;
   for (const row of cases) {
-    const parsed = attempt(() => parseProof(strUtf8(row.compact), "ba+permission-answer-proof", bounds()));
+    const parsed = permissionAnswer.decodeProof(strUtf8(row.compact));
     agrees(parsed, row.expected.decode, row.id);
     if (!row.producer) continue;
     const p = take(parsed, row.id);
@@ -183,7 +189,7 @@ test("permission answer matches independent R, bounds, and exact producer bytes"
       request: request(expected.request),
       selectedOption: row.selected_option ?? "allow",
     }), row.id);
-    exact(permissionAnswer.assembleCompact(input, p.signature), row.compact, row.id);
+    exact(permissionAnswer.assembleCompact(input, signature(row.compact)), row.compact, row.id);
     produced++;
   }
   assert.equal(produced, 9);
@@ -202,7 +208,7 @@ function linkInput(parent, child, parsed) {
   const payload = JSON.parse(utf8Str(raw(child.split(".")[1])));
   return {
     parentCompact: strUtf8(parent),
-    signerPublicKey: parsed.publicKey,
+    signerPublicKey: parsed.signerPublicKey,
     issuer: payload.iss,
     grantId: payload.jti,
     audiences: Array.isArray(payload.aud) ? payload.aud : [payload.aud],
@@ -221,7 +227,7 @@ test("delegation executes independent depth-one wire, attenuation, and signature
   assert.equal(wire.length, 31);
   assert.equal(cases.length, 51);
   for (const row of wire) {
-    const result = attempt(() => parseLink(strUtf8(row.compact), bounds()));
+    const result = decodeBrowserLink(row.compact);
     assert.equal(result.ok, row.decode && row.id !== "depth-16", row.id);
   }
   const linkCases = new Map([
@@ -236,17 +242,17 @@ test("delegation executes independent depth-one wire, attenuation, and signature
     const row = cases.find((r) => r.id === id);
     assert.ok(row, id);
     const [parent, child] = row.grants;
-    const parsed = attempt(() => parseLink(strUtf8(child), bounds()));
+    const parsed = decodeBrowserLink(child);
     let result = { ok: false };
     if (parsed.ok) {
       const input = delegation.grantSigningInput(linkInput(parent, child, parsed.value));
-      if (input.ok) result = delegation.assembleCompact(input.value, parsed.value.signature);
+      if (input.ok) result = delegation.assembleCompact(input.value, signature(child));
     }
     assert.equal(result.ok, valid, id);
     if (valid) exact(result, child, id);
   }
   const [parent, child] = cases.find((r) => r.id === "online-depth-one").grants;
-  const base = linkInput(parent, child, take(attempt(() => parseLink(strUtf8(child), bounds())), "issuer"));
+  const base = linkInput(parent, child, take(decodeBrowserLink(child), "issuer"));
   assert.equal(delegation.grantSigningInput(base).ok, true, "issuer control");
   assert.deepEqual(delegation.grantSigningInput({ ...base, issuer: base.issuer + "-other" }), { ok: false });
 });
@@ -337,7 +343,7 @@ test("assembly preserves snapshots and fails closed on forgery, wrong signature,
   const files = load("application-profiles/detached-artifact");
   const profile = files.get("profile.json");
   const row = files.get("proof-cases.json").find(({ id }) => id === "valid");
-  const p = parseProof(strUtf8(row.compact), "ba+artifact-proof", bounds());
+  const p = take(detachedArtifact.decodeProof(strUtf8(row.compact)), row.id);
   const proof = {
     ...proofFields(p, profile.grant_compact),
     operation: profile.expected.operation,
@@ -349,25 +355,26 @@ test("assembly preserves snapshots and fails closed on forgery, wrong signature,
   proof.holderPublicKey.fill(0);
   proof.grantCompact.fill(0);
   proof.artifactBytes.fill(0);
+  const proofSignature = signature(row.compact);
   const changed = input.message;
   changed.fill(0);
-  exact(detachedArtifact.assembleCompact(input, p.signature), row.compact, row.id);
+  exact(detachedArtifact.assembleCompact(input, proofSignature), row.compact, row.id);
 
   const invalid = { ok: false };
-  assert.deepEqual(detachedArtifact.assembleCompact({ profile: input.profile, message: input.message }, p.signature), invalid);
-  assert.deepEqual(detachedArtifact.assembleCompact(Object.create(Object.getPrototypeOf(input)), p.signature), invalid);
-  assert.throws(() => new input.constructor(Symbol(), input.profile, input.message, p.publicKey, () => {}));
-  assert.deepEqual(permissionAnswer.assembleCompact(input, p.signature), invalid);
-  const smallR = p.signature.slice();
+  assert.deepEqual(detachedArtifact.assembleCompact({ profile: input.profile, message: input.message }, proofSignature), invalid);
+  assert.deepEqual(detachedArtifact.assembleCompact(Object.create(Object.getPrototypeOf(input)), proofSignature), invalid);
+  assert.throws(() => new input.constructor(Symbol(), input.profile, input.message, p.holderPublicKey, () => {}));
+  assert.deepEqual(permissionAnswer.assembleCompact(input, proofSignature), invalid);
+  const smallR = proofSignature.slice();
   smallR.fill(0, 0, 32);
   smallR[0] = 1;
-  const noncanonicalR = p.signature.slice();
+  const noncanonicalR = proofSignature.slice();
   noncanonicalR.fill(0xff, 0, 32);
-  const largeS = p.signature.slice();
+  const largeS = proofSignature.slice();
   largeS.fill(0xff, 32);
-  const tampered = p.signature.slice();
+  const tampered = proofSignature.slice();
   tampered[40] ^= 1;
-  for (const sig of [smallR, noncanonicalR, largeS, tampered, p.signature.slice(1)]) {
+  for (const sig of [smallR, noncanonicalR, largeS, tampered, proofSignature.slice(1)]) {
     assert.deepEqual(detachedArtifact.assembleCompact(input, sig), invalid);
   }
   assert.deepEqual(detachedArtifact.artifactDigest(new Uint8Array(1), { artifact_bytes: 0 }), invalid);

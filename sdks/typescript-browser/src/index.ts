@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import * as approval from "./approval-document.js";
 
 export const approvalDocument = Object.freeze({
@@ -25,14 +27,16 @@ export type {
 export * as hostProjection from "./host-projection.js";
 export * as detachedArtifact from "./detached-artifact.js";
 export * as permissionAnswer from "./permission-answer.js";
-export { delegation };
+export * as delegation from "./delegation.js";
 export * as budgetWindow from "./budget-window.js";
-export { jsonDecode } from "@bounded-authority-protocol/verifier";
+export {
+  base64urlDecode, base64urlEncode, boundsNew, budgetAssertion, checkOfflineChain,
+  countOfflineEntries, encodeOfflineAnchoredExport, encodeOfflineConsumptionEntry, evidenceArchive, holderAdmission,
+  jsonDecode, offlineGrant, publicKeyThumbprintRaw, queryProjection, requestDigest, sessionBounds, signedResponse,
+  strUtf8, toolCallArtifact, utf8Str, v2, v3, verifyOfflineAnchoredExport, verifyStrict,
+} from "@bounded-authority-protocol/verifier";
 
 export type { Grant as DelegatedGrant } from "./delegation.js";
 export type { SigningInput } from "./signing.js";
 export type { Limits } from "./wire.js";
-export type { Result, Tagged } from "@bounded-authority-protocol/verifier";
-
-import { assembleCompact, grantSigningInput } from "./delegation.js";
-const delegation = Object.freeze({ assembleCompact, grantSigningInput });
+export type { Bounds, Result, Tagged } from "@bounded-authority-protocol/verifier";

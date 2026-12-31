@@ -67,3 +67,9 @@ export function unique(rows) {
   assert.equal(new Set(rows.map(({ id }) => id)).size, rows.length);
   return rows;
 }
+
+export function importSdk() {
+  return process.execArgv.includes("--conditions=bap-browser-bundle")
+    ? import("../dist/bap-browser-profiles.mjs")
+    : import("@baselabs/bap-browser-profiles");
+}

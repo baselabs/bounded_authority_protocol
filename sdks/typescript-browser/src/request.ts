@@ -1,5 +1,7 @@
-import { jcsEncode, strUtf8, typedProject, utf8Str, type Bounds, type Tagged } from "@bounded-authority-protocol/verifier";
-import { limit, operation, require, shape, str } from "./wire.js";
+// SPDX-License-Identifier: Apache-2.0
+
+import { strUtf8, utf8Str, type Bounds, type Tagged } from "@bounded-authority-protocol/verifier";
+import { limit, require, shape } from "./wire.js";
 
 // Public typedProject allocates before imposing limits. Bound the projected tree and check the
 // caller's native tags before invoking it. The outer request array and operation use two nodes.
@@ -46,10 +48,4 @@ export function validateArguments(args: Tagged, bounds: Bounds, root: 0 | 1 = 1)
   }
 
   visit(args, root);
-}
-
-export function canonicalRequest(op: string, args: Tagged, bounds: Bounds): Uint8Array {
-  operation(op, bounds);
-  validateArguments(args, bounds);
-  return jcsEncode({ t: "array", v: [str(op), typedProject(args)] }, bounds);
 }

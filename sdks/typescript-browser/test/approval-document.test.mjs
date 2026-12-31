@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { inspect } from "node:util";
-import { strUtf8, utf8Str } from "@bounded-authority-protocol/verifier";
-import { approvalDocument, effectStatement } from "@baselabs/bap-browser-profiles";
-import { agrees, b64, load, raw, tagged, take, unique } from "./corpus.mjs";
+import { agrees, b64, importSdk, load, raw, tagged, take, unique } from "./corpus.mjs";
+
+const { approvalDocument, effectStatement, strUtf8, utf8Str } = await importSdk();
 
 function challengeFields(value) {
   const { digest, case_id, revision, slot, role, action, nonce, ...unknown } = value;

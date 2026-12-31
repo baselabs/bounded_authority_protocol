@@ -4,6 +4,17 @@ All notable changes to `bounded_authority_protocol` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- The standalone browser module exposes the TypeScript verifier's offline grants, budget assertions,
+  session bounds, signed responses, query projections, tool-call artifacts, evidence archives and
+  holder admissions. It also exposes incremental artifact digests and consumption-record checks.
+
+### Changed
+
+- Browser package 0.2.0 uses TypeScript verifier 3.1.0 for its existing profile APIs. Existing
+  callers can keep using tighten-only limits records and browser signing inputs.
+
 ## [2.1.0] (2026-12-31)
 
 This release adds profiles for files, tool calls, agent sessions, delegation, offline use, budgets,

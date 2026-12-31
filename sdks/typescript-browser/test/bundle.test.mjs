@@ -38,8 +38,17 @@ test("prepare emits a standalone ESM bundle with the profile exports", async () 
 
   check(source);
   const sdk = await import(bundle.href);
-  assert.deepEqual(Object.keys(sdk), ["approvalDocument", "budgetWindow", "delegation", "detachedArtifact", "effectStatement", "hostProjection", "jsonDecode", "permissionAnswer"]);
-  assert.deepEqual(Object.keys(sdk.detachedArtifact).sort(), ["artifactDigest", "assembleCompact", "proofSigningInput"]);
+  assert.deepEqual(Object.keys(sdk), [
+    "approvalDocument", "base64urlDecode", "base64urlEncode", "boundsNew", "budgetAssertion", "budgetWindow",
+    "checkOfflineChain", "countOfflineEntries", "delegation", "detachedArtifact", "effectStatement", "encodeOfflineAnchoredExport", "encodeOfflineConsumptionEntry", "evidenceArchive", "holderAdmission", "hostProjection",
+    "jsonDecode", "offlineGrant", "permissionAnswer", "publicKeyThumbprintRaw", "queryProjection", "requestDigest",
+    "sessionBounds", "signedResponse", "strUtf8", "toolCallArtifact", "utf8Str", "v2", "v3", "verifyOfflineAnchoredExport", "verifyStrict",
+  ]);
+  assert.deepEqual(Object.keys(sdk.detachedArtifact).sort(), [
+    "artifactDigest", "artifactDigestFinal", "artifactDigestInit", "artifactDigestUpdate", "assembleCompact",
+    "checkEnvelope", "checkRequest", "classifyRequest", "consumptionRecord", "decodeProof",
+    "ingestionReferenceDigest", "proofSigningInput", "recoveryFingerprint", "recoveryFingerprintForFacts", "verifyHolder",
+  ]);
   assert.deepEqual(Object.keys(sdk.hostProjection).sort(), ["canonicalBytes", "ciphertextDigest", "project", "validateDeclaration"]);
 });
 
@@ -56,8 +65,8 @@ test("the bundle and full dependency notices reproduce the bytes emitted by prep
   ).replaceAll("\r\n", "\n").trimEnd();
   const verifier = "@bounded-authority-protocol/verifier";
   const text = preparedNotices.toString("utf8");
-  // The profiles retain the verifier's Ed25519 and hash paths.
-  for (const name of [verifier, "@noble/ed25519", "@noble/hashes"]) {
+  // The portable bundle includes Ed25519, P-256 and hash implementations.
+  for (const name of [verifier, "@noble/curves", "@noble/ed25519", "@noble/hashes"]) {
     const { version, license } = JSON.parse(readDependency(name, "package.json"));
     assert.ok(text.includes(`${name}@${version} (${license})\n\nLICENSE\n${readDependency(name, "LICENSE")}`), name);
   }

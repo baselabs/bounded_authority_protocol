@@ -1,8 +1,8 @@
 # Bounded Authority Protocol™ browser profiles
 
-This ESM module lets a web page prepare and check BAP artifacts: detached artifact proofs,
-permission answers, delegated grants, budget windows, passkey approvals and effect statements. Use
-it when a person signs or approves in the browser with a key the page never exports.
+This ESM module gives browser code the BAP profiles in the public TypeScript verifier.
+It prepares detached artifact proofs and permission answers for caller-owned signing, checks
+delegations and signed budgets, and verifies passkey approvals, signed responses and evidence.
 
 It is not on npm. Build it from a tag of this repository, as described below. It needs a current
 browser; the test suite runs on Node.js 22.
@@ -44,12 +44,47 @@ from the caller.
 | `delegation` | `grantSigningInput(grant, limits?)`, `assembleCompact(input, signature)` |
 | `budgetWindow` | `decodeAttestation(compact, limits?)`, `verifyAttestation(compact, expected)`, `allotmentHeadroom(facts, draw)`, `grantDigest(compact, limits?)`, `attestationDigest(compact, limits?)` |
 
-The approval profiles take raw canonical bytes and the caller's trusted credential or attestor.
-
 | Profile | Browser exports |
 | --- | --- |
 | `approvalDocument` | `grantPayload`, `invocationDigest`, `encode`, `decode`, `decodeGrant`, `digest`, `challenge`, `encodeAnswer`, `decodeAnswer`, `verifyAnswer`, `grantSigningInput` |
 | `effectStatement` | `grantDigest`, `encode`, `decode`, `profileDigest`, `verify` |
+
+These original functions take the optional tighten-only `limits` record. Where an original
+verification function takes an expected context, its `bounds` field is also a limits record.
+
+The following exports come directly from the verifier. Where they take bounds, supply a
+verifier `Bounds` from `boundsNew({ ... })`. This applies to positional bounds and bounds in
+expected contexts.
+
+| Namespace | Verifier exports |
+| --- | --- |
+| `offlineGrant` | Signing input, assembly, decoding, key location, grant and envelope verification |
+| `budgetAssertion` | Signing input, assembly, decoding, verification, link checks and headroom |
+| `sessionBounds` | Issuer statements, session proofs, enforcement acknowledgments and policy helpers |
+| `signedResponse` | Body digest, signing input, assembly, decoding and response verification |
+| `queryProjection` | `project`, `artifact`, `decode` |
+| `toolCallArtifact` | `prepare` for a subsequent detached proof check |
+| `evidenceArchive` | Inventory and record codecs, part measurement and verification of generations, segments, witness receipts and amendments |
+| `holderAdmission` | Accessors for the grant, issuer, audience, holder key and invocation bound by a verified proof |
+| `v2`, `v3` | Contract-major verifier APIs, including request digests and chain checks |
+
+These functions in the original namespaces also use the verifier's `Bounds` contract.
+
+| Namespace | Additional exports |
+| --- | --- |
+| `detachedArtifact` | `artifactDigestInit`, `artifactDigestUpdate`, `artifactDigestFinal`, `decodeProof`, `checkEnvelope`, `verifyHolder`, `checkRequest`, `classifyRequest`, `consumptionRecord`, `ingestionReferenceDigest`, `recoveryFingerprint`, `recoveryFingerprintForFacts` |
+| `permissionAnswer` | `decodeProof`, `checkEnvelope` |
+| `delegation` | `decodeGrant`, `checkChain`, `checkEnvelope`, `withdrawalContent` |
+| `budgetWindow` | `attestationSigningInput`, `assembleCompact`, `verifySuccessor`, `equivocation` |
+
+Top-level helpers include `boundsNew`, `jsonDecode`, `strUtf8`, `utf8Str`, `base64urlEncode`,
+`base64urlDecode`, `publicKeyThumbprintRaw`, `verifyStrict`, and the major-1 `requestDigest`.
+Offline chain helpers are also available at the top level: `encodeOfflineConsumptionEntry`,
+`checkOfflineChain`, `countOfflineEntries`, `encodeOfflineAnchoredExport` and `verifyOfflineAnchoredExport`.
+The [verifier reference](https://www.npmjs.com/package/@bounded-authority-protocol/verifier)
+describes the input types and expected contexts.
+
+The approval profiles take raw canonical bytes and the caller's trusted credential or attestor.
 
 Await `approvalDocument.verifyAnswer(document, answer, expected)`. Use the returned choice
 and bindings in the service's own grant issuance policy. The
@@ -74,12 +109,13 @@ the trusted historical Ed25519 public key and key window, expected issuer, audie
 unit, raw grant digest, sequence floor, maximum age, current timestamp, and optional bounds.
 It returns `verification: "signature_and_window"` and `trust: "not_evaluated"`. Use named field
 access for facts and decoded values. Headroom computes `allot - draw` for a complete facts value and
-an in-range draw. The budget-window surface performs no signing or draw-state updates.
+an in-range draw. The host owns draw-state updates.
 
-Failures return `{ ok: false }`. Headroom uses `{ ok: false, error: "exceeded" }`.
-Success returns `{ ok: true, value }`. Assembly uses the exact supplied 64-byte signature and
-verifies it against the snapshotted caller public key under BAP rule S1. A signing input's
-`message` getter returns a copy. Pass the original signing input object back for assembly.
+The original functions return `{ ok: true, value }` or `{ ok: false }`. Headroom uses
+`{ ok: false, error: "exceeded" }`. Detached artifact, permission answer, and delegation assembly
+verify the exact supplied 64-byte signature against the public key captured during preparation
+under BAP rule S1. Their signing inputs expose a `message` getter that returns a copy. Pass the
+original signing input object back for assembly.
 
 ## Caller-owned WebCrypto signing
 
@@ -103,7 +139,10 @@ async function produceArtifactProof(signingKey, proofFields, argumentsJson) {
 ## Conformance
 
 `npm test` checks the bundle and notices emitted by `npm ci`, rebuilds them to compare bytes, and
-runs both crypto backends against the repository's pinned profile indexes. The tagged checkout
+runs the repository's pinned profile indexes through the module build on the Node and portable
+backends and through the standalone portable bundle. Signed bundle tests cover offline grants,
+budget assertions, session bounds, responses, query projections, tool calls, holder admissions,
+consumption records and evidence archive witness receipts. The tagged checkout
 includes the [DetachedArtifact vectors](../../priv/conformance/application-profiles/detached-artifact/index.json)
 and [detached-artifact digest vectors](../../priv/conformance/application-profiles/detached-artifact-digests/index.json).
 The [holder admission corpus](../../priv/conformance/application-profiles/holder-admission/index.json)

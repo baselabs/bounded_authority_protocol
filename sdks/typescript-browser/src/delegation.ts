@@ -1,15 +1,13 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import {
-  base64urlEncode, jcsEncode, publicKeyThumbprintRaw, strUtf8, utf8Str, v2,
-  type Bounds, type Result, type Tagged,
+  base64urlDecode, base64urlEncode, delegation as verifier, jsonDecode, publicKeyThumbprintRaw,
+  utf8Str, v2, type Bounds, type Result, type Tagged,
 } from "@bounded-authority-protocol/verifier";
-import { assemble, holderCompact, prepare, publicJwk, type SigningInput } from "./signing.js";
-import {
-  array, attempt, b64, bounds, bytes, closed, digest, equalBytes, grantDigest, int,
-  members, number, obj, readSegment, require, scan, shape, str, string, unwrap, type Limits,
-} from "./wire.js";
+import { assemble, captureKey, prepare, type SigningInput } from "./signing.js";
+import { attempt, bounds, limit, require, shape, unwrap, type Limits } from "./wire.js";
 
 const PROFILE = "ba+cap-delegated";
-const GRANT_FIELDS = ["aud", "cnf", "exp", "iat", "iss", "jti", "nbf", "operations", "v"];
 
 /** The child always has zero remaining delegation depth. Its parent is an ordinary v2 grant. */
 export interface Grant extends Omit<v2.GrantProducer, "keyId" | "holderThumbprint"> {
@@ -18,11 +16,23 @@ export interface Grant extends Omit<v2.GrantProducer, "keyId" | "holderThumbprin
   readonly holderThumbprint: Uint8Array;
 }
 
-function operations(payload: ReadonlyMap<string, Tagged>): Map<string, readonly Tagged[]> {
-  return new Map(array(payload.get("operations")).map((operation) => {
-    const fields = members(operation);
-    return [string(fields.get("name")), array(fields.get("selectors"))];
+// The verifier exposes decoded claims but no public pre-signing attenuation check or raw
+// selector tuples. The complete tuples matter, including inert fields of an "all" selector.
+function operations(payloadSegment: Uint8Array, b: Bounds): Map<string, readonly Tagged[]> {
+  const payload = jsonDecode(base64urlDecode(payloadSegment, limit(b, "decoded_segment_bytes")), b);
+  require(payload.t === "object");
+  const operations = payload.v.get("operations");
+  require(operations?.t === "array");
+  return new Map(operations.v.map((entry) => {
+    require(entry.t === "object");
+    const name = entry.v.get("name"), selectors = entry.v.get("selectors");
+    require(name?.t === "string" && selectors?.t === "array");
+    return [utf8Str(name.v), selectors.v];
   }));
+}
+
+function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, index) => byte === right[index]);
 }
 
 // The major-2 decoder validates each tuple. Attenuation compares complete typed tuple
@@ -41,84 +51,39 @@ function sameValue(left: Tagged, right: Tagged | undefined): boolean {
   }
 }
 
-function contained(parent: ReadonlyMap<string, Tagged>, child: ReadonlyMap<string, Tagged>): void {
-  const permitted = operations(parent);
-  for (const [name, selectors] of operations(child)) {
-    const required = permitted.get(name);
-    require(required && required.every((selector) =>
-      selectors.some((candidate) => sameValue(selector, candidate))));
-  }
-}
-
-function ordinaryHeader(key: Uint8Array, b: Bounds): Uint8Array {
-  return base64urlEncode(jcsEncode(obj({
-    alg: str("EdDSA"), kid: str(b64(publicKeyThumbprintRaw(key))), typ: str("ba+cap"),
-  }), b));
-}
-
-export function parseLink(compact: Uint8Array, b: Bounds) {
-  const parsed = holderCompact(compact, PROFILE, b);
-  closed(parsed.payload, [...GRANT_FIELDS, "ba_dlg", "ba_depth"]);
-  require(number(parsed.payload.get("ba_depth")) === 0);
-  const parentDigest = digest(parsed.payload.get("ba_dlg"), b, true);
-  const grant = new Map(parsed.payload);
-  grant.delete("ba_dlg");
-  grant.delete("ba_depth");
-
-  // Reuse the major-2 decoder on the inherited claims. Never verify this synthetic frame.
-  const header = ordinaryHeader(parsed.publicKey, b);
-  const payload = base64urlEncode(jcsEncode({ t: "object", v: grant }, b));
-  const ordinary = strUtf8(utf8Str(header) + "." + utf8Str(payload) + "." + b64(parsed.signature));
-  return { ...parsed, parentDigest, grant: unwrap(v2.decodeGrant(ordinary, b)) };
-}
-
-function checkLink(compact: Uint8Array, parent: Uint8Array, b: Bounds): void {
-  const link = parseLink(compact, b);
-  const source = unwrap(v2.decodeGrant(parent, b));
-  require(equalBytes(link.parentDigest, grantDigest(parent, b)) &&
-    equalBytes(publicKeyThumbprintRaw(link.publicKey), source.holderThumbprint) &&
-    link.grant.issuer === source.issuer &&
-    link.grant.notBefore >= source.notBefore && link.grant.expiresAt <= source.expiresAt &&
-    link.grant.audiences.every((audience) => source.audiences.includes(audience)));
-  const [, payload] = scan(parent, b);
-  contained(members(readSegment(payload, b, false)), link.payload);
-}
-
-export function grantSigningInput(
-  grant: Grant,
-  limits?: Limits,
-): Result<SigningInput<typeof PROFILE>> {
+export function grantSigningInput(grant: Grant, limits?: Limits): Result<SigningInput<typeof PROFILE>> {
   return attempt(() => {
     shape(grant, ["parentCompact", "signerPublicKey", "issuer", "grantId", "audiences",
       "issuedAt", "notBefore", "expiresAt", "holderThumbprint", "operations"]);
     const b = bounds(limits);
-    scan(grant.parentCompact, b);
-    const parent = Uint8Array.from(grant.parentCompact);
-    bytes(grant.signerPublicKey, 32);
-    bytes(grant.holderThumbprint, 32);
-    const key = Uint8Array.from(grant.signerPublicKey);
-    const jwk = publicJwk(key, b);
-    const thumbprint = publicKeyThumbprintRaw(key);
-    const source = unwrap(v2.grantSigningInput({
-      keyId: b64(thumbprint),
-      issuer: grant.issuer,
-      grantId: grant.grantId,
-      audiences: grant.audiences,
-      issuedAt: grant.issuedAt,
-      notBefore: grant.notBefore,
-      expiresAt: grant.expiresAt,
-      holderThumbprint: b64(grant.holderThumbprint),
-      operations: grant.operations,
+    const { parentCompact, signerPublicKey, holderThumbprint, ...fields } = grant;
+    require(parentCompact instanceof Uint8Array && parentCompact.length <= limit(b, "compact_bytes"));
+    const parent = Uint8Array.from(parentCompact);
+    const source = unwrap(v2.decodeGrant(parent, b));
+    const key = captureKey(signerPublicKey);
+    require(holderThumbprint instanceof Uint8Array && holderThumbprint.length === 32);
+    const child = unwrap(verifier.grantSigningInput({
+      ...fields, parentCompact: parent, signerPublicKey: key,
+      holderThumbprint: utf8Str(base64urlEncode(holderThumbprint)), depth: 0, offline: null,
     }, b));
-    const payload = new Map(members(readSegment(source.payloadSegment, b)));
-    payload.set("ba_dlg", str(b64(grantDigest(parent, b))));
-    payload.set("ba_depth", int(0));
-    return prepare(PROFILE, obj({ alg: str("EdDSA"), jwk, typ: str(PROFILE) }), {
-      t: "object", v: payload,
-    }, key, b, (compact) => checkLink(compact, parent, b));
+    require(equalBytes(publicKeyThumbprintRaw(key), source.holderThumbprint) &&
+      fields.issuer === source.issuer &&
+      fields.notBefore >= source.notBefore && fields.expiresAt <= source.expiresAt &&
+      fields.audiences.every((audience) => source.audiences.includes(audience)));
+
+    const start = parent.indexOf(46) + 1;
+    const permitted = operations(parent.subarray(start, parent.indexOf(46, start)), b);
+    for (const [name, selectors] of operations(child.payloadSegment, b)) {
+      const required = permitted.get(name);
+      require(required && required.every((selector) =>
+        selectors.some((candidate) => sameValue(selector, candidate))));
+    }
+    return prepare(PROFILE, child, key, b);
   });
 }
 
 export function assembleCompact(input: SigningInput<typeof PROFILE>, signature: Uint8Array): Result<Uint8Array> {
-  return attempt(() => assemble(PROFILE, input, signature));
+  return assemble(PROFILE, verifier.assembleCompact, input, signature);
 }
+
+export const { checkChain, checkEnvelope, decodeGrant, withdrawalContent } = verifier;

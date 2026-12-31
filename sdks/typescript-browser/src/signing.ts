@@ -1,11 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import {
-  base64urlEncode, jcsEncode, jsonDecode, jwkDecodePublic, jwkEncodePublic,
-  strUtf8, utf8Str, verifyStrict, type Bounds, type Tagged,
+  verifyStrict, type Bounds, type Result, type SigningInput as VerifierSigningInput,
 } from "@bounded-authority-protocol/verifier";
-import { bytes, closed, limit, readCompact, require, string } from "./wire.js";
+import { attempt, limit, require, unwrap } from "./wire.js";
 
 type Profile = "ba+artifact-proof" | "ba+permission-answer-proof" | "ba+cap-delegated";
-type Check = (compact: Uint8Array) => void;
+type Assembler = (input: VerifierSigningInput, signature: Uint8Array, bounds: Bounds) => Result<Uint8Array>;
 const prepareToken = Symbol();
 
 /** The caller can read a copy of the bytes or pass this opaque value back to its profile. */
@@ -14,18 +15,29 @@ export interface SigningInput<P extends Profile> {
   readonly message: Uint8Array;
 }
 
+export function signingMessage(input: VerifierSigningInput): Uint8Array {
+  const { protectedSegment, payloadSegment } = input;
+  const message = new Uint8Array(protectedSegment.length + 1 + payloadSegment.length);
+  message.set(protectedSegment);
+  message[protectedSegment.length] = 46;
+  message.set(payloadSegment, protectedSegment.length + 1);
+  return message;
+}
+
 class Prepared<P extends Profile> implements SigningInput<P> {
   readonly #profile: P;
   readonly #message: Uint8Array;
   readonly #key: Uint8Array;
-  readonly #check: Check;
+  readonly #input: VerifierSigningInput;
+  readonly #bounds: Bounds;
 
-  constructor(token: symbol, profile: P, message: Uint8Array, key: Uint8Array, check: Check) {
+  constructor(token: symbol, profile: P, input: VerifierSigningInput, key: Uint8Array, bounds: Bounds) {
     require(token === prepareToken);
     this.#profile = profile;
-    this.#message = message;
+    this.#message = signingMessage(input);
     this.#key = key;
-    this.#check = check;
+    this.#input = input;
+    this.#bounds = bounds;
     Object.freeze(this);
   }
 
@@ -38,71 +50,30 @@ class Prepared<P extends Profile> implements SigningInput<P> {
   }
 
   static assemble<P extends Profile>(
-    profile: P,
-    input: SigningInput<P>,
-    signature: Uint8Array,
-  ): Uint8Array {
-    require(input instanceof Prepared && input.#profile === profile);
-    bytes(signature, 64);
-    const snapshot = Uint8Array.from(signature);
-    // verifyStrict applies S1 before entering its selected backend.
-    require(verifyStrict(input.#message, snapshot, input.#key));
-    const compact = appendSignature(input.#message, snapshot);
-    input.#check(compact);
-    return compact;
+    profile: P, assembler: Assembler, input: SigningInput<P>, signature: Uint8Array,
+  ): Result<Uint8Array> {
+    return attempt(() => {
+      require(input instanceof Prepared && input.#profile === profile);
+      require(signature instanceof Uint8Array && signature.length === 64);
+      const snapshot = Uint8Array.from(signature);
+      // The verifier's assembly checks encoding. This API also authenticates the signature.
+      require(verifyStrict(input.#message, snapshot, input.#key));
+      return unwrap(assembler(input.#input, snapshot, input.#bounds));
+    });
   }
 }
 
-function appendSignature(message: Uint8Array, signature: Uint8Array): Uint8Array {
-  const segment = base64urlEncode(signature);
-  const compact = new Uint8Array(message.length + 1 + segment.length);
-  compact.set(message);
-  compact[message.length] = 46;
-  compact.set(segment, message.length + 1);
-  return compact;
-}
-
-export function publicJwk(key: Uint8Array, bounds: Bounds): Tagged {
-  return jsonDecode(jwkEncodePublic(key, bounds), bounds);
-}
-
-export function holderCompact(compact: Uint8Array, profile: Profile, bounds: Bounds, canonical = true) {
-  const parsed = readCompact(compact, bounds, canonical);
-  closed(parsed.header, ["alg", "jwk", "typ"]);
-  require(string(parsed.header.get("alg")) === "EdDSA" &&
-    string(parsed.header.get("typ")) === profile);
-  const jwk = parsed.header.get("jwk");
-  require(jwk?.t === "object");
-  const publicKey = jwkDecodePublic(jcsEncode(jwk, bounds), bounds);
-  require(publicKey.ok);
-  return { ...parsed, publicKey: publicKey.value };
+export function captureKey(key: Uint8Array): Uint8Array {
+  require(key instanceof Uint8Array && key.length === 32);
+  return Uint8Array.from(key);
 }
 
 export function prepare<P extends Profile>(
-  profile: P,
-  header: Tagged,
-  payload: Tagged,
-  key: Uint8Array,
-  bounds: Bounds,
-  check: Check,
+  profile: P, input: VerifierSigningInput, key: Uint8Array, bounds: Bounds,
 ): SigningInput<P> {
-  const encode = (value: Tagged) => {
-    const raw = jcsEncode(value, bounds);
-    require(raw.length <= limit(bounds, "decoded_segment_bytes"));
-    const segment = base64urlEncode(raw);
-    require(segment.length <= limit(bounds, "encoded_segment_bytes"));
-    return utf8Str(segment);
-  };
-  const message = strUtf8(encode(header) + "." + encode(payload));
-  // The zero placeholder is parsed for structure and bounds only. It is never returned or signed.
-  check(appendSignature(message, new Uint8Array(64)));
-  return new Prepared(prepareToken, profile, message, key, check);
+  // The compact must be able to carry the full signature under these bounds.
+  require(limit(bounds, "decoded_segment_bytes") >= 64);
+  return new Prepared(prepareToken, profile, input, key, bounds);
 }
 
-export function assemble<P extends Profile>(
-  profile: P,
-  input: SigningInput<P>,
-  signature: Uint8Array,
-): Uint8Array {
-  return Prepared.assemble(profile, input, signature);
-}
+export const assemble = Prepared.assemble;
