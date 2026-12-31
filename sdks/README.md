@@ -35,9 +35,10 @@ An SDK publishes only from its own repository. A
   later; standard library only (`crypto/ed25519`, `crypto/ecdsa`, `crypto/elliptic`,
   `crypto/sha256`, `crypto/subtle`, `math/big`). See the
   [deployment notes](../documentation/how-to/go-sdk.md).
-- **[`typescript-browser/`](typescript-browser/)**: an ES module that prepares and checks
-  detached-artifact proofs, permission answers, delegated grants, budget windows, and approval
-  documents in a web page. Build it from source.
+- **[`typescript-browser/`](typescript-browser/)**: an ES module built on the npm
+  verifier that prepares and checks BAP artifacts in a web page. It covers detached artifacts, tool
+  calls, query projection, permission answers, approval documents, delegated and offline grants,
+  budgets, session bounds, signed responses, and evidence archives. Build it from source.
 
 The Python, Rust, and Go packages are pure verification libraries: no I/O, clock, randomness, or
 network. Their verification functions return facts or a single value-free rejection, never an
