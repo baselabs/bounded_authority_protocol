@@ -1244,7 +1244,9 @@ _P = ParamSpec("_P")
 
 
 @overload
-def _closed_shape(fn: Callable[_P, Result[_T]]) -> Callable[_P, Result[_T]]: ...
+def _closed_shape(
+    fn: Callable[_P, Result[_T]], *, native: bool = False
+) -> Callable[_P, Result[_T]]: ...
 
 
 @overload

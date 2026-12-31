@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import cast
 
 from . import _tool_call_schema as schema
 from . import detached_artifact, v2
@@ -239,11 +238,8 @@ def prepare_tool_call(
         # The existing canonical REQUEST material owner validates typed-projection bounds.
         # It performs no request hash. All refusals above and here precede artifact hashing.
         _request_jcs(operation, arguments, b)
-        digest = cast(
-            bytes,
-            v2._require_ok(
-                detached_artifact.artifact_digest(canonical, b), "tool-call: artifact digest"
-            ),
+        digest = v2._require_ok(
+            detached_artifact.artifact_digest(canonical, b), "tool-call: artifact digest"
         )
         return PreparedToolCall(
             artifact=canonical,

@@ -373,9 +373,7 @@ def verify_budget_window(
         if seq < expected.min_seq:
             _fail("budget window: sequence floor")
         fingerprint = _unwrap(thumbprint_raw(_unwrap(jwk_from_public_key(key.public_key))))
-        public = _import_public_key(
-            key.public_key, _unwrap(utf8_str(_unwrap(base64url_encode(fingerprint))))
-        )
+        public = _import_public_key(key.public_key)
         if not _ed25519_verify(segments.signing_input, segments.signature, public):
             _fail("budget window: signature")
         return BudgetWindowFacts(

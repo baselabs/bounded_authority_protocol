@@ -3515,11 +3515,8 @@ def count_offline_entries(
             object_version=archived.version,
             bounds=b,
         )
-        return cast(
-            tuple[AnchoredExportFacts, int],
-            _require_ok(
-                verify_offline_anchored_export(archived, key_chain, expected), "offline archive"
-            ),
+        return _require_ok(
+            verify_offline_anchored_export(archived, key_chain, expected), "offline archive"
         )
 
     return _trying(body)

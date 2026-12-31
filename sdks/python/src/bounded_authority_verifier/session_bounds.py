@@ -873,7 +873,7 @@ def _historical(key: HistoricalPublicKey, b: Bounds) -> None:
 
 def _signature(parsed: CompactSegments, key: HistoricalPublicKey) -> bytes:
     fingerprint = _unwrap(thumbprint_raw(_unwrap(jwk_from_public_key(key.public_key))))
-    imported = _import_public_key(key.public_key, _b64(fingerprint))
+    imported = _import_public_key(key.public_key)
     _require(_ed25519_verify(parsed.signing_input, parsed.signature, imported))
     return fingerprint
 
@@ -974,25 +974,22 @@ def session_proof_signing_input(
         _text(value.nonce, _unwrap(bounds_resolve(b, "nonce_bytes")))
         _unwrap(v2.decode_grant(value.grant_compact, b))
         args = _unwrap(session_arguments(value.intent, b))
-        return cast(
-            SigningInput,
-            _unwrap(
-                v2.proof_signing_input(
-                    v2.ProofProducer(
-                        holder_public_key=value.holder_public_key,
-                        proof_id=value.proof_id,
-                        method="POST",
-                        target_uri=value.target_uri,
-                        issued_at=value.issued_at,
-                        invocation_id=value.invocation_id,
-                        operation=OPERATION,
-                        grant_compact=value.grant_compact,
-                        cast_arguments=args,
-                        nonce=value.nonce,
-                    ),
-                    b,
-                )
-            ),
+        return _unwrap(
+            v2.proof_signing_input(
+                v2.ProofProducer(
+                    holder_public_key=value.holder_public_key,
+                    proof_id=value.proof_id,
+                    method="POST",
+                    target_uri=value.target_uri,
+                    issued_at=value.issued_at,
+                    invocation_id=value.invocation_id,
+                    operation=OPERATION,
+                    grant_compact=value.grant_compact,
+                    cast_arguments=args,
+                    nonce=value.nonce,
+                ),
+                b,
+            )
         )
 
     return _trying(body)
@@ -1028,6 +1025,6 @@ def check_session_proof(
             v2.NonceRequired(statement.nonce),
             b,
         )
-        return cast(EnvelopeFacts, _unwrap(v2.check_envelope(grant, proof, context)))
+        return _unwrap(v2.check_envelope(grant, proof, context))
 
     return _trying(body)

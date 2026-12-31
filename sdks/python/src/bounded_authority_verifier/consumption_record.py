@@ -117,7 +117,7 @@ def __digest(raw: bytes, b: Bounds) -> bytes:
     _require(result.is_ok)
     if not isinstance(result, Ok):
         _fail()
-    return cast(bytes, result.value)
+    return result.value
 
 
 @v2._closed_shape

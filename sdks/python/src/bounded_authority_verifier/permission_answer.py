@@ -202,12 +202,9 @@ def assemble_compact(
 
     def body() -> bytes:
         _closed(signing_input)
-        return cast(
-            bytes,
-            v2._require_ok(
-                v2._assemble_compact_for(signing_input, signature, bounds, "permission_answer"),
-                "permission answer: assembly",
-            ),
+        return v2._require_ok(
+            v2._assemble_compact_for(signing_input, signature, bounds, "permission_answer"),
+            "permission answer: assembly",
         )
 
     return v2._trying(body)

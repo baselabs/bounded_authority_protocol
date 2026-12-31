@@ -209,14 +209,7 @@ def _key(keys: tuple[HistoricalPublicKey, ...], kid: str) -> HistoricalPublicKey
 
 
 def _signature(seg: CompactSegments, key: HistoricalPublicKey) -> None:
-    fingerprint = _unwrap(thumbprint_raw(_unwrap(jwk_from_public_key(key.public_key))))
-    _require(
-        _ed25519_verify(
-            seg.signing_input,
-            seg.signature,
-            _import_public_key(key.public_key, _unwrap(base64url_encode(fingerprint)).decode()),
-        )
-    )
+    _require(_ed25519_verify(seg.signing_input, seg.signature, _import_public_key(key.public_key)))
 
 
 def _root(compact: bytes, b: Bounds) -> GrantDecoded:

@@ -458,9 +458,7 @@ def verify_response(
         if responder.valid_before is not None and iat >= responder.valid_before:
             _fail("signed response: key window end")
         fingerprint = _unwrap(thumbprint_raw(_unwrap(jwk_from_public_key(responder.public_key))))
-        key = _import_public_key(
-            responder.public_key, _unwrap(utf8_str(_unwrap(base64url_encode(fingerprint))))
-        )
+        key = _import_public_key(responder.public_key)
         if not _ed25519_verify(segments.signing_input, segments.signature, key):
             _fail("signed response: signature")
         asserted_body = _json_digest(payload.v.get("body_digest"))

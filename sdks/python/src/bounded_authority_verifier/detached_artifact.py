@@ -139,7 +139,7 @@ def artifact_digest(artifact: bytes, bounds: Bounds | None = None) -> Result[byt
             _fail("artifact digest: nonempty byte bound")
         digester = ArtifactDigester(b)
         v2._require_ok(digester.update(artifact), "artifact digest: update")
-        return cast(bytes, v2._require_ok(digester.digest(), "artifact digest: final"))
+        return v2._require_ok(digester.digest(), "artifact digest: final")
 
     return v2._trying(body)
 

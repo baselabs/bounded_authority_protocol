@@ -312,18 +312,7 @@ def withdrawal_content(
 
 def _signature(wire: bytes, key: bytes, b: Bounds) -> None:
     s = _parse_compact(wire, b)
-    _require(
-        _ed25519_verify(
-            s.signing_input,
-            s.signature,
-            _import_public_key(
-                key,
-                _unwrap(
-                    base64url_encode(_unwrap(thumbprint_raw(_unwrap(jwk_from_public_key(key)))))
-                ).decode(),
-            ),
-        )
-    )
+    _require(_ed25519_verify(s.signing_input, s.signature, _import_public_key(key)))
 
 
 def _root(wire: bytes, b: Bounds) -> tuple[GrantDecoded, offline_grant.Limits | None]:
@@ -389,11 +378,10 @@ def check_chain(chain: Chain, e: Expected) -> Result[ChainFacts]:
         )
         ctx = v2.ExpectedGrant(e.issuer, parent.audiences[0], e.evaluation_time, e.clock_skew, b)
         trusted = v2.TrustedIssuer(rootkey.key_id, rootkey.public_key)
-        _unwrap(
-            v2.verify_grant(root, trusted, ctx)
-            if limits is None
-            else offline_grant.verify_grant(root, trusted, ctx)
-        )
+        if limits is None:
+            _unwrap(v2.verify_grant(root, trusted, ctx))
+        else:
+            _unwrap(offline_grant.verify_grant(root, trusted, ctx))
         fresh = min(e.max_withdrawal_age, limits.freshness) if limits else e.max_withdrawal_age
         parentwire = root
         depth = e.max_depth
