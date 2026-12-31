@@ -275,4 +275,4 @@ refused: case, revision, slot, role, action, person, requester, initiator, effec
 declared effect absence, grant, nonce, context member, key, retired key, not yet valid key and
 missing credential.
 
-The [CDDL](cddl/bap-approval-document.cddl) describes shapes and is informative.
+The [CDDL](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/cddl/bap-approval-document.cddl) describes shapes and is informative.

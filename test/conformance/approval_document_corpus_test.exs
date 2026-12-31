@@ -144,7 +144,12 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
     assert [[module], [service_state], [prepare], [software_passkey], [verify], [issue]] = blocks
     assert service_state =~ "ceremony = %{"
     assert software_passkey =~ "browser_assertion = %{"
-    code = Enum.join([module, prepare, verify, issue], "\n")
+    # DocsSamplesTest defines the guide's own module in the same VM, so use another name here.
+    code =
+      [module, prepare, verify, issue]
+      |> Enum.join("\n")
+      |> String.replace("PasskeyGrant", "CorpusPasskeyGrant")
+
     {3, binding} = Code.eval_string(code, variables, file: path)
     compact = binding[:compact_grant]
 

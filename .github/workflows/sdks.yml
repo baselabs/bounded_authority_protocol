@@ -22,7 +22,7 @@ jobs:
   sdks-conformance:
     name: Cross-language SDK conformance (Python)
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor: green 96s + 204s margin, run 46687727410.
+    timeout-minutes: 10 # Green 276s + 324s margin, run 52927434413.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,7 +99,7 @@ jobs:
   python-compatibility:
     name: Python compatibility (lane ${{ matrix.lane }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # 5-minute floor: lane 0 58s + 242s (46866851908), lane 1 64s + 236s (46687727410).
+    timeout-minutes: 10 # Lane 0 226s + 374s, lane 1 257s + 343s, run 52927434413.
     strategy:
       matrix:
         lane: [0, 1]
@@ -136,7 +136,7 @@ jobs:
   rust-conformance:
     name: Cross-language SDK conformance (Rust MSRV 1.88)
     runs-on: ubuntu-24.04
-    timeout-minutes: 8 # Slowest green 325s + 155s margin, run 46866851908.
+    timeout-minutes: 15 # Provisional for the added steps; 480s was not enough in run 52927434413.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

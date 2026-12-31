@@ -126,7 +126,7 @@ defmodule BoundedAuthorityProtocol.ReleaseCandidateCheck do
   # state, and generated output. What remains is exactly the source a reproducible build
   # starts from: lib, priv, docs, scripts, tools, mix.exs, mix.lock, and the metadata/docs.
   @copy_excludes ~w(deps .git .zcode artifacts cover doc graphify-out
-                    bounded_authority_conformance conformance compliance erl_crash.dump)
+                    bounded_authority_conformance compliance erl_crash.dump)
 
   defp copy_source_tree!(source, dest) do
     File.mkdir_p!(dest)
