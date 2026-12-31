@@ -271,7 +271,7 @@ def _limits(value: Bounds | None) -> Bounds:
 
 def _record(value: Any, cls: type[Any]) -> None:
     _require(type(value) is cls)
-    members: dict[str, object] = vars(value)
+    members = cast(dict[str, object], vars(value))
     _require(set(members) == {f.name for f in fields(cls)})
 
 
