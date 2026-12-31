@@ -105,8 +105,8 @@ SIGNED_RESPONSE_MUTATIONS = [
         "if False:",
     ),
     ("sr-status-range", "if not 200 <= value <= 599:", "if False:"),
-    ("sr-provenance-count", "if len(tokens) > PROVENANCE_TOKENS:", "if False:"),
-    ("sr-provenance-unique", "if len(set(tokens)) != len(tokens):", "if False:"),
+    ("sr-provenance-count", "if len(items) > PROVENANCE_TOKENS:", "if False:"),
+    ("sr-provenance-unique", "if len(set(accepted)) != len(accepted):", "if False:"),
     (
         "sr-canonical",
         "if not _bytes_equal(_unwrap(jcs_encode(value, bounds)), segments.payload_bytes):",

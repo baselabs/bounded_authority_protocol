@@ -199,7 +199,7 @@ MUTATIONS = [
     (
         "artifact_bounds",
         "binding",
-        '                detached_artifact.artifact_digest(canonical, b), "tool-call: artifact digest"',
+        '            detached_artifact.artifact_digest(canonical, b), "tool-call: artifact digest"',
         '                detached_artifact.artifact_digest(canonical, MAXIMUM_BOUNDS), "tool-call: artifact digest"',
     ),
     (
