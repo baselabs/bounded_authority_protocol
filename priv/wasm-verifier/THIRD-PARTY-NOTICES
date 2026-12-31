@@ -1,7 +1,7 @@
 Third-party notices for bounded_authority_verifier.wasm
 
 Module SHA-256: 944ed0509e05c6a77f03ab0a1aa09d0fd12be8a509c3258dbfcf2af0a4c09fe7
-Complete release record SHA-256: 2b269b09ee0395e206d77873117296022f2e2f3e113d1f5ff941d307d5588a6b
+Complete release record SHA-256: 77370517f9c15d73a280b69f80b3a9f8ce1a3fddc0cc2e485f846ae0ac5a5af1
 
 Scope: resolved normal Cargo guest dependency closure. Surviving LTO instructions are not separately measured. The Rust library component retains the compiler-provided library notice set; its exact linked archive members are not measured.
 
