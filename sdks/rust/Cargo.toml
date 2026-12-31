@@ -14,7 +14,7 @@ keywords = ["authentication", "authorization", "dpop", "ed25519", "security"]
 categories = ["cryptography", "authentication"]
 
 [dependencies]
-crypto-bigint = { version = "=0.7.11", default-features = false }
+crypto-bigint = { version = "=0.7.12", default-features = false }
 ed25519-dalek = { version = "3.0", default-features = false }
 # The v3 ES256 backend (contract-major 3, `BAP3-ES256-SHA256`): ECDSA over
 # NIST P-256 with SHA-256, verify-only. `default-features = false` matches the
