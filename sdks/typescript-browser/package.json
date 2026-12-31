@@ -25,7 +25,7 @@
     "test": "node --test test/bundle.test.mjs && npm run build && node --test test/profiles.test.mjs test/approval-document.test.mjs && node --conditions=bap-portable --test test/profiles.test.mjs test/approval-document.test.mjs"
   },
   "dependencies": {
-    "@bounded-authority-protocol/verifier": "2.1.0"
+    "@bounded-authority-protocol/verifier": "3.0.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
