@@ -15,6 +15,11 @@ All notable changes to `bounded_authority_protocol` are documented here.
 - Browser package 0.2.0 uses TypeScript verifier 3.1.0 for its existing profile APIs. Existing
   callers can keep using tighten-only limits records and browser signing inputs.
 
+### Fixed
+
+- Python selector matching handles deeply nested valid `one_of` candidates in all three
+  contract majors while preserving the distinction between integers and floats.
+
 ## [2.1.0] (2026-12-31)
 
 This release adds profiles for files, tool calls, agent sessions, delegation, offline use, budgets,

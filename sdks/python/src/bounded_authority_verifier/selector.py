@@ -228,11 +228,12 @@ def selector_matches(sel: Selector, cast_arguments: Tagged) -> Result[bool]:
         target = _traverse_path(cast_arguments, sel.path)
         if target is None:
             return Ok(False)
-        target_id = _unwrap(semantic_identity(target))
+        # Normalization produces concrete tagged dataclasses with plain tuples and dicts.
+        # Dataclass equality requires the same class at every node, and dict equality
+        # compares members by name. This comparison stays within the original tree bounds.
         if isinstance(sel, SelEquals):
-            return Ok(_unwrap(semantic_identity(sel.value)) == target_id)
-        # one_of
-        return Ok(any(_unwrap(semantic_identity(v)) == target_id for v in sel.values))
+            return Ok(sel.value == target)
+        return Ok(any(value == target for value in sel.values))
     except InvalidError:
         return err()
 

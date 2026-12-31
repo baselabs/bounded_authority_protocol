@@ -82,6 +82,24 @@ def test_selector_matches_returns_result() -> None:
     assert bap.selector_matches(selector.value, bap.JNull()) == bap.Ok(True)
 
 
+@pytest.mark.parametrize("major", [bap, v2, v3], ids=("v1", "v2", "v3"))
+def test_one_of_compares_deep_candidates_without_reencoding(major) -> None:
+    args = bap.json_decode(b'{"x":{"ratio":1.0,"count":2}}')
+    assert isinstance(args, bap.Ok)
+    deep = b"[" * 17 + b"0" + b"]" * 17
+    for candidate, expected in [
+        (b'{"count":2,"ratio":1.0}', True),
+        (b'{"count":2,"ratio":1}', False),
+    ]:
+        parsed = bap.json_decode(
+            b'{"kind":"one_of","path":["x"],"values":[' + deep + b"," + candidate + b"]}"
+        )
+        assert isinstance(parsed, bap.Ok)
+        selector = major.parse_selector(parsed.value)
+        assert isinstance(selector, bap.Ok)
+        assert major.selector_matches(selector.value, args.value) == bap.Ok(expected)
+
+
 @pytest.mark.parametrize("limit", [True, -1, "small"])
 def test_base64url_rejects_invalid_limit(limit: object) -> None:
     assert isinstance(bap.base64url_decode(b"YQ", limit), bap.Err)  # type: ignore[arg-type]
