@@ -8,7 +8,7 @@ license = "Apache-2.0"
 
 [dependencies]
 bounded-authority-protocol = { path = "../.." }
-wasmtime = { version = "50.0", default-features = false, features = ["runtime", "cranelift", "std", "reexport-wasmparser"] }
+wasmtime = { version = "52.0", default-features = false, features = ["runtime", "cranelift", "std", "reexport-wasmparser"] }
 sha2 = "0.11"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
