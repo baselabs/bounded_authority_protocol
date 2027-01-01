@@ -112,7 +112,8 @@ def verify_answer(document: bytes, answer: bytes, expected: ExpectedAnswer) -> R
         _require(_digest(expected.terms_digest) == terms_digest)
         facts = approval._verify_decoded(document, decoded, answer, expected, b)
         values = {item.name: getattr(facts, item.name) for item in fields(facts)}
-        return AnswerFacts(**{**values, "version": 2}, terms_digest=terms_digest)
+        values["version"] = 2
+        return AnswerFacts(**values, terms_digest=terms_digest)
 
     return _trying(body)
 
