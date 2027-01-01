@@ -2,7 +2,11 @@
 
 All notable changes to `bounded_authority_protocol` are documented here.
 
-## [Unreleased]
+## [2.2.0] (2027-01-01)
+
+This release adds revision 2 of the approval document. Existing profiles, including approval document
+revision 1, keep their bytes, functions and verdicts. See
+[From 2.1 to 2.2](documentation/how-to/upgrading.md#from-21-to-22).
 
 ### Added
 

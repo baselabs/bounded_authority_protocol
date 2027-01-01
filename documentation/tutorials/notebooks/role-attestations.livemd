@@ -15,7 +15,7 @@ The host chooses the attestor it trusts and the role it requires. Attestation fa
 `trust: :not_evaluated`; they do not grant authority or reserve replay. Keys stay in memory,
 and this notebook starts no processes and creates no files.
 
-[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.1.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Frole-attestations.livemd).
+[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.2.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Frole-attestations.livemd).
 
 To verify how the holder key is held, continue with the [holder custody recipe](../../how-to/recipes.md#verify-a-holder-custody-attestation).
 
@@ -25,7 +25,7 @@ Install the exact published package. Fixed evaluation times keep the results rep
 only safe semantic values are persisted, never keys, signatures, tokens, or nonces.
 
 ```elixir
-Mix.install([{:bounded_authority_protocol, "== 2.1.0"}])
+Mix.install([{:bounded_authority_protocol, "== 2.2.0"}])
 ```
 
 <!-- livebook:{"output":true} -->

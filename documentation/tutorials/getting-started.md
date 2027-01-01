@@ -33,7 +33,7 @@ Mix prints the created files and `Your Mix project was created successfully.` Op
 
 ```elixir
 defp deps do
-  [{:bounded_authority_protocol, "~> 2.1"}]
+  [{:bounded_authority_protocol, "~> 2.2"}]
 end
 ```
 

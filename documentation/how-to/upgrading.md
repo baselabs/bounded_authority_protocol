@@ -8,11 +8,11 @@ supported release line and the [changelog](../../CHANGELOG.md) for release histo
 
 ```elixir
 defp deps do
-  [{:bounded_authority_protocol, "~> 2.1"}]
+  [{:bounded_authority_protocol, "~> 2.2"}]
 end
 ```
 
-`~> 2.1` admits every later 2.x release. Then run `mix deps.update bounded_authority_protocol` and
+`~> 2.2` admits every later 2.x release. Then run `mix deps.update bounded_authority_protocol` and
 the packaged corpora ([Recipes](recipes.md#run-every-packaged-corpus)).
 
 ## From 2.1 to 2.2

@@ -5,7 +5,7 @@ that embeds the verifier. For changes to existing integrations, see [Upgrading](
 
 | Dependency | Supported range | Floor | Reason |
 |---|---|---|---|
-| `bounded_authority_protocol` | `2.1.x` source release line | `2.1.0` | This line includes the current stable Elixir API and all supported wire profiles. |
+| `bounded_authority_protocol` | `2.2.x` source release line | `2.2.0` | This line includes the current stable Elixir API and all supported wire profiles. |
 | Elixir | `~> 1.18`; tested on 1.18, 1.19, and 1.20 | 1.18 | Mix enforces the requirement declared by the package. |
 | Erlang/OTP | 27, 28, and 29 | 27 | The verifier uses the standard library `:json` module. The source checkout checks these majors at config load. That check is outside the Hex archive, so set the floor in your application. |
 

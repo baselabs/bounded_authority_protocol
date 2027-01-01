@@ -35,7 +35,7 @@ revocation, prevents replay, and decides whether to act.
 
 ## Install
 
-Add `{:bounded_authority_protocol, "~> 2.1"}` to `deps/0` in `mix.exs`, then run:
+Add `{:bounded_authority_protocol, "~> 2.2"}` to `deps/0` in `mix.exs`, then run:
 
 ```sh
 mix deps.get
