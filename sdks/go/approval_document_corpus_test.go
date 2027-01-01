@@ -27,6 +27,7 @@ type approvalCorpusCase struct {
 	AnswerExpected json.RawMessage `json:"answer_expected"`
 	EffectExpected json.RawMessage `json:"statement_expected"`
 	Limits         map[string]int  `json:"limits"`
+	TermsDigest    string          `json:"terms_digest"`
 	Expected       struct {
 		Verdict         string `json:"verdict"`
 		GrantPayload    string `json:"grant_payload"`
@@ -39,6 +40,7 @@ type approvalCorpusCase struct {
 		ProfileDigest   string `json:"profile_digest"`
 		GrantDigest     string `json:"grant_digest"`
 		KeyID           string `json:"key_id"`
+		TermsDigest     string `json:"terms_digest"`
 		Facts           struct {
 			Digest         string `json:"digest"`
 			Action         string `json:"action"`
@@ -152,7 +154,8 @@ func TestApprovalDocumentCorpus(t *testing.T) {
 	}
 }
 
-func testApprovalAnswerCase(t *testing.T, c approvalCorpusCase, b Bounds) {
+func approvalCorpusExpectedAnswer(t *testing.T, raw json.RawMessage, b Bounds) ExpectedApprovalAnswer {
+	t.Helper()
 	var fields struct {
 		approvalCorpusChallenge
 		Context    ApprovalDocumentContext `json:"context"`
@@ -174,7 +177,7 @@ func testApprovalAnswerCase(t *testing.T, c approvalCorpusCase, b Bounds) {
 			} `json:"public_key"`
 		} `json:"credential"`
 	}
-	approvalCorpusJSON(t, c.AnswerExpected, &fields)
+	approvalCorpusJSON(t, raw, &fields)
 	expected := ExpectedApprovalAnswer{
 		Context: fields.Context, CaseID: fields.CaseID, Revision: fields.Revision,
 		Role: fields.Role, Slot: fields.Slot, Action: fields.Action, Person: fields.Person,
@@ -191,7 +194,11 @@ func testApprovalAnswerCase(t *testing.T, c approvalCorpusCase, b Bounds) {
 			},
 		}
 	}
+	return expected
+}
 
+func testApprovalAnswerCase(t *testing.T, c approvalCorpusCase, b Bounds) {
+	expected := approvalCorpusExpectedAnswer(t, c.AnswerExpected, b)
 	document, answer := approvalCorpusBytes(t, c.Document), approvalCorpusBytes(t, c.Answer)
 	facts, err := VerifyApprovalAnswer(document, answer, expected)
 	if !approvalCorpusVerdict(t, c.Expected.Verdict, err) {
@@ -215,27 +222,7 @@ func testApprovalAnswerCase(t *testing.T, c approvalCorpusCase, b Bounds) {
 func TestEffectStatementCorpus(t *testing.T) {
 	for _, c := range loadApprovalCorpus(t, "effect-statement") {
 		t.Run(c.ID, func(t *testing.T) {
-			var input struct {
-				DocumentDigest string `json:"document_digest"`
-				Issuer         string `json:"issuer"`
-				Audience       string `json:"audience"`
-				Purpose        string `json:"purpose"`
-				Time           int64  `json:"time"`
-				Attestor       struct {
-					KeyID       string `json:"key_id"`
-					PublicKey   string `json:"public_key"`
-					ValidFrom   int64  `json:"valid_from"`
-					ValidBefore int64  `json:"valid_before"`
-				} `json:"attestor"`
-			}
-			approvalCorpusJSON(t, c.EffectExpected, &input)
-			expected := ExpectedEffectStatement{
-				DocumentDigest: approvalCorpusBytes(t, input.DocumentDigest),
-				Issuer:         input.Issuer, Audience: input.Audience, Purpose: input.Purpose, Time: input.Time,
-				Attestor: HistoricalPublicKey{KeyID: input.Attestor.KeyID,
-					PublicKey: approvalCorpusBytes(t, input.Attestor.PublicKey),
-					ValidFrom: input.Attestor.ValidFrom, ValidBefore: input.Attestor.ValidBefore},
-			}
+			expected := approvalCorpusExpectedEffect(t, c.EffectExpected)
 			doc, content := approvalCorpusBytes(t, c.Document), approvalCorpusBytes(t, c.Content)
 			facts, err := VerifyEffectStatement(doc, c.Assertion, content, expected)
 			if !approvalCorpusVerdict(t, c.Expected.Verdict, err) {
@@ -267,6 +254,31 @@ func TestEffectStatementCorpus(t *testing.T) {
 				t.Fatal("effect grant digest differs")
 			}
 		})
+	}
+}
+
+func approvalCorpusExpectedEffect(t *testing.T, raw json.RawMessage) ExpectedEffectStatement {
+	t.Helper()
+	var input struct {
+		DocumentDigest string `json:"document_digest"`
+		Issuer         string `json:"issuer"`
+		Audience       string `json:"audience"`
+		Purpose        string `json:"purpose"`
+		Time           int64  `json:"time"`
+		Attestor       struct {
+			KeyID       string `json:"key_id"`
+			PublicKey   string `json:"public_key"`
+			ValidFrom   int64  `json:"valid_from"`
+			ValidBefore int64  `json:"valid_before"`
+		} `json:"attestor"`
+	}
+	approvalCorpusJSON(t, raw, &input)
+	return ExpectedEffectStatement{
+		DocumentDigest: approvalCorpusBytes(t, input.DocumentDigest),
+		Issuer:         input.Issuer, Audience: input.Audience, Purpose: input.Purpose, Time: input.Time,
+		Attestor: HistoricalPublicKey{KeyID: input.Attestor.KeyID,
+			PublicKey: approvalCorpusBytes(t, input.Attestor.PublicKey),
+			ValidFrom: input.Attestor.ValidFrom, ValidBefore: input.Attestor.ValidBefore},
 	}
 }
 

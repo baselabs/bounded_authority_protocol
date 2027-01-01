@@ -438,28 +438,33 @@ func approvalClientData(raw []byte, origin string, challenge [32]byte, b Bounds)
 
 // VerifyApprovalAnswer authenticates the expected choice with a caller-selected passkey.
 func VerifyApprovalAnswer(document, raw []byte, expected ExpectedApprovalAnswer) (ApprovalAnswerFacts, error) {
+	facts, _, err := approvalVerifyAnswer(document, raw, expected, 1)
+	return facts, err
+}
+
+func approvalVerifyAnswer(document, raw []byte, expected ExpectedApprovalAnswer, revision Int) (ApprovalAnswerFacts, *[32]byte, error) {
 	b, err := resolveBounds(expected.Bounds)
 	if err != nil || expected.Credential == nil {
-		return ApprovalAnswerFacts{}, ErrInvalid
+		return ApprovalAnswerFacts{}, nil, ErrInvalid
 	}
-	doc, terms, err := approvalDecodeDocument(document, b)
+	doc, terms, termsDigest, err := approvalDecodeDocument(document, revision, b)
 	key := expected.Credential
 	if err != nil || doc.Context != expected.Context || expected.Time >= doc.ExpiresAt ||
 		!approvalIdentifier(expected.Person, b.IdentifierBytes) || key.Person != expected.Person ||
 		!approvalIdentifier(expected.RPID, b.IdentifierBytes) || !approvalIdentifier(expected.Origin, b.IdentifierBytes) {
-		return ApprovalAnswerFacts{}, ErrInvalid
+		return ApprovalAnswerFacts{}, nil, ErrInvalid
 	}
 	if !approvalTime(expected.Time, b) || !approvalTime(key.ValidFrom, b) || key.ValidFrom > expected.Time ||
 		(key.ValidBefore != nil && (!approvalTime(*key.ValidBefore, b) || expected.Time >= *key.ValidBefore)) ||
 		(expected.Separation != "required" && expected.Separation != "not_required") {
-		return ApprovalAnswerFacts{}, ErrInvalid
+		return ApprovalAnswerFacts{}, nil, ErrInvalid
 	}
 	if expected.Separation == "required" && (doc.Initiator == nil || *doc.Initiator == key.Person || doc.Requester == key.Person) {
-		return ApprovalAnswerFacts{}, ErrInvalid
+		return ApprovalAnswerFacts{}, nil, ErrInvalid
 	}
 	answer, err := DecodeApprovalAnswer(raw, &b)
 	if err != nil || !bytes.Equal(answer.Nonce, expected.Nonce) || !bytes.Equal(answer.CredentialID, key.CredentialID) {
-		return ApprovalAnswerFacts{}, ErrInvalid
+		return ApprovalAnswerFacts{}, nil, ErrInvalid
 	}
 	digest := approvalHash(approvalDocumentDomain, document)
 	challenge, err := ApprovalChallenge(ApprovalChallengeInput{
@@ -467,7 +472,7 @@ func VerifyApprovalAnswer(document, raw []byte, expected ExpectedApprovalAnswer)
 		Role: expected.Role, Action: expected.Action, Revision: expected.Revision,
 	}, &b)
 	if err != nil || !approvalClientData(answer.ClientDataJSON, expected.Origin, challenge, b) {
-		return ApprovalAnswerFacts{}, ErrInvalid
+		return ApprovalAnswerFacts{}, nil, ErrInvalid
 	}
 	auth := answer.AuthenticatorData
 	rp := sha256.Sum256([]byte(expected.RPID))
@@ -475,7 +480,7 @@ func VerifyApprovalAnswer(document, raw []byte, expected ExpectedApprovalAnswer)
 	eligible, backedUp := flags&8 != 0, flags&16 != 0
 	if !bytes.Equal(rp[:], auth[:32]) || flags&5 != 5 || flags&64 != 0 || (!eligible && backedUp) ||
 		(flags&128 != 0) != (len(auth) > 37) {
-		return ApprovalAnswerFacts{}, ErrInvalid
+		return ApprovalAnswerFacts{}, nil, ErrInvalid
 	}
 	client := sha256.Sum256(answer.ClientDataJSON)
 	hash := sha256.New()
@@ -484,7 +489,7 @@ func VerifyApprovalAnswer(document, raw []byte, expected ExpectedApprovalAnswer)
 	var assertionDigest [32]byte
 	copy(assertionDigest[:], hash.Sum(nil))
 	if !approvalSignature(key.PublicKey, assertionDigest, answer.Signature) {
-		return ApprovalAnswerFacts{}, ErrInvalid
+		return ApprovalAnswerFacts{}, nil, ErrInvalid
 	}
 	return ApprovalAnswerFacts{
 		Version: 1, DocumentDigest: digest, Context: expected.Context, CaseID: expected.CaseID,
@@ -493,7 +498,7 @@ func VerifyApprovalAnswer(document, raw []byte, expected ExpectedApprovalAnswer)
 		RPID: expected.RPID, Origin: expected.Origin, GrantID: terms.GrantID,
 		SignCount: binary.BigEndian.Uint32(auth[33:37]), BackupEligible: eligible, BackedUp: backedUp,
 		Trust: TrustNotEvaluated,
-	}, nil
+	}, termsDigest, nil
 }
 
 // ApprovalInvocationDigest binds a complete one-operation request to the proposed grant.
@@ -683,15 +688,27 @@ func approvalDecodeEffects(value Value, terms ApprovalGrantTerms) ([]ApprovalEff
 	return out, nil
 }
 
-func approvalDecodeDocument(raw []byte, b Bounds) (ApprovalDocument, ApprovalGrantTerms, error) {
+// The caller's function selects the revision. The bytes never do.
+func approvalDecodeDocument(raw []byte, revision Int, b Bounds) (ApprovalDocument, ApprovalGrantTerms, *[32]byte, error) {
 	var doc ApprovalDocument
 	var terms ApprovalGrantTerms
+	var termsDigest *[32]byte
+	members := []string{"v", "profile", "context", "requester", "initiator", "basis",
+		"profile_revision", "grant", "effects", "form", "expires_at"}
+	if revision == 2 {
+		members = append(members, "terms_digest")
+	}
 	obj, err := approvalCanonical(raw, &b)
 	f := approvalMembers(obj)
-	if err != nil || !approvalShape(f, "v", "profile", "context", "requester", "initiator", "basis",
-		"profile_revision", "grant", "effects", "form", "expires_at") ||
-		f["v"] != Int(1) || f["profile"] != Str(approvalDocumentProfile) {
-		return doc, terms, ErrInvalid
+	if err != nil || !approvalShape(f, members...) || f["v"] != revision ||
+		f["profile"] != Str(approvalDocumentProfile) {
+		return doc, terms, nil, ErrInvalid
+	}
+	if revision == 2 {
+		termsDigest, err = approvalDigestValue(f["terms_digest"])
+		if err != nil {
+			return doc, terms, nil, ErrInvalid
+		}
 	}
 	doc.Context, err = approvalDecodeContext(f["context"], b)
 	doc.Requester = approvalString(f["requester"])
@@ -699,13 +716,13 @@ func approvalDecodeDocument(raw []byte, b Bounds) (ApprovalDocument, ApprovalGra
 	expiry, expiryOK := f["expires_at"].(Int)
 	if err != nil || !expiryOK || !approvalIdentifier(doc.Requester, b.IdentifierBytes) ||
 		!approvalIdentifier(doc.ProfileRevision, b.IdentifierBytes) {
-		return doc, terms, ErrInvalid
+		return doc, terms, nil, ErrInvalid
 	}
 	doc.ExpiresAt = int64(expiry)
 	if _, absent := f["initiator"].(Null); !absent {
 		initiator := approvalString(f["initiator"])
 		if !approvalIdentifier(initiator, b.IdentifierBytes) {
-			return doc, terms, ErrInvalid
+			return doc, terms, nil, ErrInvalid
 		}
 		doc.Initiator = &initiator
 	}
@@ -717,44 +734,44 @@ func approvalDecodeDocument(raw []byte, b Bounds) (ApprovalDocument, ApprovalGra
 	case "authority_profile":
 		marker = "path"
 	default:
-		return doc, terms, ErrInvalid
+		return doc, terms, nil, ErrInvalid
 	}
 	doc.BasisID = approvalString(basis[marker])
 	if !approvalShape(basis, "kind", marker) || !approvalIdentifier(doc.BasisID, b.IdentifierBytes) {
-		return doc, terms, ErrInvalid
+		return doc, terms, nil, ErrInvalid
 	}
 	doc.Grant, err = JcsEncode(f["grant"], &b)
 	if err != nil {
-		return doc, terms, ErrInvalid
+		return doc, terms, nil, ErrInvalid
 	}
 	_, terms, err = approvalPayload(doc.Grant, b)
 	if err != nil {
-		return doc, terms, ErrInvalid
+		return doc, terms, nil, ErrInvalid
 	}
 	doc.Effects, err = approvalDecodeEffects(f["effects"], terms)
 	if err != nil {
-		return doc, terms, ErrInvalid
+		return doc, terms, nil, ErrInvalid
 	}
 	form := approvalMembers(f["form"])
 	doc.Form = approvalString(form["kind"])
 	switch doc.Form {
 	case "one_operation":
 		if !approvalShape(form, "kind", "invocation") || !approvalSingleOperation(terms) || terms.ExpiresAt > doc.ExpiresAt {
-			return doc, terms, ErrInvalid
+			return doc, terms, nil, ErrInvalid
 		}
 		doc.Invocation, err = approvalDigestValue(form["invocation"])
 	case "standing":
 		if !approvalShape(form, "kind", "cap") {
-			return doc, terms, ErrInvalid
+			return doc, terms, nil, ErrInvalid
 		}
 		doc.Cap, err = approvalDecodeCap(form["cap"], b)
 	default:
-		return doc, terms, ErrInvalid
+		return doc, terms, nil, ErrInvalid
 	}
 	if err != nil {
-		return doc, terms, ErrInvalid
+		return doc, terms, nil, ErrInvalid
 	}
-	return doc, terms, nil
+	return doc, terms, termsDigest, nil
 }
 
 // DecodeApprovalDocument decodes closed, canonical approval bytes.
@@ -763,7 +780,7 @@ func DecodeApprovalDocument(raw []byte, bounds *Bounds) (ApprovalDocument, error
 	if err != nil {
 		return ApprovalDocument{}, ErrInvalid
 	}
-	doc, _, err := approvalDecodeDocument(raw, b)
+	doc, _, _, err := approvalDecodeDocument(raw, 1, b)
 	if err != nil {
 		return ApprovalDocument{}, ErrInvalid
 	}
@@ -776,7 +793,7 @@ func DecodeApprovalGrant(raw []byte, bounds *Bounds) (ApprovalGrantTerms, error)
 	if err != nil {
 		return ApprovalGrantTerms{}, ErrInvalid
 	}
-	_, terms, err := approvalDecodeDocument(raw, b)
+	_, terms, _, err := approvalDecodeDocument(raw, 1, b)
 	if err != nil {
 		return ApprovalGrantTerms{}, ErrInvalid
 	}
@@ -794,11 +811,18 @@ func ApprovalDocumentDigest(raw []byte, bounds *Bounds) ([32]byte, error) {
 // ApprovalGrantSigningInput builds a standard issuer signing input with the unchanged payload.
 func ApprovalGrantSigningInput(raw []byte, keyID string, bounds *Bounds) (SigningInput, error) {
 	b, err := resolveBounds(bounds)
-	if err != nil || !validKid(keyID, b.KidBytes) {
+	if err != nil {
 		return SigningInput{}, ErrInvalid
 	}
-	doc, terms, err := approvalDecodeDocument(raw, b)
+	doc, terms, _, err := approvalDecodeDocument(raw, 1, b)
 	if err != nil {
+		return SigningInput{}, ErrInvalid
+	}
+	return approvalSigningInput(doc, terms, keyID, b)
+}
+
+func approvalSigningInput(doc ApprovalDocument, terms ApprovalGrantTerms, keyID string, b Bounds) (SigningInput, error) {
+	if !validKid(keyID, b.KidBytes) {
 		return SigningInput{}, ErrInvalid
 	}
 	alg := "EdDSA"
@@ -851,6 +875,10 @@ func approvalCapJSON(cap *ApprovalCap, b Bounds) Value {
 
 // EncodeApprovalDocument builds the canonical document over the unchanged grant.
 func EncodeApprovalDocument(doc ApprovalDocument, bounds *Bounds) ([]byte, error) {
+	return approvalEncodeDocument(doc, nil, 1, bounds)
+}
+
+func approvalEncodeDocument(doc ApprovalDocument, termsDigest *[32]byte, revision Int, bounds *Bounds) ([]byte, error) {
 	b, err := resolveBounds(bounds)
 	if err != nil {
 		return nil, ErrInvalid
@@ -892,8 +920,8 @@ func EncodeApprovalDocument(doc ApprovalDocument, bounds *Bounds) ([]byte, error
 		}
 		effects = append(effects, effect)
 	}
-	raw, err := JcsEncode(Obj{
-		{"v", Int(1)}, {"profile", Str(approvalDocumentProfile)},
+	fields := Obj{
+		{"v", revision}, {"profile", Str(approvalDocumentProfile)},
 		{"context", Obj{
 			{"domain", Str(doc.Context.Domain)}, {"environment", Str(doc.Context.Environment)},
 			{"realm", Str(doc.Context.Realm)}, {"application", Str(doc.Context.Application)},
@@ -902,11 +930,15 @@ func EncodeApprovalDocument(doc ApprovalDocument, bounds *Bounds) ([]byte, error
 		{"basis", Obj{{"kind", Str(doc.BasisKind)}, {basisMember, Str(doc.BasisID)}}},
 		{"profile_revision", Str(doc.ProfileRevision)}, {"grant", grant}, {"effects", effects},
 		{"form", form}, {"expires_at", Int(doc.ExpiresAt)},
-	}, &b)
+	}
+	if termsDigest != nil {
+		fields = append(fields, Member{"terms_digest", Str(Base64urlEncode(termsDigest[:]))})
+	}
+	raw, err := JcsEncode(fields, &b)
 	if err != nil {
 		return nil, ErrInvalid
 	}
-	if _, _, err := approvalDecodeDocument(raw, b); err != nil {
+	if _, _, _, err := approvalDecodeDocument(raw, revision, b); err != nil {
 		return nil, ErrInvalid
 	}
 	return raw, nil

@@ -5,10 +5,12 @@
 import base64
 import hashlib
 import json
+from dataclasses import replace
 
 import pytest
 
 from bounded_authority_verifier import approval_document as approval
+from bounded_authority_verifier import approval_document_v2 as terms_approval
 from bounded_authority_verifier import effect_statement as effect
 from bounded_authority_verifier import v1, v2, v3
 from bounded_authority_verifier.bounds import Bounds
@@ -63,6 +65,42 @@ def credential(value):
         public,
         value["valid_from"],
         value["valid_before"],
+    )
+
+
+def expected_answer(values, limits):
+    return {
+        "context": approval.Context(**values["context"]),
+        "case_id": values["case_id"],
+        "revision": values["revision"],
+        "slot": values["slot"],
+        "role": values["role"],
+        "action": values["action"],
+        "person": values["person"],
+        "nonce": raw(values["nonce"]),
+        "rp_id": values["rp_id"],
+        "origin": values["origin"],
+        "time": values["time"],
+        "separation": values["separation"],
+        "credential": credential(values.get("credential")),
+        "bounds": limits,
+    }
+
+
+def expected_statement(values):
+    attestor = values["attestor"]
+    return effect.Expected(
+        document_digest=raw(values["document_digest"]),
+        attestor=HistoricalPublicKey(
+            attestor["key_id"],
+            raw(attestor["public_key"]),
+            attestor["valid_from"],
+            attestor["valid_before"],
+        ),
+        issuer=values["issuer"],
+        audience=values["audience"],
+        purpose=values["purpose"],
+        time=values["time"],
     )
 
 
@@ -129,22 +167,7 @@ def test_approval_document(row):
                 assert isinstance(result, Err)
         case "verify_answer":
             values = row["answer_expected"]
-            fields = approval.ExpectedAnswer(
-                context=approval.Context(**values["context"]),
-                case_id=values["case_id"],
-                revision=values["revision"],
-                slot=values["slot"],
-                role=values["role"],
-                action=values["action"],
-                person=values["person"],
-                nonce=raw(values["nonce"]),
-                rp_id=values["rp_id"],
-                origin=values["origin"],
-                time=values["time"],
-                separation=values["separation"],
-                credential=credential(values.get("credential")),
-                bounds=limits,
-            )
+            fields = approval.ExpectedAnswer(**expected_answer(values, limits))
             answer = raw(row["answer"])
             result = approval.verify_answer(raw(row["document"]), answer, fields)
             if expected["verdict"] == "invalid":
@@ -165,21 +188,8 @@ def test_approval_document(row):
 @pytest.mark.parametrize("row", cases("effect-statement"))
 def test_effect_statement(row):
     values = row["statement_expected"]
-    attestor = values["attestor"]
     document, content = raw(row["document"]), raw(row["content"])
-    expected = effect.Expected(
-        document_digest=raw(values["document_digest"]),
-        attestor=HistoricalPublicKey(
-            attestor["key_id"],
-            raw(attestor["public_key"]),
-            attestor["valid_from"],
-            attestor["valid_before"],
-        ),
-        issuer=values["issuer"],
-        audience=values["audience"],
-        purpose=values["purpose"],
-        time=values["time"],
-    )
+    expected = expected_statement(values)
     result = effect.verify(document, row["assertion"].encode(), content, expected)
     output = row["expected"]
     if output["verdict"] == "invalid":
@@ -193,3 +203,102 @@ def test_effect_statement(row):
     assert effect.encode(effect.decode(content).value) == Ok(content)
     payload = approval.decode(document).value.grant
     assert effect.grant_digest(payload) == Ok(raw(output["grant_digest"]))
+
+
+def document_results(functions, document, key_id, limits, *terms):
+    """Collect every function that reads a whole document, in one revision."""
+    return [
+        functions.decode(document, limits),
+        functions.decode_grant(document, limits),
+        functions.digest(document, limits),
+        functions.grant_signing_input(document, *terms, key_id, limits),
+    ]
+
+
+@pytest.mark.parametrize("row", cases("approval-document-v2"))
+def test_approval_document_terms(row):
+    expected = row["expected"]
+    valid = expected["verdict"] == "valid"
+    outcome = Ok if valid else Err
+    limits = Bounds(row.get("limits"))
+    document = raw(row["document"])
+    match row["surface"]:
+        case "document":
+            host = raw(row["terms_digest"])
+            results = document_results(terms_approval, document, "issuer-1", limits, host)
+            assert all(isinstance(result, outcome) for result in results)
+            if not valid:
+                return
+            decoded, grant, digest, signing = (result.value for result in results)
+            assert decoded.grant == raw(expected["grant_payload"])
+            assert decoded.terms_digest == raw(expected["terms_digest"])
+            assert grant.grant_id == "grant-1"
+            assert digest == raw(expected["digest"])
+            actual = signing.protected_segment + b"." + signing.payload_segment
+            assert actual == expected["signing_input"].encode()
+            assert terms_approval.encode(decoded, limits) == Ok(document)
+            for refused in (None, bytes(32), host[:31], host + b"\0"):
+                changed = replace(decoded, terms_digest=refused)
+                assert isinstance(terms_approval.encode(changed, limits), Err)
+            assert isinstance(approval.encode(decoded, limits), Err)
+            assert approval.challenge(challenge(row["inputs"]), limits) == Ok(
+                raw(expected["challenge"])
+            )
+            if "invocation" in expected:
+                args = json_decode(json.dumps(row["arguments"]).encode(), limits).value
+                assert approval.invocation_digest(decoded.grant, "read", args, limits) == Ok(
+                    raw(expected["invocation"])
+                )
+        case "signing_input":
+            assert isinstance(terms_approval.decode(document, limits), Ok)
+            host = None if row["terms_digest"] is None else raw(row["terms_digest"])
+            result = terms_approval.grant_signing_input(document, host, row["key_id"], limits)
+            assert isinstance(result, outcome)
+            if valid:
+                actual = result.value.protected_segment + b"." + result.value.payload_segment
+                assert actual == expected["signing_input"].encode()
+        case "verify_answer":
+            values = row["answer_expected"]
+            host = raw(values["terms_digest"]) if "terms_digest" in values else None
+            fields = terms_approval.ExpectedAnswer(
+                **expected_answer(values, limits), terms_digest=host
+            )
+            result = terms_approval.verify_answer(document, raw(row["answer"]), fields)
+            assert isinstance(result, outcome)
+            if valid:
+                facts = result.value
+                for field in ("action", "sign_count", "backup_eligible", "backed_up"):
+                    assert getattr(facts, field) == expected["facts"][field]
+                assert facts.version == 2
+                assert facts.trust == "not_evaluated"
+                assert facts.document_digest == raw(expected["facts"]["digest"])
+                assert facts.terms_digest == raw(expected["facts"]["terms_digest"])
+        case "verify_effect":
+            result = terms_approval.verify_effect_statement(
+                document,
+                row["assertion"].encode(),
+                raw(row["content"]),
+                expected_statement(row["statement_expected"]),
+            )
+            assert isinstance(result, outcome)
+            if valid:
+                assert result.value.assertion_digest == raw(expected["assertion_digest"])
+                assert result.value.document_digest == raw(expected["document_digest"])
+                assert result.value.attestor_key_id == expected["key_id"]
+        case "revision_1_document":
+            results = document_results(approval, document, row["key_id"], limits)
+            assert all(isinstance(result, outcome) for result in results)
+        case "revision_1_answer":
+            fields = approval.ExpectedAnswer(**expected_answer(row["answer_expected"], limits))
+            result = approval.verify_answer(document, raw(row["answer"]), fields)
+            assert isinstance(result, outcome)
+        case "revision_1_effect":
+            result = effect.verify(
+                document,
+                row["assertion"].encode(),
+                raw(row["content"]),
+                expected_statement(row["statement_expected"]),
+            )
+            assert isinstance(result, outcome)
+        case _:
+            pytest.fail(f"Unknown corpus surface {row['surface']!r}")

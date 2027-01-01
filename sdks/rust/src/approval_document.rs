@@ -16,8 +16,21 @@ use std::fmt;
 
 const DOCUMENT: &str = "io.bounded-authority/approval-document";
 const ANSWER: &str = "io.bounded-authority/approval-answer";
-const DOC_DOMAIN: &[u8] = b"BAP-APPROVAL-DOCUMENT\0DOCUMENT\0";
+pub(crate) const DOC_DOMAIN: &[u8] = b"BAP-APPROVAL-DOCUMENT\0DOCUMENT\0";
 const CHALLENGE_DOMAIN: &[u8] = b"BAP-APPROVAL-DOCUMENT\0CHALLENGE\0";
+pub(crate) const MEMBERS: [&str; 11] = [
+    "v",
+    "profile",
+    "context",
+    "requester",
+    "initiator",
+    "basis",
+    "profile_revision",
+    "grant",
+    "effects",
+    "form",
+    "expires_at",
+];
 const SHA256_DIGEST_INFO: &[u8] = &[
     0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05,
     0x00, 0x04, 0x20,
@@ -646,23 +659,16 @@ fn decode_cap(value: &J, bounds: &Bounds) -> Result<Option<Cap>> {
 
 pub(crate) fn decode_document(raw: &[u8], b: &Bounds) -> Result<(Document, GrantTerms)> {
     let value = canonical(raw, b)?;
-    let f = closed(
-        &value,
-        &[
-            "v",
-            "profile",
-            "context",
-            "requester",
-            "initiator",
-            "basis",
-            "profile_revision",
-            "grant",
-            "effects",
-            "form",
-            "expires_at",
-        ],
-    )?;
-    if integer(field(f, "v")?)? != 1 || string(field(f, "profile")?)? != DOCUMENT {
+    decode_members(closed(&value, &MEMBERS)?, 1, b)
+}
+
+/// Validate the members shared by both revisions, for the revision the caller names.
+pub(crate) fn decode_members(
+    f: &[(String, J)],
+    revision: i64,
+    b: &Bounds,
+) -> Result<(Document, GrantTerms)> {
+    if integer(field(f, "v")?)? != revision || string(field(f, "profile")?)? != DOCUMENT {
         return Err(Invalid);
     }
     let context = closed(
@@ -823,6 +829,17 @@ fn form_json(form: &Form, bounds: &Bounds) -> Result<J> {
 
 /// Encode a document around its exact approved grant payload.
 pub fn encode(doc: &Document, bounds: &Bounds) -> Result<Vec<u8>> {
+    let bytes = jcs_encode(&object(document_members(doc, 1, bounds)?), bounds)?;
+    decode_document(&bytes, bounds)?;
+    Ok(bytes)
+}
+
+/// Build the members shared by both revisions, for the revision the caller names.
+pub(crate) fn document_members(
+    doc: &Document,
+    revision: i64,
+    bounds: &Bounds,
+) -> Result<[(&'static str, J); 11]> {
     let grant = canonical(&doc.grant, bounds)?;
     let (_, terms) = payload(&grant, bounds)?;
     if doc.effects.len() != terms.operations.len() {
@@ -847,8 +864,8 @@ pub fn encode(doc: &Document, bounds: &Bounds) -> Result<Vec<u8>> {
         Basis::ParentGrant(id) => ("parent_grant", "id", id),
         Basis::AuthorityProfile(path) => ("authority_profile", "path", path),
     };
-    let value = object([
-        ("v", J::Int(1)),
+    Ok([
+        ("v", J::Int(revision)),
         ("profile", J::String(DOCUMENT.into())),
         (
             "context",
@@ -876,15 +893,22 @@ pub fn encode(doc: &Document, bounds: &Bounds) -> Result<Vec<u8>> {
         ("effects", J::Array(effects)),
         ("form", form_json(&doc.form, bounds)?),
         ("expires_at", J::Int(doc.expires_at)),
-    ]);
-    let bytes = jcs_encode(&value, bounds)?;
-    decode_document(&bytes, bounds)?;
-    Ok(bytes)
+    ])
 }
 
 /// Build a standard JWS signing input without reserializing the grant payload.
 pub fn grant_signing_input(raw: &[u8], key_id: &str, bounds: &Bounds) -> Result<SigningInput> {
     let (doc, terms) = decode_document(raw, bounds)?;
+    signing_input(&doc, &terms, key_id, bounds)
+}
+
+/// Build the signing input for the grant of a validated document.
+pub(crate) fn signing_input(
+    doc: &Document,
+    terms: &GrantTerms,
+    key_id: &str,
+    bounds: &Bounds,
+) -> Result<SigningInput> {
     if key_id.is_empty()
         || key_id.len() as u64 > bounds.kid_bytes()
         || !key_id
@@ -1050,9 +1074,19 @@ pub fn verify_answer(
     raw: &[u8],
     expected: &ExpectedAnswer,
 ) -> Result<AnswerFacts> {
+    let decoded = decode_document(document, &expected.bounds)?;
+    verify_decoded(document, decoded, raw, expected)
+}
+
+/// Verify the answer to a document that the calling revision has already validated.
+pub(crate) fn verify_decoded(
+    document: &[u8],
+    (doc, terms): (Document, GrantTerms),
+    raw: &[u8],
+    expected: &ExpectedAnswer,
+) -> Result<AnswerFacts> {
     let b = &expected.bounds;
     let key = expected.credential.as_ref().ok_or(Invalid)?;
-    let (doc, terms) = decode_document(document, b)?;
     let answer = decode_answer(raw, b)?;
     if doc.context != expected.context
         || doc.expires_at <= expected.time

@@ -5,9 +5,10 @@ mod support;
 use bounded_authority_protocol::approval_document::{
     self as approval, Challenge, Context, Credential, ExpectedAnswer, PublicKey,
 };
+use bounded_authority_protocol::approval_document_v2 as terms_approval;
 use bounded_authority_protocol::effect_statement::{self as effect, Expected};
 use bounded_authority_protocol::types::{
-    GrantInput, GrantOperation, HistoricalPublicKey, ValidityUpperBound,
+    GrantInput, GrantOperation, HistoricalPublicKey, SigningInput, ValidityUpperBound,
 };
 use bounded_authority_protocol::{json_decode, Bounds, Invalid, Result};
 use serde_json::Value;
@@ -56,6 +57,12 @@ fn window(value: &Value) -> ValidityUpperBound {
     }
 }
 
+fn limits(row: &Value) -> Bounds {
+    let empty = serde_json::json!({});
+    let overrides = serde_json::to_vec(row.get("limits").unwrap_or(&empty)).unwrap();
+    Bounds::new(Some(&json_decode(&overrides, &Bounds::maximum()).unwrap())).unwrap()
+}
+
 fn verdict<T>(result: Result<T>, row: &Value) -> Option<T> {
     match result {
         Ok(value) => {
@@ -73,14 +80,7 @@ fn verdict<T>(result: Result<T>, row: &Value) -> Option<T> {
 fn replay_approval_documents_and_answers() {
     for row in cases("approval-document") {
         let expected = &row["expected"];
-        let bounds = Bounds::new(Some(
-            &json_decode(
-                &serde_json::to_vec(&row.get("limits").unwrap_or(&serde_json::json!({}))).unwrap(),
-                &Bounds::maximum(),
-            )
-            .unwrap(),
-        ))
-        .unwrap();
+        let bounds = limits(&row);
 
         match str(&row["surface"]) {
             "document" => {
@@ -174,7 +174,7 @@ fn replay_approval_documents_and_answers() {
     }
 }
 
-fn answer_case(row: &Value, bounds: Bounds) {
+fn expected_answer(row: &Value, bounds: Bounds) -> ExpectedAnswer {
     let fields = &row["answer_expected"];
     let context = &fields["context"];
     let credential = fields.get("credential").map(|key| {
@@ -194,7 +194,7 @@ fn answer_case(row: &Value, bounds: Bounds) {
             valid_before: window(&key["valid_before"]),
         }
     });
-    let expected = ExpectedAnswer {
+    ExpectedAnswer {
         context: Context {
             domain: str(&context["domain"]).into(),
             environment: str(&context["environment"]).into(),
@@ -214,7 +214,11 @@ fn answer_case(row: &Value, bounds: Bounds) {
         separation: str(&fields["separation"]).into(),
         credential,
         bounds,
-    };
+    }
+}
+
+fn answer_case(row: &Value, bounds: Bounds) {
+    let expected = expected_answer(row, bounds);
     let bytes = raw(&row["answer"]);
     let result = approval::verify_answer(&raw(&row["document"]), &bytes, &expected);
     if let Some(facts) = verdict(result, row) {
@@ -238,25 +242,29 @@ fn answer_case(row: &Value, bounds: Bounds) {
     }
 }
 
+fn expected_statement(row: &Value) -> Expected {
+    let fields = &row["statement_expected"];
+    let key = &fields["attestor"];
+    Expected {
+        document_digest: raw(&fields["document_digest"]),
+        attestor: HistoricalPublicKey {
+            key_id: str(&key["key_id"]).into(),
+            public_key: raw(&key["public_key"]).try_into().unwrap(),
+            valid_from: time(&key["valid_from"]),
+            valid_before: window(&key["valid_before"]),
+        },
+        audience: str(&fields["audience"]).into(),
+        issuer: str(&fields["issuer"]).into(),
+        purpose: str(&fields["purpose"]).into(),
+        time: time(&fields["time"]),
+        bounds: Bounds::maximum(),
+    }
+}
+
 #[test]
 fn replay_effect_statements() {
     for row in cases("effect-statement") {
-        let fields = &row["statement_expected"];
-        let key = &fields["attestor"];
-        let expected = Expected {
-            document_digest: raw(&fields["document_digest"]),
-            attestor: HistoricalPublicKey {
-                key_id: str(&key["key_id"]).into(),
-                public_key: raw(&key["public_key"]).try_into().unwrap(),
-                valid_from: time(&key["valid_from"]),
-                valid_before: window(&key["valid_before"]),
-            },
-            audience: str(&fields["audience"]).into(),
-            issuer: str(&fields["issuer"]).into(),
-            purpose: str(&fields["purpose"]).into(),
-            time: time(&fields["time"]),
-            bounds: Bounds::maximum(),
-        };
+        let expected = expected_statement(&row);
         let bytes = raw(&row["content"]);
         let doc = raw(&row["document"]);
         let result = effect::verify(&doc, str(&row["assertion"]).as_bytes(), &bytes, &expected);
@@ -285,5 +293,162 @@ fn replay_effect_statements() {
                 raw(&output["grant_digest"])
             );
         }
+    }
+}
+
+/// The caller's terms digest as raw bytes; an absent value becomes an empty one.
+fn host_terms(value: Option<&Value>) -> Vec<u8> {
+    value.and_then(Value::as_str).map(b64).unwrap_or_default()
+}
+
+fn compact(input: SigningInput) -> Vec<u8> {
+    let mut message = input.protected_segment;
+    message.push(b'.');
+    message.extend_from_slice(&input.payload_segment);
+    message
+}
+
+#[test]
+fn replay_approval_documents_with_host_terms() {
+    for row in cases("approval-document-v2") {
+        let bounds = limits(&row);
+        let document = raw(&row["document"]);
+        match str(&row["surface"]) {
+            "document" => terms_document_case(&row, &document, bounds),
+            "signing_input" => {
+                terms_approval::decode(&document, &bounds).unwrap();
+                let result = terms_approval::grant_signing_input(
+                    &document,
+                    &host_terms(row.get("terms_digest")),
+                    str(&row["key_id"]),
+                    &bounds,
+                );
+                if let Some(input) = verdict(result, &row) {
+                    assert_eq!(
+                        compact(input),
+                        str(&row["expected"]["signing_input"]).as_bytes()
+                    );
+                }
+            }
+            "verify_answer" => {
+                let expected = terms_approval::ExpectedAnswer {
+                    answer: expected_answer(&row, bounds),
+                    terms_digest: host_terms(row["answer_expected"].get("terms_digest")),
+                };
+                assert_eq!(format!("{expected:?}"), "ExpectedAnswer<redacted>");
+                let result =
+                    terms_approval::verify_answer(&document, &raw(&row["answer"]), &expected);
+                if let Some(facts) = verdict(result, &row) {
+                    let output = &row["expected"]["facts"];
+                    assert_eq!(facts.terms_digest.as_slice(), raw(&output["terms_digest"]));
+                    assert_eq!(format!("{facts:?}"), "AnswerFacts<redacted>");
+                    let answer = facts.answer;
+                    assert_eq!(answer.version, 2);
+                    assert_eq!(answer.document_digest.as_slice(), raw(&output["digest"]));
+                    assert_eq!(answer.action, str(&output["action"]));
+                    assert_eq!(
+                        u64::from(answer.sign_count),
+                        output["sign_count"].as_u64().unwrap()
+                    );
+                    assert_eq!(answer.backup_eligible, output["backup_eligible"]);
+                    assert_eq!(answer.backed_up, output["backed_up"]);
+                }
+            }
+            "verify_effect" => {
+                let result = terms_approval::verify_effect_statement(
+                    &document,
+                    str(&row["assertion"]).as_bytes(),
+                    &raw(&row["content"]),
+                    &expected_statement(&row),
+                );
+                if let Some(facts) = verdict(result, &row) {
+                    let output = &row["expected"];
+                    assert_eq!(
+                        facts.assertion_digest.as_slice(),
+                        raw(&output["assertion_digest"])
+                    );
+                    assert_eq!(
+                        facts.document_digest.as_slice(),
+                        raw(&output["document_digest"])
+                    );
+                    assert_eq!(facts.attestor_key_id, str(&output["key_id"]));
+                }
+            }
+            "revision_1_document" => {
+                let key_id = str(&row["key_id"]);
+                verdict(approval::decode(&document, &bounds), &row);
+                verdict(approval::decode_grant(&document, &bounds), &row);
+                verdict(approval::digest(&document, &bounds), &row);
+                verdict(
+                    approval::grant_signing_input(&document, key_id, &bounds),
+                    &row,
+                );
+            }
+            "revision_1_answer" => answer_case(&row, bounds),
+            "revision_1_effect" => {
+                let result = effect::verify(
+                    &document,
+                    str(&row["assertion"]).as_bytes(),
+                    &raw(&row["content"]),
+                    &expected_statement(&row),
+                );
+                verdict(result, &row);
+            }
+            other => panic!("unknown corpus surface {other}"),
+        }
+    }
+}
+
+fn terms_document_case(row: &Value, document: &[u8], bounds: Bounds) {
+    let expected = &row["expected"];
+    let host = raw(&row["terms_digest"]);
+    let grant = verdict(terms_approval::decode_grant(document, &bounds), row);
+    let digest = verdict(terms_approval::digest(document, &bounds), row);
+    let input = verdict(
+        terms_approval::grant_signing_input(document, &host, "issuer-1", &bounds),
+        row,
+    );
+    let Some(decoded) = verdict(terms_approval::decode(document, &bounds), row) else {
+        return;
+    };
+    assert_eq!(format!("{decoded:?}"), "Document<redacted>");
+    assert_eq!(decoded.document.grant, raw(&expected["grant_payload"]));
+    assert_eq!(
+        decoded.terms_digest.as_slice(),
+        raw(&expected["terms_digest"])
+    );
+    assert_eq!(grant.unwrap().grant_id, "grant-1");
+    let digest = digest.unwrap();
+    assert_eq!(digest.as_slice(), raw(&expected["digest"]));
+    assert_eq!(
+        compact(input.unwrap()),
+        str(&expected["signing_input"]).as_bytes()
+    );
+    assert_eq!(terms_approval::encode(&decoded, &bounds).unwrap(), document);
+    let zero = terms_approval::Document {
+        terms_digest: [0; 32],
+        ..decoded.clone()
+    };
+    assert!(terms_approval::encode(&zero, &bounds).is_err());
+    let values = &row["inputs"];
+    let challenge = Challenge {
+        document_digest: digest.to_vec(),
+        case_id: str(&values["case_id"]).into(),
+        revision: time(&values["revision"]),
+        slot: str(&values["slot"]).into(),
+        role: str(&values["role"]).into(),
+        action: str(&values["action"]).into(),
+        nonce: raw(&values["nonce"]),
+    };
+    assert_eq!(
+        approval::challenge(&challenge, &bounds).unwrap().as_slice(),
+        raw(&expected["challenge"])
+    );
+    if let Some(invocation) = expected.get("invocation") {
+        let args = serde_json::to_vec(&row["arguments"]).unwrap();
+        let args = json_decode(&args, &bounds).unwrap();
+        let digest =
+            approval::invocation_digest(&decoded.document.grant, "read", &args, &bounds).unwrap();
+        assert_eq!(digest.as_slice(), raw(invocation));
     }
 }

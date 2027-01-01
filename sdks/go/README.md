@@ -282,6 +282,7 @@ functions here take the same inputs.
 | Budget window | `VerifyBudgetWindow`, `AllotmentHeadroom` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/budget-assertion.md) |
 | Signed response | `VerifySignedResponse` | [specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-signed-response-http-v1.md) |
 | Approval document and answer | `DecodeApprovalDocument`, `VerifyApprovalAnswer` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/approve-a-grant-with-a-passkey.md) |
+| Approval document with host terms | `DecodeApprovalDocumentV2`, `VerifyApprovalAnswerV2` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/approve-a-grant-with-host-terms.md) |
 | Effect statement | `VerifyEffectStatement` | [guide](https://github.com/baselabs/bounded_authority_protocol/blob/main/documentation/how-to/approve-a-grant-with-a-passkey.md) |
 
 Every verifier returns facts or one refusal without a reason. Your service still reserves replay,
@@ -320,6 +321,7 @@ Copying the SDK directory alone is sufficient to run the certified suite.
 | Budget window | 205 |
 | Signed response | 206 (193 response, 13 body digest) |
 | Approval document | 170 |
+| Approval document, revision 2 | 193 |
 | Effect statement | 24 |
 
 The tree also holds the query projection, delegated grant, offline grant, offline chain, budget

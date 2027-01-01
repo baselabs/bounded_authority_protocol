@@ -22,6 +22,7 @@ from .approval_document import (
 )
 from .bounds import Bounds
 from .error import Result, _fail, _require, _unwrap
+from .facts import GrantDecoded
 from .jcs import jcs_encode
 from .json_alg import JInt, JNull, JObject, JString
 from .v1 import HistoricalPublicKey
@@ -166,6 +167,60 @@ def encode(statement: Statement, bounds: Bounds | None = None) -> Result[bytes]:
     return _trying(body)
 
 
+def _verify(
+    document: bytes,
+    decoded: tuple[approval.Document, GrantDecoded],
+    assertion: bytes,
+    content: bytes,
+    expected: Expected,
+    b: Bounds,
+) -> Facts:
+    """Verify a statement over the exact bytes of an already decoded document."""
+    doc, grant = decoded
+    document_hash = sha256(approval._DOCUMENT_DOMAIN + document).digest()
+    _require(_digest(expected.document_digest) == document_hash)
+    statement = _decode(content, b)
+    _require(
+        statement.application == doc.context.application and statement.purpose == expected.purpose
+    )
+    form, binding = doc.form
+    request = (
+        ("invocation", binding) if form == "one_operation" else ("grant", _grant_digest(doc.grant))
+    )
+    _require(statement.request == request)
+    assertion_hash = _unwrap(content_assertion.assertion_digest(assertion, b))
+    _require(dict(doc.effects).get(statement.operation) == assertion_hash)
+    facts = _unwrap(
+        content_assertion.verify_assertion(
+            assertion,
+            content_assertion.ExpectedContentAssertion(
+                attestor=expected.attestor,
+                issuer=expected.issuer,
+                audience=expected.audience,
+                subject=grant.grant_id,
+                profile=_PROFILE,
+                profile_digest=profile_digest(),
+                content_digest=_unwrap(content_assertion.content_digest(content, b)),
+                now=expected.time,
+                bounds=b,
+            ),
+        )
+    )
+    return Facts(
+        1,
+        assertion_hash,
+        document_hash,
+        facts.attestor_key_id,
+        statement.application,
+        statement.operation,
+        statement.request,
+        statement.target,
+        statement.preconditions,
+        statement.purpose,
+        statement.effect,
+    )
+
+
 def verify(document: bytes, assertion: bytes, content: bytes, expected: Expected) -> Result[Facts]:
     """Verify one statement against the exact approved document and trusted attestor."""
 
@@ -173,51 +228,6 @@ def verify(document: bytes, assertion: bytes, content: bytes, expected: Expected
         if type(expected) is not Expected:
             _fail()
         b = _bounds(expected.bounds)
-        doc, grant = approval._decode(document, b)
-        document_hash = sha256(approval._DOCUMENT_DOMAIN + document).digest()
-        _require(_digest(expected.document_digest) == document_hash)
-        statement = _decode(content, b)
-        _require(
-            statement.application == doc.context.application
-            and statement.purpose == expected.purpose
-        )
-        form, binding = doc.form
-        request = (
-            ("invocation", binding)
-            if form == "one_operation"
-            else ("grant", _grant_digest(doc.grant))
-        )
-        _require(statement.request == request)
-        assertion_hash = _unwrap(content_assertion.assertion_digest(assertion, b))
-        _require(dict(doc.effects).get(statement.operation) == assertion_hash)
-        facts = _unwrap(
-            content_assertion.verify_assertion(
-                assertion,
-                content_assertion.ExpectedContentAssertion(
-                    attestor=expected.attestor,
-                    issuer=expected.issuer,
-                    audience=expected.audience,
-                    subject=grant.grant_id,
-                    profile=_PROFILE,
-                    profile_digest=profile_digest(),
-                    content_digest=_unwrap(content_assertion.content_digest(content, b)),
-                    now=expected.time,
-                    bounds=b,
-                ),
-            )
-        )
-        return Facts(
-            1,
-            assertion_hash,
-            document_hash,
-            facts.attestor_key_id,
-            statement.application,
-            statement.operation,
-            statement.request,
-            statement.target,
-            statement.preconditions,
-            statement.purpose,
-            statement.effect,
-        )
+        return _verify(document, approval._decode(document, b), assertion, content, expected, b)
 
     return _trying(body)

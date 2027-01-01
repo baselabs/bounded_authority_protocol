@@ -3,7 +3,7 @@
 use crate::{
     approval_document::{
         self, b64, canonical, closed, digest_value, field, hash, identifier, integer, nonzero,
-        object, payload, string, Form,
+        object, payload, string, Document, Form, GrantTerms, DOC_DOMAIN,
     },
     content_assertion::{
         assertion_digest, content_digest, verify_content_assertion, ExpectedContentAssertion,
@@ -227,9 +227,20 @@ pub fn verify(
     content: &[u8],
     expected: &Expected,
 ) -> Result<Facts> {
+    let decoded = approval_document::decode_document(document, &expected.bounds)?;
+    verify_decoded(document, decoded, assertion, content, expected)
+}
+
+/// Verify a statement against a document that the calling revision has already validated.
+pub(crate) fn verify_decoded(
+    document: &[u8],
+    (doc, grant): (Document, GrantTerms),
+    assertion: &[u8],
+    content: &[u8],
+    expected: &Expected,
+) -> Result<Facts> {
     let bounds = &expected.bounds;
-    let (doc, grant) = approval_document::decode_document(document, bounds)?;
-    let digest = hash(b"BAP-APPROVAL-DOCUMENT\0DOCUMENT\0", document);
+    let digest = hash(DOC_DOMAIN, document);
     if digest != nonzero(&expected.document_digest)? {
         return Err(Invalid);
     }

@@ -22,6 +22,9 @@ from .selector import SelAll, Selector, SelEquals, _parse_path, parse_selector, 
 
 _DOCUMENT = "io.bounded-authority/approval-document"
 _ANSWER = "io.bounded-authority/approval-answer"
+_DOCUMENT_MEMBERS = (
+    "v profile context requester initiator basis profile_revision grant effects form expires_at"
+)
 _DOCUMENT_DOMAIN = b"BAP-APPROVAL-DOCUMENT\0DOCUMENT\0"
 _CHALLENGE_DOMAIN = b"BAP-APPROVAL-DOCUMENT\0CHALLENGE\0"
 _T = TypeVar("_T")
@@ -388,11 +391,14 @@ def _cap(value: Tagged, bounds: Bounds) -> Cap | None:
 
 
 def _decode(document: bytes, bounds: Bounds) -> tuple[Document, GrantDecoded]:
-    fields = _object(
-        _canonical(document, bounds),
-        "v profile context requester initiator basis profile_revision grant effects form expires_at",
-    )
-    _require(_num(fields["v"]) == 1 and _string(fields["profile"]) == _DOCUMENT)
+    return _document(_object(_canonical(document, bounds), _DOCUMENT_MEMBERS), 1, bounds)
+
+
+def _document(
+    fields: dict[str, Tagged], version: int, bounds: Bounds
+) -> tuple[Document, GrantDecoded]:
+    """Check the members both revisions share. The caller's function selects the version."""
+    _require(_num(fields["v"]) == version and _string(fields["profile"]) == _DOCUMENT)
     context = _object(fields["context"], "domain environment realm application")
     binding = Context(
         *(
@@ -467,22 +473,21 @@ def decode(document: bytes, bounds: Bounds | None = None) -> Result[Document]:
 
 def decode_grant(document: bytes, bounds: Bounds | None = None) -> Result[GrantTerms]:
     """Decode the proposed grant's terms."""
+    return _trying(lambda: _terms(_decode(document, _bounds(bounds))[1]))
 
-    def body() -> GrantTerms:
-        _, g = _decode(document, _bounds(bounds))
-        return GrantTerms(
-            g.version,
-            g.issuer,
-            g.grant_id,
-            g.audiences,
-            g.issued_at,
-            g.not_before,
-            g.expires_at,
-            g.holder_thumbprint,
-            g.operations,
-        )
 
-    return _trying(body)
+def _terms(g: GrantDecoded) -> GrantTerms:
+    return GrantTerms(
+        g.version,
+        g.issuer,
+        g.grant_id,
+        g.audiences,
+        g.issued_at,
+        g.not_before,
+        g.expires_at,
+        g.holder_thumbprint,
+        g.operations,
+    )
 
 
 def digest(document: bytes, bounds: Bounds | None = None) -> Result[bytes]:
@@ -610,11 +615,24 @@ def _signature(key: ES256Key | RS256Key, message: bytes, signature: bytes) -> No
 
 
 def _verify(document: bytes, answer: bytes, expected: ExpectedAnswer) -> AnswerFacts:
-    if type(expected) is not ExpectedAnswer or type(expected.credential) is not Credential:
+    if type(expected) is not ExpectedAnswer:
+        _fail()
+    b = _bounds(expected.bounds)
+    return _verify_decoded(document, _decode(document, b), answer, expected, b)
+
+
+def _verify_decoded(
+    document: bytes,
+    decoded: tuple[Document, GrantDecoded],
+    answer: bytes,
+    expected: ExpectedAnswer,
+    b: Bounds,
+) -> AnswerFacts:
+    """Authenticate an answer over the exact bytes of an already decoded document."""
+    if type(expected.credential) is not Credential:
         _fail()
     key = expected.credential
-    b = _bounds(expected.bounds)
-    doc, grant = _decode(document, b)
+    doc, grant = decoded
     client = _answer(answer, b)
     _require(type(expected.context) is Context and doc.context == expected.context)
     now = _int(expected.time, b)
@@ -687,32 +705,35 @@ def grant_signing_input(
 
     def body() -> SigningInput:
         b = _bounds(bounds)
-        doc, grant = _decode(document, b)
-        _unwrap(str_utf8(key_id))
-        _require(1 <= len(key_id) <= _limit(b, "kid_bytes"))
-        _require(
-            all(
-                c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._~-"
-                for c in key_id
-            )
-        )
-        header = JObject(
-            {
-                "alg": _tag("ES256" if grant.version == 3 else "EdDSA"),
-                "kid": _tag(key_id),
-                "typ": _tag("ba+cap"),
-            }
-        )
-        protected = _unwrap(jcs_encode(header, b))
-        _require(len(protected) <= _limit(b, "decoded_segment_bytes"))
-        h, p = _b64(protected), _b64(doc.grant)
-        _require(
-            len(h) <= _limit(b, "encoded_segment_bytes")
-            and len(h) + len(p) + 88 <= _limit(b, "compact_bytes")
-        )
-        return SigningInput("grant", h, p)
+        return _signing_input(*_decode(document, b), key_id, b)
 
     return _trying(body)
+
+
+def _signing_input(doc: Document, grant: GrantDecoded, key_id: str, b: Bounds) -> SigningInput:
+    _unwrap(str_utf8(key_id))
+    _require(1 <= len(key_id) <= _limit(b, "kid_bytes"))
+    _require(
+        all(
+            c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._~-"
+            for c in key_id
+        )
+    )
+    header = JObject(
+        {
+            "alg": _tag("ES256" if grant.version == 3 else "EdDSA"),
+            "kid": _tag(key_id),
+            "typ": _tag("ba+cap"),
+        }
+    )
+    protected = _unwrap(jcs_encode(header, b))
+    _require(len(protected) <= _limit(b, "decoded_segment_bytes"))
+    h, p = _b64(protected), _b64(doc.grant)
+    _require(
+        len(h) <= _limit(b, "encoded_segment_bytes")
+        and len(h) + len(p) + 88 <= _limit(b, "compact_bytes")
+    )
+    return SigningInput("grant", h, p)
 
 
 def _nullable_int(value: int | None, bounds: Bounds) -> Tagged:
@@ -767,45 +788,52 @@ def _effect_entry(entry: tuple[str, bytes | None]) -> JObject:
     return JObject(members)
 
 
+def _wire(document: Document, version: int, extra: dict[str, Tagged], b: Bounds) -> JObject:
+    """Build the members both revisions share. The caller's function selects the version."""
+    if type(document.context) is not Context:
+        _fail()
+    grant = _canonical(document.grant, b)
+    _, terms = _payload(grant, b)
+    _require(type(document.effects) is tuple and len(document.effects) == len(terms.operations))
+    _require(type(document.basis) is tuple and len(document.basis) == 2)
+    kind, value = document.basis
+    _require(kind in ("parent_grant", "authority_profile"))
+    context = document.context
+    return JObject(
+        {
+            "v": JInt(version),
+            **extra,
+            "profile": _tag(_DOCUMENT),
+            "context": JObject(
+                {
+                    "domain": _tag(context.domain),
+                    "environment": _tag(context.environment),
+                    "realm": _tag(context.realm),
+                    "application": _tag(context.application),
+                }
+            ),
+            "requester": _tag(document.requester),
+            "initiator": JNull() if document.initiator is None else _tag(document.initiator),
+            "basis": JObject(
+                {"kind": _tag(kind), "id" if kind == "parent_grant" else "path": _tag(value)}
+            ),
+            "profile_revision": _tag(document.profile_revision),
+            "grant": grant,
+            "effects": JArray(tuple(_effect_entry(entry) for entry in document.effects)),
+            "form": _encode_form(document.form, b),
+            "expires_at": JInt(_int(document.expires_at, b)),
+        }
+    )
+
+
 def encode(document: Document, bounds: Bounds | None = None) -> Result[bytes]:
     """Encode the proposed grant and its approval terms as canonical bytes."""
 
     def body() -> bytes:
-        if type(document) is not Document or type(document.context) is not Context:
+        if type(document) is not Document:
             _fail()
         b = _bounds(bounds)
-        grant = _canonical(document.grant, b)
-        _, terms = _payload(grant, b)
-        _require(type(document.effects) is tuple and len(document.effects) == len(terms.operations))
-        _require(type(document.basis) is tuple and len(document.basis) == 2)
-        kind, value = document.basis
-        _require(kind in ("parent_grant", "authority_profile"))
-        context = document.context
-        wire = JObject(
-            {
-                "v": JInt(1),
-                "profile": _tag(_DOCUMENT),
-                "context": JObject(
-                    {
-                        "domain": _tag(context.domain),
-                        "environment": _tag(context.environment),
-                        "realm": _tag(context.realm),
-                        "application": _tag(context.application),
-                    }
-                ),
-                "requester": _tag(document.requester),
-                "initiator": JNull() if document.initiator is None else _tag(document.initiator),
-                "basis": JObject(
-                    {"kind": _tag(kind), "id" if kind == "parent_grant" else "path": _tag(value)}
-                ),
-                "profile_revision": _tag(document.profile_revision),
-                "grant": grant,
-                "effects": JArray(tuple(_effect_entry(entry) for entry in document.effects)),
-                "form": _encode_form(document.form, b),
-                "expires_at": JInt(_int(document.expires_at, b)),
-            }
-        )
-        encoded = _unwrap(jcs_encode(wire, b))
+        encoded = _unwrap(jcs_encode(_wire(document, 1, {}, b), b))
         _decode(encoded, b)
         return encoded
 

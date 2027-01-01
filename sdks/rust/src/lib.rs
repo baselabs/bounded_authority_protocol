@@ -25,6 +25,7 @@
 
 pub mod action_approval;
 pub mod approval_document;
+pub mod approval_document_v2;
 pub mod approval_record;
 pub mod base64url;
 pub mod bounds;

@@ -136,11 +136,15 @@ func EncodeEffectStatement(s EffectStatement, bounds *Bounds) ([]byte, error) {
 
 // VerifyEffectStatement verifies exact content and an already trusted attestor.
 func VerifyEffectStatement(document []byte, assertion string, content []byte, expected ExpectedEffectStatement) (EffectStatementFacts, error) {
+	return effectVerifyStatement(document, assertion, content, expected, 1)
+}
+
+func effectVerifyStatement(document []byte, assertion string, content []byte, expected ExpectedEffectStatement, revision Int) (EffectStatementFacts, error) {
 	b, err := resolveBounds(expected.Bounds)
 	if err != nil || !approvalNonzero(expected.DocumentDigest) {
 		return EffectStatementFacts{}, ErrInvalid
 	}
-	doc, terms, err := approvalDecodeDocument(document, b)
+	doc, terms, _, err := approvalDecodeDocument(document, revision, b)
 	documentDigest := approvalHash(approvalDocumentDomain, document)
 	if err != nil || documentDigest != [32]byte(expected.DocumentDigest) {
 		return EffectStatementFacts{}, ErrInvalid
