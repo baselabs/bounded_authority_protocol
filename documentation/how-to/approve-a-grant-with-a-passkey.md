@@ -274,3 +274,6 @@ Verify that the first invocation's request digest equals the document's invocati
 Enforce one use in the host runtime. The
 [approval document specification](../../spec/bap-approval-document.md) defines the exact
 payload, ceremony and verification rules.
+
+If your service also enforces conditions that the grant cannot express, see
+[Approve a grant with host terms](approve-a-grant-with-host-terms.md).

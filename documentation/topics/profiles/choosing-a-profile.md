@@ -33,6 +33,7 @@ after a rejection.
 | A holder's signed record of what a request used | Consumption record, `BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.ConsumptionRecord` | Ed25519, contract-major 2 grant |
 | A signed HTTP response bound to its request | Signed response, `BoundedAuthorityProtocol.SignedResponse.V1` | Ed25519 |
 | A person's approval of a grant with a passkey | Approval document, `BoundedAuthorityProtocol.ApprovalDocument` | ES256 or RS256 passkeys |
+| The same approval, covering conditions your service enforces outside the grant | Approval document revision 2, `BoundedAuthorityProtocol.ApprovalDocument.V2` | ES256 or RS256 passkeys |
 | A signed statement of what an action changed | Effect statement, `BoundedAuthorityProtocol.EffectStatement` | Ed25519 |
 | Signed captures of records that a recipient can check for completeness | Evidence archive, `BoundedAuthorityProtocol.EvidenceArchive` | Ed25519 |
 
@@ -105,7 +106,8 @@ API, and its own corpus.
 - **Signed response** (`typ: "ba+signed-response"`) binds an HTTP status and content to the request
   it answers ([spec](../../../spec/bap-signed-response-http-v1.md)).
 - **Approval documents and effect statements** record what a person approved with a passkey and what
-  an action then changed ([guide](../../how-to/approve-a-grant-with-a-passkey.md)).
+  an action then changed ([guide](../../how-to/approve-a-grant-with-a-passkey.md)). Document revision 2
+  also covers your service's own terms ([guide](../../how-to/approve-a-grant-with-host-terms.md)).
 - **Evidence archives** let a recipient check that signed captures are complete and unchanged
   ([guide](../../how-to/verify-an-evidence-archive.md)).
 

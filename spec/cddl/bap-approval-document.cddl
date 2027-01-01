@@ -4,8 +4,11 @@
 ; names, integer lexemes, numeric ceilings, nonzero digests, the rules between members, or the
 ; grant payload rules of each contract-major.
 
-approval-document = {
-  v: 1,
+approval-document = { v: 1, approval-members }
+
+approval-document-v2 = { v: 2, approval-members, terms_digest: approval-digest }
+
+approval-members = (
   profile: "io.bounded-authority/approval-document",
   context: approval-context,
   requester: approval-identifier,
@@ -16,7 +19,7 @@ approval-document = {
   effects: [1*64 approval-effect],
   form: approval-form,
   expires_at: int
-}
+)
 
 approval-context = {
   domain: approval-identifier,

@@ -27,6 +27,7 @@ defmodule BoundedAuthorityProtocol.ApprovalDocument do
   @context_fields ~w(domain environment realm application)
   @cap_fields ~w(window_seconds max_count sum_path max_sum distinct_path max_distinct release_on_final_result)
   @document_fields ~w(v profile context requester initiator basis profile_revision grant effects form expires_at)
+  @terms_document_fields ["terms_digest" | @document_fields]
   @answer_fields ~w(v profile nonce credential_id authenticator_data client_data_json signature)
   @invalid {:error, :invalid}
 
@@ -81,15 +82,19 @@ defmodule BoundedAuthorityProtocol.ApprovalDocument do
   """
   @spec encode(BoundedAuthorityProtocol.ApprovalDocument.Document.t(), Bounds.t() | map()) ::
           {:ok, binary()} | {:error, :invalid}
-  def encode(document, limits) do
+  def encode(document, limits), do: encode_document(document, nil, 1, limits)
+
+  @doc false
+  def encode_document(document, terms_digest, revision, limits) do
     with true <- Codec.shape?(document, Document.__struct__()),
          {:ok, bounds} <- Bounds.coerce(limits),
          true <- Codec.shape?(document.context, Context.__struct__()),
          {:ok, terms, grant} <- Grants.decode(document.grant, bounds),
          true <-
            is_list(document.effects) and length(document.effects) == length(terms.operations),
-         {:ok, bytes} <- Codec.encode_object(document_fields(document, grant), bounds),
-         {:ok, ^document, _} <- validated_document(bytes, bounds) do
+         fields = revision_fields(document_fields(document, grant), revision, terms_digest),
+         {:ok, bytes} <- Codec.encode_object(fields, bounds),
+         {:ok, ^document, _, ^terms_digest} <- validated_document(bytes, revision, bounds) do
       {:ok, bytes}
     else
       _ -> @invalid
@@ -110,7 +115,7 @@ defmodule BoundedAuthorityProtocol.ApprovalDocument do
           {:ok, BoundedAuthorityProtocol.ApprovalDocument.Document.t()} | {:error, :invalid}
   def decode(bytes, limits) do
     with {:ok, bounds} <- Bounds.coerce(limits),
-         {:ok, document, _} <- validated_document(bytes, bounds) do
+         {:ok, document, _, _} <- validated_document(bytes, 1, bounds) do
       {:ok, document}
     end
   end
@@ -127,7 +132,7 @@ defmodule BoundedAuthorityProtocol.ApprovalDocument do
           {:ok, BoundedAuthorityProtocol.ApprovalDocument.GrantTerms.t()} | {:error, :invalid}
   def decode_grant(bytes, limits) do
     with {:ok, bounds} <- Bounds.coerce(limits),
-         {:ok, _, terms} <- validated_document(bytes, bounds) do
+         {:ok, _, terms, _} <- validated_document(bytes, 1, bounds) do
       {:ok, terms}
     end
   end
@@ -235,15 +240,25 @@ defmodule BoundedAuthorityProtocol.ApprovalDocument do
           {:ok, BoundedAuthorityProtocol.ApprovalDocument.AnswerFacts.t()} | {:error, :invalid}
   def verify_answer(document_bytes, answer_bytes, expected) do
     with true <- Codec.shape?(expected, ExpectedAnswer.__struct__()),
-         {:ok, bounds} <- Bounds.coerce(expected.bounds),
-         {:ok, document, terms} <- validated_document(document_bytes, bounds),
+         {:ok, facts, _} <- verified_answer(document_bytes, answer_bytes, expected, 1) do
+      {:ok, facts}
+    else
+      _ -> @invalid
+    end
+  end
+
+  @doc false
+  def verified_answer(document_bytes, answer_bytes, expected, revision) do
+    with {:ok, bounds} <- Bounds.coerce(expected.bounds),
+         {:ok, document, terms, terms_digest} <-
+           validated_document(document_bytes, revision, bounds),
          {:ok, answer} <- parse_answer(answer_bytes, bounds),
          true <- document.context === expected.context,
          true <- Codec.integer?(expected.time, bounds) and expected.time < document.expires_at,
          digest = document_digest(document_bytes),
          {:ok, challenge} <- challenge(expected_challenge(expected, digest), bounds),
          {:ok, facts} <- WebAuthn.verify(document, answer, expected, challenge, bounds) do
-      {:ok, WebAuthn.answer_facts(facts, expected, digest, terms.grant_id)}
+      {:ok, WebAuthn.answer_facts(facts, expected, digest, terms.grant_id), terms_digest}
     else
       _ -> @invalid
     end
@@ -261,41 +276,44 @@ defmodule BoundedAuthorityProtocol.ApprovalDocument do
           {:ok, BoundedAuthorityProtocol.V1.SigningInput.t()} | {:error, :invalid}
   def grant_signing_input(bytes, key_id, limits) do
     with {:ok, bounds} <- Bounds.coerce(limits),
-         {:ok, document, terms} <- validated_document(bytes, bounds) do
+         {:ok, document, terms, _} <- validated_document(bytes, 1, bounds) do
       Grants.signing_input(terms, document.grant, key_id, bounds)
     end
   end
 
+  # The caller's function selects the revision. The bytes never do.
   @doc false
-  def validated_document(bytes, %Bounds{} = bounds) do
+  def validated_document(bytes, revision, %Bounds{} = bounds) do
     with {:ok, fields} <- Codec.canonical_object(bytes, bounds),
-         true <- Codec.closed?(fields, @document_fields),
+         true <- Codec.closed?(fields, members(revision)),
          %{
-           "v" => {:integer, 1},
+           "v" => {:integer, ^revision},
            "profile" => {:string, @profile},
            "requester" => {:string, requester},
-           "profile_revision" => {:string, revision},
+           "profile_revision" => {:string, profile_revision},
            "expires_at" => {:integer, expires_at}
          } <- fields,
-         true <- Codec.identifier?(requester, bounds) and Codec.identifier?(revision, bounds),
+         true <-
+           Codec.identifier?(requester, bounds) and Codec.identifier?(profile_revision, bounds),
          {:ok, initiator} <- optional_identifier(fields["initiator"], bounds),
          {:ok, context} <- context(fields["context"], bounds),
          {:ok, basis} <- basis(fields["basis"], bounds),
          {:ok, payload, terms} <- Grants.decode_tagged(fields["grant"], bounds),
          {:ok, effects} <- effects(fields["effects"], terms.operations),
-         {:ok, form} <- form(fields["form"], terms, expires_at, bounds) do
+         {:ok, form} <- form(fields["form"], terms, expires_at, bounds),
+         {:ok, terms_digest} <- terms_digest(fields, revision) do
       {:ok,
        %Document{
          context: context,
          requester: requester,
          initiator: initiator,
          basis: basis,
-         profile_revision: revision,
+         profile_revision: profile_revision,
          expires_at: expires_at,
          grant: payload,
          effects: effects,
          form: form
-       }, terms}
+       }, terms, terms_digest}
     else
       _ -> @invalid
     end
@@ -303,6 +321,18 @@ defmodule BoundedAuthorityProtocol.ApprovalDocument do
 
   @doc false
   def document_digest(bytes), do: :crypto.hash(:sha256, [@document_domain, bytes])
+
+  defp members(1), do: @document_fields
+  defp members(2), do: @terms_document_fields
+
+  defp terms_digest(_fields, 1), do: {:ok, nil}
+  defp terms_digest(fields, 2), do: Codec.decode_digest(fields["terms_digest"])
+
+  defp revision_fields(fields, 1, nil), do: fields
+
+  defp revision_fields(fields, 2, terms_digest) do
+    Map.merge(fields, %{"v" => {:integer, 2}, "terms_digest" => Codec.encoded(terms_digest)})
+  end
 
   defp context(value, bounds) do
     with {:ok, fields} <- Codec.object(value, @context_fields),

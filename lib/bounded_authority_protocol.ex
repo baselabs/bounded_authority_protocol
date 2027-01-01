@@ -34,6 +34,7 @@ defmodule BoundedAuthorityProtocol do
     * `BoundedAuthorityProtocol.ApprovalDocument`, `BoundedAuthorityProtocol.EffectStatement` and
       `BoundedAuthorityProtocol.EvidenceArchive`: a passkey approval of a grant, a statement of
       what an action changed, and signed captures a recipient can check for completeness.
+      `BoundedAuthorityProtocol.ApprovalDocument.V2` also covers the host's own terms.
     * `BoundedAuthorityProtocol.Ed25519` and `BoundedAuthorityProtocol.Es256`: the signature
       rules each suite's verification and producer surfaces share.
 

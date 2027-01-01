@@ -3,13 +3,15 @@
 # Approval document
 
 Profile identifier `io.bounded-authority/approval-document`
-Document and answer revision `1`
+Document revisions `1` and `2`
+Answer revision `1`
 Requirement prefix `REQ-AD-`
 
 This profile defines the document a person approves or refuses with a passkey before a grant is
 issued, the WebAuthn challenge that signs that choice, and the verification of one answer. The
 document holds the exact grant payload. The answer binds the document, case, document revision,
-slot, role and action.
+slot, role and action. A revision 2 document also holds the digest of terms that the host enforces
+outside the grant, so the same answer covers them.
 
 The key words MUST, MUST NOT and MAY are used as in BCP 14 when they appear in capitals.
 
@@ -41,7 +43,8 @@ root. A grant that does not fit inside a document cannot be approved through thi
 
 ## Document
 
-**REQ-AD-DOCUMENT.** The document has exactly these members.
+**REQ-AD-DOCUMENT.** A revision 1 document has exactly these members. [Revision 2](#revision-2-host-terms)
+adds one.
 
 | Member | Value |
 |---|---|
@@ -120,6 +123,49 @@ these members. The cap applies to the grant as a whole.
 least one maximum is set. Paths follow the selector path rules. Integers fit `integer_magnitude`.
 The grant carries the consented selectors and lifetime. The host enforces the cap.
 
+## Revision 2: host terms
+
+A host can enforce conditions that the grant cannot express. Revision 2 puts the digest of those
+conditions, the host's terms, in the document that the person signs.
+
+**REQ-AD-REVISION-2.** A revision 2 document has every revision 1 member under the same rules, with
+two differences: `v` is the integer `2`, and the document has the required top-level member
+`terms_digest`. Both forms and contract-majors 1, 2 and 3 are available. The bounds are the same for
+both revisions, and the same content is 61 bytes longer in revision 2. The digest and challenge
+domains, the challenge inputs and the answer are also the same.
+
+**REQ-AD-TERMS-DIGEST.** `terms_digest` is a digest member under REQ-AD-TEXT and is never null. The
+host computes it over the exact bytes of its terms.
+
+**REQ-AD-REVISION-SELECTION.** Each revision has its own named functions. Revision 1 functions
+refuse `v` 2, and refuse revision 1 with a `terms_digest`. Revision 2 functions refuse `v` 1, a
+missing `terms_digest` and every other revision. No function selects the revision from the bytes.
+The host MUST choose the revision from its own stored case.
+
+**REQ-AD-TERMS-VERIFY.** The caller of answer verification and of the grant signing input supplies
+the expected terms digest: 32 bytes, at least one nonzero. Both functions refuse when it is missing,
+malformed or different from the document's `terms_digest`. Answer verification also checks every
+condition of REQ-AD-VERIFY. Effect statement verification covers the terms through the expected
+document digest.
+
+**REQ-AD-TERMS-HOST.** A verifier checks the digest and never sees the terms. The host has these
+duties:
+
+1. It MUST define the format of the terms and put a format name inside the digested bytes. Terms
+   only add limits. They MUST NOT widen the grant.
+2. It MUST compute the digest from its own stored terms before it issues a challenge, before it
+   counts an answer and before it issues the grant. It MUST refuse when the digest differs.
+3. It MUST show the person the terms that the digest covers.
+4. It MUST issue the grant only from the exact document bytes whose digest equals the verified
+   document digest in the answer facts. Equal terms do not make two documents equal: a second
+   document can carry the same terms digest and a different grant.
+5. It MUST enforce those terms at every use of the grant.
+6. It MUST keep the exact digested terms bytes and the exact approved document as long as it keeps
+   the evidence of the approval.
+
+The issued grant has no reference to the terms. A service that sees only the grant cannot know that
+they exist.
+
 ## Digest and challenge
 
 **REQ-AD-DIGEST.** Decode and check the document first, then compute:
@@ -149,6 +195,10 @@ SHA-256(ASCII("BAP-APPROVAL-DOCUMENT") || 0x00 || ASCII("CHALLENGE") || 0x00 || 
 The host MUST draw the nonce from a cryptographic random source, use it for one ceremony and keep
 it until the answer is accepted or the ceremony ends. The all-zero nonce is refused. The host MUST
 fix the role of every slot before it issues a challenge.
+
+A role identifier MAY stand for a fixed set of host roles. The host MUST fix and record that set
+before it issues a challenge. An answer authenticates the identifier for one slot and one action.
+The host MUST NOT count one person more than once toward the same approval requirement.
 
 The challenge and digest use different domains. Neither equals a request, content or effect digest
 preimage.
@@ -219,11 +269,13 @@ as an answer identity or replay key.
 **REQ-AD-FACTS.** Success returns the document digest, context, case, revision, slot, role, action,
 nonce, person, credential ID, RP ID, origin, signature counter, backup flags, grant ID and
 `trust: :not_evaluated`. Diagnostic rendering redacts values. Facts contain no decision, public key,
-signature or client data. A `refuse` fact is a verified refusal, never an approval.
+signature or client data. A `refuse` fact is a verified refusal, never an approval. Revision 2 facts
+also return the terms digest.
 
 ## Elixir interface
 
-`BoundedAuthorityProtocol.ApprovalDocument` owns the profile. `limits` is a `V1.Bounds` struct or
+`BoundedAuthorityProtocol.ApprovalDocument` owns revision 1 and the values that both revisions
+share. `limits` is a `V1.Bounds` struct or
 tightening map. Every function returns `{:ok, value}` or `{:error, :invalid}`.
 
 | Function | Success value |
@@ -265,6 +317,24 @@ bytes. Variants are:
 - `public_key`: `{:es256, point}` or `{:rs256, modulus, 65_537}`.
 - `valid_before`: a time or `:unbounded`.
 
+### Revision 2
+
+`BoundedAuthorityProtocol.ApprovalDocument.V2` owns revision 2. Use `ApprovalDocument` for
+`grant_payload`, `invocation_digest`, `challenge`, `encode_answer` and `decode_answer`.
+
+| Function | Success value |
+|---|---|
+| `encode(document, limits)` | Canonical bytes from a `V2.Document` |
+| `decode(document_bytes, limits)` | `V2.Document` |
+| `decode_grant(document_bytes, limits)` | `ApprovalDocument.GrantTerms` |
+| `digest(document_bytes, limits)` | 32-byte document digest |
+| `verify_answer(document_bytes, answer_bytes, expected)` | `V2.AnswerFacts` |
+| `grant_signing_input(document_bytes, terms_digest, key_id, limits)` | The selected major's `V1.SigningInput` over the unchanged payload |
+| `verify_effect_statement(document_bytes, assertion, content, expected)` | `EffectStatement.Facts` |
+
+`V2.Document`, `V2.ExpectedAnswer` and `V2.AnswerFacts` have the fields of the revision 1 structs of
+the same name and `terms_digest` as 32 raw bytes. `V2.AnswerFacts.version` is 2.
+
 ## Conformance
 
 **REQ-AD-CONFORMANCE.** The corpus covers canonical documents for both forms and all three majors,
@@ -274,5 +344,9 @@ builds it. Every verifier in this repository runs it. Each case below changes on
 refused: case, revision, slot, role, action, person, requester, initiator, effect statement,
 declared effect absence, grant, nonce, context member, key, retired key, not yet valid key and
 missing credential.
+
+Revision 2 has its own corpus, `approval-document-v2`, with those cases again through the revision 2
+functions. It adds a changed or malformed terms digest in the document, in the expected answer and
+in the signing call, and the refusal of each revision's documents by the other's functions.
 
 The [CDDL](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/cddl/bap-approval-document.cddl) describes shapes and is informative.

@@ -114,11 +114,15 @@ defmodule BoundedAuthorityProtocol.EffectStatement do
           BoundedAuthorityProtocol.EffectStatement.Expected.t()
         ) ::
           {:ok, BoundedAuthorityProtocol.EffectStatement.Facts.t()} | {:error, :invalid}
-  def verify(document_bytes, assertion, content, expected) do
+  def verify(document_bytes, assertion, content, expected),
+    do: verify_document(document_bytes, assertion, content, expected, 1)
+
+  @doc false
+  def verify_document(document_bytes, assertion, content, expected, revision) do
     with true <- Codec.shape?(expected, Expected.__struct__()),
          {:ok, bounds} <- Bounds.coerce(expected.bounds),
-         {:ok, %{context: context} = document, terms} <-
-           ApprovalDocument.validated_document(document_bytes, bounds),
+         {:ok, %{context: context} = document, terms, _} <-
+           ApprovalDocument.validated_document(document_bytes, revision, bounds),
          true <- expected.document_digest === ApprovalDocument.document_digest(document_bytes),
          {:ok, statement} <- parse(content, bounds),
          true <- statement.application == context.application,

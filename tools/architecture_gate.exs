@@ -437,12 +437,17 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
       {:cap_path, 3} => %{enum_reduce: 1},
       {:challenge, 2} => %{variable_call: 8},
       {:context, 2} => %{variable_call: 3},
-      {:encode, 2} => %{variable_call: 7},
       {:encode_answer, 2} => %{variable_call: 5},
+      {:encode_document, 4} => %{variable_call: 7},
       {:parse_answer, 2} => %{variable_call: 8},
       {:parse_form, 4} => %{variable_call: 2},
-      {:validated_document, 2} => %{variable_call: 10},
-      {:verify_answer, 3} => %{variable_call: 8}
+      {:validated_document, 3} => %{variable_call: 11},
+      {:verified_answer, 4} => %{variable_call: 7},
+      {:verify_answer, 3} => %{variable_call: 2}
+    },
+    "Elixir.BoundedAuthorityProtocol.ApprovalDocument.V2.beam" => %{
+      {:grant_signing_input, 4} => %{variable_call: 3},
+      {:verify_answer, 3} => %{variable_call: 3}
     },
     "Elixir.BoundedAuthorityProtocol.ApprovalDocument.Codec.beam" => %{
       {:canonical_object, 2} => %{variable_call: 2},
@@ -465,7 +470,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
       {:parse, 2} => %{variable_call: 9},
       {:request, 1} => %{variable_call: 2},
       {:target, 2} => %{variable_call: 2},
-      {:verify, 4} => %{variable_call: 12}
+      {:verify_document, 5} => %{variable_call: 12}
     },
     "Elixir.BoundedAuthorityProtocol.Delegation.beam" => %{
       {:attenuates_operations?, 3} => %{variable_call: 2},
@@ -1740,6 +1745,24 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
                                     @struct_exports,
                                   "Elixir.BoundedAuthorityProtocol.ApprovalDocument.GrantTerms.beam" =>
                                     @struct_exports,
+                                  "Elixir.BoundedAuthorityProtocol.ApprovalDocument.V2.AnswerFacts.beam" =>
+                                    @struct_exports,
+                                  "Elixir.BoundedAuthorityProtocol.ApprovalDocument.V2.Document.beam" =>
+                                    @struct_exports,
+                                  "Elixir.BoundedAuthorityProtocol.ApprovalDocument.V2.ExpectedAnswer.beam" =>
+                                    @struct_exports,
+                                  "Elixir.BoundedAuthorityProtocol.ApprovalDocument.V2.beam" => [
+                                    __info__: 1,
+                                    module_info: 0,
+                                    module_info: 1,
+                                    decode: 2,
+                                    decode_grant: 2,
+                                    digest: 2,
+                                    encode: 2,
+                                    grant_signing_input: 4,
+                                    verify_answer: 3,
+                                    verify_effect_statement: 4
+                                  ],
                                   "Elixir.BoundedAuthorityProtocol.EffectStatement.Expected.beam" =>
                                     @struct_exports,
                                   "Elixir.BoundedAuthorityProtocol.EffectStatement.Facts.beam" =>
@@ -1758,10 +1781,12 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
                                     document_digest: 1,
                                     encode: 2,
                                     encode_answer: 2,
+                                    encode_document: 4,
                                     grant_payload: 2,
                                     grant_signing_input: 3,
                                     invocation_digest: 4,
-                                    validated_document: 2,
+                                    validated_document: 3,
+                                    verified_answer: 4,
                                     verify_answer: 3
                                   ],
                                   "Elixir.BoundedAuthorityProtocol.EffectStatement.beam" => [
@@ -1772,7 +1797,8 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
                                     encode: 2,
                                     grant_digest: 2,
                                     profile_digest: 0,
-                                    verify: 4
+                                    verify: 4,
+                                    verify_document: 5
                                   ],
                                   "Elixir.BoundedAuthorityProtocol.EvidenceArchive.ChainPin.beam" =>
                                     @struct_exports,
@@ -2263,6 +2289,10 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
     BoundedAuthorityProtocol.ApprovalDocument.Document
     BoundedAuthorityProtocol.ApprovalDocument.ExpectedAnswer
     BoundedAuthorityProtocol.ApprovalDocument.GrantTerms
+    BoundedAuthorityProtocol.ApprovalDocument.V2
+    BoundedAuthorityProtocol.ApprovalDocument.V2.AnswerFacts
+    BoundedAuthorityProtocol.ApprovalDocument.V2.Document
+    BoundedAuthorityProtocol.ApprovalDocument.V2.ExpectedAnswer
     BoundedAuthorityProtocol.ApprovalDocument
     BoundedAuthorityProtocol.EffectStatement.Expected
     BoundedAuthorityProtocol.EffectStatement.Facts
@@ -2605,6 +2635,12 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
       ~w(action bounds case_id context credential nonce origin person revision role rp_id separation slot time)a,
     "BoundedAuthorityProtocol.ApprovalDocument.GrantTerms" =>
       ~w(audiences expires_at grant_id holder_thumbprint issued_at issuer not_before operations version)a,
+    "BoundedAuthorityProtocol.ApprovalDocument.V2.AnswerFacts" =>
+      ~w(action backed_up backup_eligible case_id context credential_id document_digest grant_id nonce origin person revision role rp_id sign_count slot terms_digest trust version)a,
+    "BoundedAuthorityProtocol.ApprovalDocument.V2.Document" =>
+      ~w(basis context effects expires_at form grant initiator profile_revision requester terms_digest)a,
+    "BoundedAuthorityProtocol.ApprovalDocument.V2.ExpectedAnswer" =>
+      ~w(action bounds case_id context credential nonce origin person revision role rp_id separation slot terms_digest time)a,
     "BoundedAuthorityProtocol.EffectStatement.Expected" =>
       ~w(attestor audience bounds document_digest issuer purpose time)a,
     "BoundedAuthorityProtocol.EffectStatement.Facts" =>
@@ -2918,6 +2954,9 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
     "lib/bounded_authority_protocol/approval_document/document.ex",
     "lib/bounded_authority_protocol/approval_document/expected_answer.ex",
     "lib/bounded_authority_protocol/approval_document/grant_terms.ex",
+    "lib/bounded_authority_protocol/approval_document/v2/answer_facts.ex",
+    "lib/bounded_authority_protocol/approval_document/v2/document.ex",
+    "lib/bounded_authority_protocol/approval_document/v2/expected_answer.ex",
     "lib/bounded_authority_protocol/effect_statement/expected.ex",
     "lib/bounded_authority_protocol/effect_statement/facts.ex",
     "lib/bounded_authority_protocol/effect_statement/statement.ex",
@@ -3205,6 +3244,7 @@ max_sum
 distinct_path
 max_distinct
 release_on_final_result
+terms_digest
 target
 preconditions
 purpose
@@ -4429,6 +4469,13 @@ assertion_digest
            {"Enum", :zip},
            {"Map", :new}
          ]
+
+  defp approved_source_call?(
+         "lib/bounded_authority_protocol/approval_document/v2.ex",
+         "Map",
+         :pop!
+       ),
+       do: true
 
   defp approved_source_call?(
          "lib/bounded_authority_protocol/approval_document/codec.ex",
@@ -5721,6 +5768,9 @@ assertion_digest
          "Elixir.BoundedAuthorityProtocol.ApprovalDocument.Document.beam",
          "Elixir.BoundedAuthorityProtocol.ApprovalDocument.ExpectedAnswer.beam",
          "Elixir.BoundedAuthorityProtocol.ApprovalDocument.GrantTerms.beam",
+         "Elixir.BoundedAuthorityProtocol.ApprovalDocument.V2.AnswerFacts.beam",
+         "Elixir.BoundedAuthorityProtocol.ApprovalDocument.V2.Document.beam",
+         "Elixir.BoundedAuthorityProtocol.ApprovalDocument.V2.ExpectedAnswer.beam",
          "Elixir.BoundedAuthorityProtocol.EffectStatement.Expected.beam",
          "Elixir.BoundedAuthorityProtocol.EffectStatement.Facts.beam",
          "Elixir.BoundedAuthorityProtocol.EffectStatement.Statement.beam",
@@ -5868,6 +5918,9 @@ assertion_digest
           {Function, :identity},
           {Range, :new}
         ]
+
+      "Elixir.BoundedAuthorityProtocol.ApprovalDocument.V2.beam" ->
+        [{Map, :pop!}]
 
       "Elixir.BoundedAuthorityProtocol.ApprovalDocument.Codec.beam" ->
         [
@@ -6948,6 +7001,7 @@ assertion_digest
            "Elixir.BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer.RequestEncoding.beam",
            "Elixir.BoundedAuthorityProtocol.Conformance.PermissionAnswer.beam",
            "Elixir.BoundedAuthorityProtocol.ApprovalDocument.beam",
+           "Elixir.BoundedAuthorityProtocol.ApprovalDocument.V2.beam",
            "Elixir.BoundedAuthorityProtocol.ApprovalDocument.Codec.beam",
            "Elixir.BoundedAuthorityProtocol.ApprovalDocument.Grants.beam",
            "Elixir.BoundedAuthorityProtocol.ApprovalDocument.WebAuthn.beam",

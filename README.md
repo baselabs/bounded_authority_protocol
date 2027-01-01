@@ -132,7 +132,7 @@ The final value is `{"publish_article", :not_evaluated}`. Dispatch only after ho
 - [Files, messages, tool calls and queries](documentation/how-to/detached-artifact.md)
 - [Delegated](documentation/how-to/delegation.md) and [offline](documentation/how-to/offline-grant.md) grants, and [signed budgets](documentation/how-to/budget-assertion.md)
 - [Permission answers](documentation/how-to/permission-answer.md) and [session limits](documentation/how-to/session-bounds.md) for agents
-- [Passkey approvals](documentation/how-to/approve-a-grant-with-a-passkey.md) and [evidence archives](documentation/how-to/verify-an-evidence-archive.md)
+- [Passkey approvals](documentation/how-to/approve-a-grant-with-a-passkey.md), [approvals with host terms](documentation/how-to/approve-a-grant-with-host-terms.md) and [evidence archives](documentation/how-to/verify-an-evidence-archive.md)
 - [Verify action approval](documentation/how-to/verify-action-approval.md)
 - [Run every packaged corpus](documentation/how-to/recipes.md#run-every-packaged-corpus)
 - [Upgrade the package](documentation/how-to/upgrading.md)

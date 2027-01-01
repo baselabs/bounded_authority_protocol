@@ -438,9 +438,11 @@ priv/conformance/application-profiles/delegated-grant/budget-links.json
 priv/conformance/application-profiles/consumption-record/cases.json
 priv/conformance/application-profiles/offline-chain/cases.json
 priv/conformance/application-profiles/approval-document/cases.json
+priv/conformance/application-profiles/approval-document-v2/cases.json
 priv/conformance/application-profiles/effect-statement/cases.json
 priv/conformance/application-profiles/evidence-archive/cases.json
 conformance/generators/approval-document-signatures.json
+conformance/generators/approval-document-v2-signatures.json
 sdks/go/conformance/corpus-producer-canonicality/cases/es256-assemble/probe.json
 sdks/rust/conformance/corpus-producer-canonicality/cases/ed25519-export-encode/probe.json
 priv/conformance/attestation-profiles/signed-response-http/v1/response-claim-cases.json
@@ -566,8 +568,10 @@ priv/conformance/producer-canonicality/cases/ed25519-assemble/probe.json
 sdks/go/conformance/corpus-producer-canonicality/cases/ed25519-assemble/probe.json
 priv/conformance/application-profiles/offline-chain/cases.json
 priv/conformance/application-profiles/approval-document/cases.json
+priv/conformance/application-profiles/approval-document-v2/cases.json
 priv/conformance/application-profiles/evidence-archive/cases.json
 conformance/generators/approval-document-signatures.json
+conformance/generators/approval-document-v2-signatures.json
 sdks/rust/wasm/host/tests/data/maximum-archive.json
 test_support/budget_link_edges.json
 test_support/delegation_guard_cases.json
@@ -666,6 +670,7 @@ priv/conformance/application-profiles/cross-surface/profile.json
 priv/conformance/application-profiles/delegated-grant/profile.json
 priv/conformance/application-profiles/consumption-record/profile.json
 priv/conformance/application-profiles/offline-chain/cases.json
+priv/conformance/application-profiles/approval-document-v2/cases.json
 priv/conformance/application-profiles/effect-statement/cases.json
 priv/conformance/application-profiles/evidence-archive/cases.json
 sdks/go/conformance/corpus-producer-canonicality/cases/es256-export-encode/probe.json

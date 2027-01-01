@@ -15,6 +15,20 @@ end
 `~> 2.1` admits every later 2.x release. Then run `mix deps.update bounded_authority_protocol` and
 the packaged corpora ([Recipes](recipes.md#run-every-packaged-corpus)).
 
+## From 2.1 to 2.2
+
+Your code needs no change. Approval document revision 1 keeps its bytes, functions and verdicts.
+
+Revision 2 adds the digest of terms that your service enforces outside the grant. To use it:
+
+1. Call the functions in `BoundedAuthorityProtocol.ApprovalDocument.V2` for new cases, and record the
+   revision in each case. See
+   [Approve a grant with host terms](approve-a-grant-with-host-terms.md).
+2. Keep calling `BoundedAuthorityProtocol.ApprovalDocument` for cases that hold revision 1 documents.
+   Each revision's functions refuse the other's documents.
+3. Update every verifier of these documents before you issue the first one. An earlier release
+   refuses revision 2.
+
 ## From 2.0 to 2.1
 
 Your code needs no change. Contract-majors 1, 2 and 3 and the existing profiles keep their bytes,

@@ -6,6 +6,13 @@ All notable changes to `bounded_authority_protocol` are documented here.
 
 ### Added
 
+- A passkey approval can cover conditions that a host enforces outside the grant. Approval document
+  revision 2 carries the digest of the host's terms, and answer verification and the grant signing
+  input refuse a different digest. Use `ApprovalDocument.V2`, or the revision 2 functions in the
+  Python, Go and Rust verifiers. Revision 1 keeps its bytes, functions and verdicts. See
+  [Approve a grant with host terms](documentation/how-to/approve-a-grant-with-host-terms.md).
+- The governance policy adds the application document revision, a change class for a new integer `v`
+  under an existing application document profile.
 - The standalone browser module exposes the TypeScript verifier's offline grants, budget assertions,
   session bounds, signed responses, query projections, tool-call artifacts, evidence archives and
   holder admissions. It also exposes incremental artifact digests and consumption-record checks.

@@ -14,6 +14,8 @@ normative specifications, and in the [errata registry](errata.md).
   [Byte-distinct sibling proof profiles](#byte-distinct-sibling-proof-profiles).
 - **Sibling attestation profile:** the same, for standalone attestations. See
   [Byte-distinct sibling attestation profiles](#byte-distinct-sibling-attestation-profiles).
+- **Application document revision:** a new integer `v` under the same profile identifier. See
+  [Application document revisions](#application-document-revisions).
 - **Package-major API revision:** see [Package-major API revisions](#package-major-api-revisions).
 - **Wire or verification change to an existing profile:** a new contract-major only.
 
@@ -28,7 +30,8 @@ package major changes no wire profile.
 
 From package 1.0.0:
 
-- **Minor:** a new contract-major, a new sibling profile, a new public function, a new optional
+- **Minor:** a new contract-major, a new sibling profile, a new application document revision, a new
+  public function, a new optional
   argument, or a new struct field with a default; a soundness repair that meets every condition of
   § [Soundness repairs](#soundness-repairs); a clarifying change; a raised toolchain floor
   (Elixir or Erlang/OTP), announced in the CHANGELOG.
@@ -100,6 +103,21 @@ verification path, verified only through its own named API; it can name the dige
 public namespace, normative specification, profile-scoped requirement range, conformance corpus identity, and registry entry; it single-sources the shared primitives of the contract-major it binds;
 a shipped SDK that implements the profile passes its whole corpus first, and [Other languages](../sdks/other-languages.md) lists which SDKs do; its first publication is a package minor release (§ [Package versions](#package-versions)) with immutable source,
 package, corpus, and real-substrate release evidence. No runtime registry, negotiation, inference, fallback, or plugin mechanism exists.
+
+## Application document revisions
+
+An application document, such as an [approval document](../../../spec/bap-approval-document.md),
+names its profile and its revision in its own bytes. It has no contract-major and no signed `typ`. A
+new revision is a new integer `v` under the same profile identifier. It is permitted only when all of
+the following hold:
+
+1. every earlier revision's functions refuse it;
+2. it has its own named functions and its own additive corpus;
+3. no certified verdict changes;
+4. the earlier revision keeps its bytes, functions and verdicts.
+
+Accepting a new revision is an explicit choice by the deployment. It ships in a package minor
+release (§ [Package versions](#package-versions)).
 
 ## Change control
 

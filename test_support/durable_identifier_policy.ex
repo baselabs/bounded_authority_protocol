@@ -72,6 +72,10 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
     "lib/bounded_authority_protocol/approval_document/grants.ex" => [
       "BoundedAuthorityProtocol.V1"
     ],
+    "lib/bounded_authority_protocol/approval_document/v2.ex" => ["BoundedAuthorityProtocol.V1"],
+    "lib/bounded_authority_protocol/approval_document/v2/expected_answer.ex" => [
+      "BoundedAuthorityProtocol.V1"
+    ],
     "lib/bounded_authority_protocol/approval_document/web_authn.ex" => [
       "BoundedAuthorityProtocol.V1"
     ],
@@ -423,6 +427,15 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
                                  "priv/conformance/attestation-profiles/budget-window/v1/profile.json",
                                  "priv/conformance/attestation-profiles/budget-window/v1/successor-cases.json"
                                ])
+  # Approval document revision 2 (spec/bap-approval-document.md): an application document revision
+  # has its own named functions and its own additive corpus beside revision 1.
+  @approval_document_revision_paths MapSet.new([
+                                      "lib/bounded_authority_protocol/approval_document/v2.ex",
+                                      "lib/bounded_authority_protocol/approval_document/v2/answer_facts.ex",
+                                      "lib/bounded_authority_protocol/approval_document/v2/document.ex",
+                                      "lib/bounded_authority_protocol/approval_document/v2/expected_answer.ex"
+                                    ])
+  @approval_document_revision_corpus "priv/conformance/application-profiles/approval-document-v2/"
   @requirement_ids "test/fixtures/durable_identifier_requirements.txt"
                    |> File.read!()
                    |> String.split()
@@ -599,7 +612,7 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
   end
 
   defp contract_identity?(path, :path, name),
-    do: current_major_path?(path, name)
+    do: current_major_path?(path, name) or approval_document_revision_path?(path, name)
 
   defp contract_identity?(path, :module, name) do
     ((name == "BoundedAuthorityProtocol.V1" or
@@ -629,12 +642,31 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
          MapSet.member?(@role_attestation_profile_paths, path)) or
       (String.starts_with?(name, "BoundedAuthorityProtocol.HolderCustodyAttestation.V1") and
          MapSet.member?(@holder_custody_attestation_profile_paths, path)) or
+      ((name == "BoundedAuthorityProtocol.ApprovalDocument.V2" or
+          String.starts_with?(name, "BoundedAuthorityProtocol.ApprovalDocument.V2.")) and
+         MapSet.member?(@approval_document_revision_paths, path)) or
       (name == "BoundedAuthorityProtocol.Conformance.V1SchemaTest" and
          path == "test/conformance/v1_schema_test.exs")
   end
 
   defp contract_identity?("sdks/rust/src/lib.rs", :sdk_identifier, name)
-       when name in ["v1", "v2", "v3"],
+       when name in ["v1", "v2", "v3", "approval_document_v2"],
+       do: true
+
+  # Go has one package namespace, so the revision is part of each exported name.
+  defp contract_identity?("sdks/go/approval_document_v2.go", :sdk_identifier, name)
+       when name in [
+              "ApprovalAnswerFactsV2",
+              "ApprovalDocumentDigestV2",
+              "ApprovalDocumentV2",
+              "ApprovalGrantSigningInputV2",
+              "DecodeApprovalDocumentV2",
+              "DecodeApprovalGrantV2",
+              "EncodeApprovalDocumentV2",
+              "ExpectedApprovalAnswerV2",
+              "VerifyApprovalAnswerV2",
+              "VerifyEffectStatementV2"
+            ],
        do: true
 
   # Shared-module API names that deliberately carry the successor major (the v2 request
@@ -666,6 +698,28 @@ defmodule BoundedAuthorityProtocol.TestSupport.DurableIdentifierPolicy do
        do: true
 
   defp contract_identity?(_path, _kind, _name), do: false
+
+  defp approval_document_revision_path?(path, "v2"),
+    do: MapSet.member?(@approval_document_revision_paths, path)
+
+  defp approval_document_revision_path?(path, "approval-document-v2") do
+    String.starts_with?(path, [
+      @approval_document_revision_corpus,
+      "sdks/go/conformance/" <> @approval_document_revision_corpus,
+      "sdks/python/conformance/" <> @approval_document_revision_corpus,
+      "sdks/rust/conformance/" <> @approval_document_revision_corpus
+    ])
+  end
+
+  defp approval_document_revision_path?(path, name) do
+    {path, name} in [
+      {"scripts/build_approval_document_v2_corpus.py", "build_approval_document_v2_corpus"},
+      {"sdks/go/approval_document_v2.go", "approval_document_v2"},
+      {"sdks/python/src/bounded_authority_verifier/approval_document_v2.py",
+       "approval_document_v2"},
+      {"sdks/rust/src/approval_document_v2.rs", "approval_document_v2"}
+    ]
+  end
 
   # SDK distributions preserve the accepted wire-version paths byte for byte.
   defp current_major_path?("sdks/" <> path, name) when name in ["v1", "v2", "v3"] do

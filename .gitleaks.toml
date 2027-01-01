@@ -2218,6 +2218,40 @@ regexes = [
 ]
 
 [[allowlists]]
+description = "Exact public Ed25519 keys for the approval revision 2 corpus generator"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+paths = ['''^conformance/generators/approval-document-v2-signatures\.json$''']
+regexes = [
+  '''^key":"0M1EUmGLQ7ZzPq4aHeY1MgxmCMB9XYEeLwyTZ82zqjM"?$''',
+  '''^key":"tJ\-WP2XGCeA7fUuwc2TU3o1rhrH4VTQhcwx2dd5KxOg"?$''',
+]
+
+[[allowlists]]
+description = "Exact independently signed effect assertions in the approval revision 2 corpus"
+condition = "AND"
+targetRules = ["jwt"]
+regexTarget = "match"
+paths = ['''^(?:sdks/(?:python|rust|go)/conformance/)?priv/conformance/application-profiles/approval-document-v2/cases\.json$''']
+regexes = [
+  '''^eyJhbGciOiJFZERTQSIsImtpZCI6ImF0dGVzdG9yLTEiLCJ0eXAiOiJiYStjb250ZW50LWFzc2VydGlvbiJ9\.eyJhdWQiOiJleGFtcGxlIiwiY29udGVudF9kaWdlc3QiOiJ3ckFGelhjblFoNy00VjZwMmppZHg0LVZKa0xsS0pyazZmT1ZsZE1NLVQ0IiwiZXhwIjoyMDAsImdlbiI6MSwiaWF0IjoxMDAsImlzcyI6ImF0dGVzdG9yIiwianRpIjoiYXNzZXJ0aW9uLTEiLCJuYmYiOjEwMCwicHJldiI6IkFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUEiLCJwcm9maWxlIjoiaW8uYm91bmRlZC1hdXRob3JpdHkvZWZmZWN0LXN0YXRlbWVudCIsInByb2ZpbGVfZGlnZXN0IjoiY2hFYWl6Vnd0cjlLUVVnbnQyeFN4V2ZFZTA5Y0FOQV9YOWp1Y2M3TEN5QSIsInN1YiI6ImdyYW50LTEiLCJ2IjoxfQ\.jwPaqt4tZ7\-mqoKVZb664yNtigr3Y5lWUQ\-gyDkQdI6vm9TL9Z8KudM3m0B64jkBHfV2FDdFSONQ0QoEN4NBDA"?$''',
+  '''^eyJhbGciOiJFZERTQSIsImtpZCI6ImF0dGVzdG9yLTEiLCJ0eXAiOiJiYStjb250ZW50LWFzc2VydGlvbiJ9\.eyJhdWQiOiJleGFtcGxlIiwiY29udGVudF9kaWdlc3QiOiJDZ0dUaUFKUm5GMW13STZ2NnJXLVhTVDBSSjIxU3FmaWQyMlZ6LU9rdk9RIiwiZXhwIjoyMDAsImdlbiI6MSwiaWF0IjoxMDAsImlzcyI6ImF0dGVzdG9yIiwianRpIjoiYXNzZXJ0aW9uLTEiLCJuYmYiOjEwMCwicHJldiI6IkFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUEiLCJwcm9maWxlIjoiaW8uYm91bmRlZC1hdXRob3JpdHkvZWZmZWN0LXN0YXRlbWVudCIsInByb2ZpbGVfZGlnZXN0IjoiY2hFYWl6Vnd0cjlLUVVnbnQyeFN4V2ZFZTA5Y0FOQV9YOWp1Y2M3TEN5QSIsInN1YiI6ImdyYW50LTEiLCJ2IjoxfQ\.24iPagq\-PxEB3SyEqVmRfj8iDQDiVTM__kcvhIdnswDjmETeGA8ODP\-pgPCMOVusNP8SYOSX5G8YdR1BY7WeBg"?$''',
+  '''^eyJhbGciOiJFZERTQSIsImtpZCI6ImF0dGVzdG9yLTIiLCJ0eXAiOiJiYStjb250ZW50LWFzc2VydGlvbiJ9\.eyJhdWQiOiJleGFtcGxlIiwiY29udGVudF9kaWdlc3QiOiJvcDNobVZnLS1rNk80SjZyT3cyWXBscDBvdDNocXhpRE80anp6Mkw4NGNRIiwiZXhwIjoyMDAsImdlbiI6MSwiaWF0IjoxMDAsImlzcyI6ImF0dGVzdG9yIiwianRpIjoiYXNzZXJ0aW9uLTEiLCJuYmYiOjEwMCwicHJldiI6IkFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUEiLCJwcm9maWxlIjoiaW8uYm91bmRlZC1hdXRob3JpdHkvZWZmZWN0LXN0YXRlbWVudCIsInByb2ZpbGVfZGlnZXN0IjoiY2hFYWl6Vnd0cjlLUVVnbnQyeFN4V2ZFZTA5Y0FOQV9YOWp1Y2M3TEN5QSIsInN1YiI6ImdyYW50LTEiLCJ2IjoxfQ\.0ddW_UjKmO_U_voCgq4jYC3nVZmhGTC5De7xkP_wpFplxqHSFnfSJ_JUDJsUIDnTnE2cYsvC\-nH\-Wkcn\-DgfCQ"?$''',
+]
+
+[[allowlists]]
+description = "Exact public authenticator data in the approval revision 2 corpus"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+paths = ['''^(?:sdks/(?:python|rust|go)/conformance/)?priv/conformance/application-profiles/approval-document-v2/cases\.json$''']
+regexes = [
+  '''^authenticator_data":"myY_vLWJhTE3sz3cr6W8xUA0ZOrU2nZtD4GTSL\-NRywFAAAABw"?$''',
+  '''^authenticator_data":"myY_vLWJhTE3sz3cr6W8xUA0ZOrU2nZtD4GTSL\-NRywd_____w"?$''',
+]
+
+[[allowlists]]
 description = "Exact independently signed evidence archive fixtures"
 condition = "AND"
 targetRules = ["jwt"]

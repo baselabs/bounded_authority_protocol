@@ -289,6 +289,49 @@ defmodule BoundedAuthorityProtocol.Architecture.DurableIdentifierPolicyTest do
     end
   end
 
+  test "approval document revision 2 is admitted by exact path and name" do
+    corpus = "priv/conformance/application-profiles/approval-document-v2/cases.json"
+    library = "lib/bounded_authority_protocol/approval_document/v2.ex"
+    module = "BoundedAuthorityProtocol.ApprovalDocument.V2"
+
+    accepted = [
+      {library, :path, "v2"},
+      {library, :module, module},
+      {library, :external_wire_module, "BoundedAuthorityProtocol.V1"},
+      {"lib/bounded_authority_protocol/approval_document/v2/document.ex", :module,
+       module <> ".Document"},
+      {corpus, :path, "approval-document-v2"},
+      {"sdks/rust/conformance/" <> corpus, :path, "approval-document-v2"},
+      {"scripts/build_approval_document_v2_corpus.py", :path,
+       "build_approval_document_v2_corpus"},
+      {"sdks/go/approval_document_v2.go", :sdk_identifier, "VerifyApprovalAnswerV2"},
+      {"sdks/rust/src/lib.rs", :sdk_identifier, "approval_document_v2"}
+    ]
+
+    refused = [
+      {"lib/bounded_authority_protocol/approval_document/v3.ex", :path, "v3"},
+      {"lib/bounded_authority_protocol/approval_document/v2/neighbor.ex", :path, "v2"},
+      {library, :module, "BoundedAuthorityProtocol.ApprovalDocument.V20"},
+      {library, :module, "BoundedAuthorityProtocol.ApprovalDocument.V3"},
+      {library, :external_wire_module, "BoundedAuthorityProtocol.V2"},
+      {"lib/bounded_authority_protocol/approval_document.ex", :module, module},
+      {"priv/conformance/application-profiles/approval-document-v3/cases.json", :path,
+       "approval-document-v3"},
+      {"sdks/typescript-browser/" <> corpus, :path, "approval-document-v2"},
+      {"sdks/go/approval_document.go", :sdk_identifier, "VerifyApprovalAnswerV2"},
+      {"sdks/go/approval_document_v2.go", :sdk_identifier, "VerifyApprovalAnswerV3"}
+    ]
+
+    for {path, kind, name} <- accepted do
+      assert :ok == DurableIdentifierPolicy.check(%{path: path, kind: kind, name: name})
+    end
+
+    for {path, kind, name} <- refused do
+      assert {:error, :implementation_lifecycle_identifier} ==
+               DurableIdentifierPolicy.check(%{path: path, kind: kind, name: name})
+    end
+  end
+
   test "the tracked product tree contains no unaccepted lifecycle identifiers" do
     assert DurableIdentifierPolicy.owned_tree_findings() == []
   end

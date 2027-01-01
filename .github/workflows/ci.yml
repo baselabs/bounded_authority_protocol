@@ -1008,7 +1008,7 @@ jobs:
           cp -R sdks/typescript-browser "$scratch/sdk"
           corpus="$scratch/conformance"
           mkdir -p "$corpus/application-profiles" "$corpus/attestation-profiles/budget-window"
-          for profile in detached-artifact detached-artifact-digests permission-answer delegated-grant holder-admission host-projection approval-document effect-statement; do
+          for profile in detached-artifact detached-artifact-digests permission-answer delegated-grant holder-admission host-projection approval-document approval-document-v2 effect-statement; do
             cp -R "priv/conformance/application-profiles/$profile" "$corpus/application-profiles/"
           done
           cp -R priv/conformance/attestation-profiles/budget-window/v1 "$corpus/attestation-profiles/budget-window/"

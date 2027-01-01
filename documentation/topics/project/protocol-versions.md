@@ -25,6 +25,12 @@ profiles as [governance](governance.md#byte-distinct-sibling-proof-profiles) def
 existing profile is never widened in place (`REQ1-EVO-evolution-above-wire`). A sibling profile has
 its own signed `typ`, specification, corpus, and API, and every existing profile rejects it.
 
+An application document has neither a contract-major nor a signed `typ`. It changes only by an
+[application document revision](governance.md#application-document-revisions): a new integer `v`
+under the same profile identifier, with its own named functions and its own additive corpus. Every
+earlier revision's functions refuse it, no certified verdict changes, and the earlier revision keeps
+its bytes, functions, and verdicts.
+
 ### Self-declaration
 
 Every artifact declares its contract-major and profile: the `v` claim, the protected `typ` header,
@@ -40,6 +46,8 @@ artifact from its bytes.
 - Accepting a sibling profile is an explicit deployment choice through its separately named API. A
   deployment never infers it from a URI or request metadata, and never retries another profile
   after a failure.
+- Accepting a new application document revision is an explicit deployment choice through its
+  separately named functions.
 
 ### Parallel-version support and deprecation
 

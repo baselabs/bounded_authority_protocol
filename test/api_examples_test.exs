@@ -3,6 +3,7 @@ defmodule BoundedAuthorityProtocol.ApiExamplesTest do
 
   @modules [
     BoundedAuthorityProtocol.ApprovalDocument,
+    BoundedAuthorityProtocol.ApprovalDocument.V2,
     BoundedAuthorityProtocol.EffectStatement,
     BoundedAuthorityProtocol.EvidenceArchive,
     BoundedAuthorityProtocol.V1,

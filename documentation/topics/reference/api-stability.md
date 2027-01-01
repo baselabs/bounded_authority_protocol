@@ -264,6 +264,10 @@ Approvals and evidence:
 - `BoundedAuthorityProtocol.ApprovalDocument.Document`
 - `BoundedAuthorityProtocol.ApprovalDocument.ExpectedAnswer`
 - `BoundedAuthorityProtocol.ApprovalDocument.GrantTerms`
+- `BoundedAuthorityProtocol.ApprovalDocument.V2`
+- `BoundedAuthorityProtocol.ApprovalDocument.V2.AnswerFacts`
+- `BoundedAuthorityProtocol.ApprovalDocument.V2.Document`
+- `BoundedAuthorityProtocol.ApprovalDocument.V2.ExpectedAnswer`
 - `BoundedAuthorityProtocol.ApprovalDocument`
 - `BoundedAuthorityProtocol.EffectStatement.Expected`
 - `BoundedAuthorityProtocol.EffectStatement.Facts`

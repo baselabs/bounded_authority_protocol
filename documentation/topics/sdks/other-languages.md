@@ -15,7 +15,7 @@ The Python, Rust and Go verifiers also cover the profiles in this table:
 | Delegation, offline grant and offline chain | Yes | Yes | Yes |
 | Budget assertion and budget window | Yes | Yes | Yes |
 | Signed response | Yes | Yes | Yes |
-| Approval document, effect statement | Yes | Yes | Yes |
+| Approval document (revisions 1 and 2), effect statement | Yes | Yes | Yes |
 | Evidence archive, holder admission and host projection | No | No | No |
 
 The last row is available only in Elixir.

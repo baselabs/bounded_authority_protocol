@@ -16,6 +16,7 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
     GrantTerms
   }
 
+  alias BoundedAuthorityProtocol.ApprovalDocument.V2, as: TermsApproval
   alias BoundedAuthorityProtocol.EffectStatement.{Expected, Statement}
   alias BoundedAuthorityProtocol.V1.{HistoricalPublicKey, Jcs, Json}
 
@@ -32,27 +33,7 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
       document = raw(row["document"])
       assertion = row["assertion"]
       content = raw(row["content"])
-      expected = row["statement_expected"]
-      attestor = expected["attestor"]
-
-      key = %HistoricalPublicKey{
-        key_id: attestor["key_id"],
-        public_key: raw(attestor["public_key"]),
-        valid_from: attestor["valid_from"],
-        valid_before: attestor["valid_before"]
-      }
-
-      expectation =
-        struct(Expected,
-          document_digest: raw(expected["document_digest"]),
-          attestor: key,
-          issuer: expected["issuer"],
-          audience: expected["audience"],
-          purpose: expected["purpose"],
-          time: expected["time"],
-          bounds: %{}
-        )
-
+      expectation = expected_statement(row)
       result = EffectStatement.verify(document, assertion, content, expectation)
       id = row["id"]
       output = row["expected"]
@@ -77,6 +58,56 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
         assert result == {:error, :invalid}, id
       end
     end
+  end
+
+  test "documents with host terms, their answers and effects agree with the corpus" do
+    for row <- cases("approval-document-v2") do
+      assert_terms(row, raw(row["document"]))
+    end
+  end
+
+  test "host terms need a digest of the right type, size and value" do
+    row = row("approval-document-v2", "es256-approve")
+    bytes = raw(row["document"])
+    answer = raw(row["answer"])
+    expected = expected_terms_answer(row)
+    terms_digest = expected.terms_digest
+
+    assert {:ok, document} = TermsApproval.decode(bytes, %{})
+    assert {:ok, facts} = TermsApproval.verify_answer(bytes, answer, expected)
+    assert facts.version == 2
+    assert facts.terms_digest == terms_digest
+    assert {:ok, _} = TermsApproval.grant_signing_input(bytes, terms_digest, "issuer-1", %{})
+
+    for malformed <- [nil, :invalid, 1, "", <<0::256>>, <<1::248>>, terms_digest <> <<0>>] do
+      label = inspect(malformed)
+      changed = %{document | terms_digest: malformed}
+      assert TermsApproval.encode(changed, %{}) == {:error, :invalid}, label
+
+      changed = %{expected | terms_digest: malformed}
+      assert TermsApproval.verify_answer(bytes, answer, changed) == {:error, :invalid}, label
+
+      assert TermsApproval.grant_signing_input(bytes, malformed, "issuer-1", %{}) ==
+               {:error, :invalid},
+             label
+    end
+  end
+
+  test "neither revision accepts the other's documents or expected values" do
+    row = row("approval-document-v2", "es256-approve")
+    bytes = raw(row["document"])
+    answer = raw(row["answer"])
+    {:ok, document} = TermsApproval.decode(bytes, %{})
+    {:ok, earlier} = ApprovalDocument.decode(document("one-v2-aud-array"), %{})
+
+    assert ApprovalDocument.encode(document, %{}) == {:error, :invalid}
+    assert TermsApproval.encode(earlier, %{}) == {:error, :invalid}
+
+    for expected <- [expected_answer(row), expected_terms_answer(row)] do
+      assert ApprovalDocument.verify_answer(bytes, answer, expected) == {:error, :invalid}
+    end
+
+    assert TermsApproval.verify_answer(bytes, answer, expected_answer(row)) == {:error, :invalid}
   end
 
   test "grant payload producers share the major's exact payload serialization" do
@@ -312,7 +343,10 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
           ExpectedAnswer,
           GrantTerms,
           Expected,
-          Statement
+          Statement,
+          TermsApproval.AnswerFacts,
+          TermsApproval.Document,
+          TermsApproval.ExpectedAnswer
         ] do
       fields = module |> struct() |> Map.from_struct() |> Map.keys()
       value = struct(module, Map.new(fields, &{&1, "sentinel-value"}))
@@ -333,10 +367,7 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
   defp assert_approval(%{"surface" => "document"} = row) do
     id = row["id"]
     bytes = raw(row["document"])
-
-    limits =
-      Map.new(row["limits"] || %{}, fn {key, value} -> {String.to_existing_atom(key), value} end)
-
+    limits = limits(row)
     output = row["expected"]
 
     if output["verdict"] == "valid" do
@@ -384,18 +415,7 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
 
   defp assert_approval(%{"surface" => "challenge"} = row) do
     fields = row["inputs"]
-
-    input =
-      struct(Challenge,
-        document_digest: raw(fields["digest"]),
-        case_id: fields["case_id"],
-        revision: fields["revision"],
-        slot: fields["slot"],
-        role: fields["role"],
-        action: action(fields["action"]),
-        nonce: raw(fields["nonce"])
-      )
-
+    input = challenge(fields)
     input = if Map.has_key?(fields, "extra"), do: Map.put(input, :extra, 1), else: input
     assert ApprovalDocument.challenge(input, %{}) == verdict(row, "challenge"), row["id"]
   end
@@ -423,6 +443,157 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
     end
   end
 
+  defp assert_terms(%{"surface" => "document"} = row, bytes) do
+    id = row["id"]
+    limits = limits(row)
+    output = row["expected"]
+    host_digest = raw(row["terms_digest"])
+
+    results = [
+      TermsApproval.decode(bytes, limits),
+      TermsApproval.decode_grant(bytes, limits),
+      TermsApproval.digest(bytes, limits),
+      TermsApproval.grant_signing_input(bytes, host_digest, "issuer-1", limits)
+    ]
+
+    if output["verdict"] == "valid" do
+      assert [{:ok, document}, {:ok, terms}, {:ok, digest}, {:ok, signing}] = results, id
+      assert document.grant == raw(output["grant_payload"]), id
+      assert document.terms_digest == raw(output["terms_digest"]), id
+      assert terms.grant_id == "grant-1", id
+      assert digest == raw(output["digest"]), id
+      assert signing.message == output["signing_input"], id
+      assert TermsApproval.encode(document, limits) == {:ok, bytes}, id
+
+      assert ApprovalDocument.challenge(challenge(row["inputs"]), limits) ==
+               {:ok, raw(output["challenge"])},
+             id
+
+      if output["invocation"] do
+        arguments = tag(row["arguments"])
+
+        assert ApprovalDocument.invocation_digest(document.grant, "read", arguments, limits) ==
+                 {:ok, raw(output["invocation"])},
+               id
+      end
+    else
+      assert Enum.uniq(results) == [{:error, :invalid}], id
+    end
+  end
+
+  defp assert_terms(%{"surface" => "signing_input"} = row, bytes) do
+    id = row["id"]
+    host_digest = row["terms_digest"] && raw(row["terms_digest"])
+    assert {:ok, _} = TermsApproval.decode(bytes, %{}), id
+    result = TermsApproval.grant_signing_input(bytes, host_digest, row["key_id"], %{})
+
+    if row["expected"]["verdict"] == "valid" do
+      assert {:ok, signing} = result, id
+      assert signing.message == row["expected"]["signing_input"], id
+    else
+      assert result == {:error, :invalid}, id
+    end
+  end
+
+  defp assert_terms(%{"surface" => "verify_answer"} = row, bytes) do
+    id = row["id"]
+    result = TermsApproval.verify_answer(bytes, raw(row["answer"]), expected_terms_answer(row))
+
+    if row["expected"]["verdict"] == "valid" do
+      output = row["expected"]["facts"]
+      assert {:ok, facts} = result, id
+      assert facts.version == 2, id
+      assert facts.terms_digest == raw(output["terms_digest"]), id
+      assert facts.document_digest == raw(output["digest"]), id
+      assert facts.action == action(output["action"]), id
+      assert facts.sign_count == output["sign_count"], id
+      assert facts.backup_eligible == output["backup_eligible"], id
+      assert facts.backed_up == output["backed_up"], id
+      assert facts.trust == :not_evaluated, id
+    else
+      assert result == {:error, :invalid}, id
+    end
+  end
+
+  defp assert_terms(%{"surface" => "verify_effect"} = row, bytes) do
+    id = row["id"]
+
+    result =
+      TermsApproval.verify_effect_statement(
+        bytes,
+        row["assertion"],
+        raw(row["content"]),
+        expected_statement(row)
+      )
+
+    if row["expected"]["verdict"] == "valid" do
+      assert {:ok, facts} = result, id
+      assert facts.assertion_digest == raw(row["expected"]["assertion_digest"]), id
+      assert facts.document_digest == raw(row["expected"]["document_digest"]), id
+      assert facts.attestor_key_id == row["expected"]["key_id"], id
+    else
+      assert result == {:error, :invalid}, id
+    end
+  end
+
+  defp assert_terms(%{"surface" => "revision_1_document"} = row, bytes) do
+    limits = limits(row)
+
+    assert_refusal_or_ok(row, [
+      ApprovalDocument.decode(bytes, limits),
+      ApprovalDocument.decode_grant(bytes, limits),
+      ApprovalDocument.digest(bytes, limits),
+      ApprovalDocument.grant_signing_input(bytes, row["key_id"], limits)
+    ])
+  end
+
+  defp assert_terms(%{"surface" => "revision_1_answer"} = row, bytes) do
+    answer = raw(row["answer"])
+    result = ApprovalDocument.verify_answer(bytes, answer, expected_answer(row))
+    assert_refusal_or_ok(row, [result])
+  end
+
+  defp assert_terms(%{"surface" => "revision_1_effect"} = row, bytes) do
+    content = raw(row["content"])
+    expected = expected_statement(row)
+    result = EffectStatement.verify(bytes, row["assertion"], content, expected)
+    assert_refusal_or_ok(row, [result])
+  end
+
+  defp assert_refusal_or_ok(row, results) do
+    for result <- results do
+      if row["expected"]["verdict"] == "valid",
+        do: assert({:ok, _} = result, row["id"]),
+        else: assert(result == {:error, :invalid}, row["id"])
+    end
+  end
+
+  defp expected_terms_answer(row) do
+    terms_digest = row["answer_expected"]["terms_digest"]
+    fields = Map.from_struct(expected_answer(row))
+
+    struct(
+      TermsApproval.ExpectedAnswer,
+      Map.put(fields, :terms_digest, terms_digest && raw(terms_digest))
+    )
+  end
+
+  defp challenge(fields) do
+    struct(Challenge,
+      document_digest: raw(fields["digest"]),
+      case_id: fields["case_id"],
+      revision: fields["revision"],
+      slot: fields["slot"],
+      role: fields["role"],
+      action: action(fields["action"]),
+      nonce: raw(fields["nonce"])
+    )
+  end
+
+  defp limits(row) do
+    Map.new(row["limits"] || %{}, fn {key, value} -> {String.to_existing_atom(key), value} end)
+  end
+
   defp expected_answer(row) do
     fields = row["answer_expected"]
 
@@ -440,6 +611,28 @@ defmodule BoundedAuthorityProtocol.Conformance.ApprovalDocumentCorpusTest do
       time: fields["time"],
       separation: if(fields["separation"] == "required", do: :required, else: :not_required),
       credential: credential(fields["credential"]),
+      bounds: %{}
+    )
+  end
+
+  defp expected_statement(row) do
+    expected = row["statement_expected"]
+    attestor = expected["attestor"]
+
+    key = %HistoricalPublicKey{
+      key_id: attestor["key_id"],
+      public_key: raw(attestor["public_key"]),
+      valid_from: attestor["valid_from"],
+      valid_before: attestor["valid_before"]
+    }
+
+    struct(Expected,
+      document_digest: raw(expected["document_digest"]),
+      attestor: key,
+      issuer: expected["issuer"],
+      audience: expected["audience"],
+      purpose: expected["purpose"],
+      time: expected["time"],
       bounds: %{}
     )
   end

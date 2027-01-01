@@ -256,6 +256,7 @@ has no implementation.
 | Query projection | `application-profiles/query-projection` | [map](query-projection-requirement-map.md) |
 | Permission answer | `application-profiles/permission-answer` | [map](permission-answer-requirement-map.md) |
 | Approval document | `application-profiles/approval-document` | [map](approval-document-requirement-map.md) |
+| Approval document, revision 2 | `application-profiles/approval-document-v2` | [map](approval-document-requirement-map.md) |
 | Evidence archive | `application-profiles/evidence-archive` | [map](evidence-archive-requirement-map.md) |
 | Delegated grant | `application-profiles/delegated-grant` | [map](delegated-grant-requirement-map.md) |
 | Consumption record | `application-profiles/consumption-record` | [map](consumption-record-requirement-map.md) |

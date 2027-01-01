@@ -317,6 +317,7 @@ verifiers refuse its bytes.
 | Budget window | [Specification](../../../spec/bap-budget-window-v1.md) | `attestation-profiles/budget-window` |
 | Signed response | [Specification](../../../spec/bap-signed-response-http-v1.md) | `attestation-profiles/signed-response-http` |
 | Approval document | [Specification](../../../spec/bap-approval-document.md) | `application-profiles/approval-document` |
+| Approval document, revision 2 | [Specification](../../../spec/bap-approval-document.md#revision-2-host-terms) | `application-profiles/approval-document-v2` |
 | Effect statement | [Specification](../../../spec/bap-effect-statement.md) | `application-profiles/effect-statement` |
 | Evidence archive | [Specification](../../../spec/bap-evidence-archive.md) | `application-profiles/evidence-archive` |
 

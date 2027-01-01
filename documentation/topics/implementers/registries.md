@@ -133,7 +133,7 @@ These names identify content that a content assertion covers.
 | Identity | Status | Definition |
 |---|---|---|
 | `bap-action-approval/1` | active | Approval of one exact action: [specification](../../../spec/bap-action-approval-v1.md), with its [record descriptor](../../../spec/bap-action-approval-v1.md#record-profile-identity) |
-| `io.bounded-authority/approval-document` | active | A request that a person or device reads before approving: [specification](../../../spec/bap-approval-document.md) |
+| `io.bounded-authority/approval-document` | active | A request that a person or device reads before approving, in document revisions 1 and 2: [specification](../../../spec/bap-approval-document.md) |
 | `io.bounded-authority/approval-answer` | active | The signed answer to an approval document: [specification](../../../spec/bap-approval-document.md) |
 | `io.bounded-authority/effect-statement` | active | What happened after an approval: [specification](../../../spec/bap-effect-statement.md) |
 | `io.bounded-authority/evidence-archive` | active | A file that holds an approval and its evidence: [specification](../../../spec/bap-evidence-archive.md) |

@@ -147,46 +147,69 @@ approval_rules = {
   "content" => "effect-statement"
 }.freeze
 
-approval_rules.each_value do |rule|
+# Revision 2 documents have their own rule. The other artifacts are the same in both revisions.
+approval_terms_rules = approval_rules.merge("document" => "approval-document-v2").freeze
+
+(approval_rules.values | approval_terms_rules.values).each do |rule|
   PARSERS[rule] = CDDL::Parser.new("target = #{rule}\n" + approval_source)
 end
 
 approval_reject = {
-  "profile" => "document",
-  "doc-missing" => "document",
-  "context-extra" => "document",
-  "cap-boolean" => "document",
-  "challenge-extra" => "inputs",
-  "answer-extra" => "answer",
-  "answer-wrong-profile" => "answer",
-  "changed-member-extra" => "content"
+  "approval-document" => {
+    "profile" => "document",
+    "doc-missing" => "document",
+    "context-extra" => "document",
+    "cap-boolean" => "document",
+    "challenge-extra" => "inputs",
+    "answer-extra" => "answer",
+    "answer-wrong-profile" => "answer"
+  },
+  "effect-statement" => { "changed-member-extra" => "content" },
+  "approval-document-v2" => {
+    "profile" => "document",
+    "doc-missing" => "document",
+    "context-extra" => "document",
+    "cap-boolean" => "document",
+    "unknown-member" => "document",
+    "terms-42-characters" => "document",
+    "terms-44-characters" => "document",
+    "terms-padded" => "document",
+    "terms-null" => "document",
+    "terms-missing" => "document",
+    "revision-1" => "document",
+    "revision-1-with-terms" => "document",
+    "revision-3" => "document",
+    "statement-changed-member-extra" => "content"
+  }
 }.freeze
 approval_checked = Hash.new(0)
 approval_seen = []
-%w[approval-document effect-statement].each do |profile|
+approval_reject.each do |profile, rejects|
   path = File.join(ROOT, "priv/conformance/application-profiles", profile, "cases.json")
   JSON.parse(File.read(path)).each do |c|
+    terms = profile == "approval-document-v2" && !c.fetch("surface").start_with?("revision_1_")
+    rules = terms ? approval_terms_rules : approval_rules
     if c.dig("expected", "verdict") == "valid"
-      approval_rules.each do |field, rule|
+      rules.each do |field, rule|
         next unless c.key?(field)
 
         value = field == "inputs" ? c[field] : JSON.parse(b64u(c[field]))
         approval_checked[rule] += 1
         failures << "#{c['id']}: #{rule} rejected" unless cddl_valid?(rule, value)
       end
-    elsif (field = approval_reject[c["id"]])
-      approval_seen << c["id"]
+    elsif (field = rejects[c["id"]])
+      approval_seen << [profile, c["id"]]
       value = field == "inputs" ? c.fetch(field) : JSON.parse(b64u(c.fetch(field)))
-      rule = approval_rules.fetch(field)
+      rule = rules.fetch(field)
       failures << "#{c['id']}: CDDL-expressible #{rule} ACCEPTED" if cddl_valid?(rule, value)
     end
   end
 end
 
-unless approval_checked.keys.sort == approval_rules.values.sort
+unless approval_checked.keys.sort == (approval_rules.values | approval_terms_rules.values).sort
   failures << "missing valid cases for an approval artifact rule"
 end
-unless approval_seen.sort == approval_reject.keys.sort
+unless approval_seen.sort == approval_reject.flat_map { |name, ids| [name].product(ids.keys) }.sort
   failures << "missing CDDL-expressible approval reject exemplar"
 end
 
