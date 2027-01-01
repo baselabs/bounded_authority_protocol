@@ -99,6 +99,11 @@ defmodule BoundedAuthorityProtocol.Conformance.DeniedKeysTest do
     wJcfn1edj4GnCd_myLLGWRnjcW6rBE1rn9bI5mPDryY
     wPyMHjdoZVqjkYLoBeBT2-q384vN-9_xnCQsgdR1fB4
     yg21aE4fbx-0uHiS-iKgvbyX609iYxDKfqaw_huwVfs
+    38yhx0kXGmti1OU6UvspNkhmG7tMTqbTjgQD7vrrBoA
+    TUjyD7lcKTJBfy6798nMOYVpxfBLO1mJoTZmL67i5Rg
+    ccYYHfYmxRXFYCJaljE7hYl6E6lgnWeQ0ERXwIbEdp8
+    dAKoRF6KsfR3dEUiYi1-D1zi2MlY7qo9KD_iCGV8AYA
+    haB0cT4pq9Z6FyDRshs9T2UAAx0ikkulzregbbrk0Z4
   )
 
   test "the committed module is exactly a fresh render of the census" do
@@ -118,7 +123,7 @@ defmodule BoundedAuthorityProtocol.Conformance.DeniedKeysTest do
 
     assert MapSet.size(published) == 1169
     set = MapSet.new(Conformance.denied_public_key_fingerprints())
-    assert MapSet.size(set) == 1255
+    assert MapSet.size(set) == 1260
     assert MapSet.subset?(published, set)
     assert MapSet.difference(set, published) == MapSet.new(@added)
   end

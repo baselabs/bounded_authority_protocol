@@ -96,6 +96,7 @@ defmodule BoundedAuthorityProtocol.Conformance do
       "3-W7aMMoHmfE2DK9-dbdlT91S16v5hjHmdXXMb2ASfU",
       "33WpA4sHleMMIcrRnLtf9n62vT-q7XQPs_sZnexbtGc",
       "36bOioXCL7CPx8WIwbDAneg76eVpHRAKBC-8mNcLcbw",
+      "38yhx0kXGmti1OU6UvspNkhmG7tMTqbTjgQD7vrrBoA",
       "39ArCNNfYUSSAwR3UvE8uAHmehc0RioU5H66HtC18GM",
       "3BoP8aPdPW1qm5dPg1-u9UFH8TNN3vwOONVa4eqAdj0",
       "3QYxe68ZIpJmuW2QGHJKYC4IG_KPVaPnz8skuMvUcyo",
@@ -618,6 +619,7 @@ defmodule BoundedAuthorityProtocol.Conformance do
       "TRn4gZZmmWn4aT8j-1-X-PmnTz1xubQKyCcIowmmf_s",
       "TThcQ7-wt-lK02TLN52QmsiHrYzx2JaksT8bGoIip4w",
       "TTtzeZhjnkAr_GoVSUMmP7D1IHYEr0zm8sQ2yGZF-qU",
+      "TUjyD7lcKTJBfy6798nMOYVpxfBLO1mJoTZmL67i5Rg",
       "TgbuUwRUnDZBbPhrYRp-o8lF3bDbmowgN_eJXwrhDLQ",
       "TiY9bRWSLDi5AJ-S8ukYTeY_sAOWxEZo41Z9StJVNhs",
       "TolqHySkTC69-Y7DUVNJP7JPn31VXHfk37ytoM0MZXM",
@@ -813,6 +815,7 @@ defmodule BoundedAuthorityProtocol.Conformance do
       "cYf1sHwe_of2phesr3zFMOoDA2CycfyuK2vab9xRyrM",
       "caWmVE_e208Lz9v7KgHvBlo4N55nKA08eJy8BNjKXk4",
       "cbW7J_5HgKaNZ2AdBMqm3Kt_R7UkHcuzrLrpj_3M7uU",
+      "ccYYHfYmxRXFYCJaljE7hYl6E6lgnWeQ0ERXwIbEdp8",
       "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY",
       "ceDLQ9KRO8wSQnRrZVM8dl9YTEzlLOTNDy8Rak1i8oM",
       "cfR4eaS9ULUP4Fd7q1HtZVn3LbV0NvXGc3Ms29b7N24",
@@ -823,6 +826,7 @@ defmodule BoundedAuthorityProtocol.Conformance do
       "cuf3kYX_0xxnSNJYRe5UyievPXPpRcaqHAO-aaAajiA",
       "d4ucEZwvJTfwxXCN4f2xmIE5ZBFoH5i5mlzeWZaB3yI",
       "d6Y2wmYKMeapbz8hMn8uzVZwFd6Ay6qaJErTQ3hnPDA",
+      "dAKoRF6KsfR3dEUiYi1-D1zi2MlY7qo9KD_iCGV8AYA",
       "dAPCOUA-LvEuseWdWqPioC71rWjJw4j_MI5dFJlRpPk",
       "dDiOZPPBfxFshPC_ilmVstz9zS3suwzf87CfiQ4zpr0",
       "dJARpnhRjSrH1jhv8puMXiwsOUV9CSi5-S2UVhXqwlI",
@@ -913,6 +917,7 @@ defmodule BoundedAuthorityProtocol.Conformance do
       "hVtuVTQk52RnBbZrGH33aYxSPklmpebZX2eXl-xHz9g",
       "h_14zrqQzGPW0Duyz1vNdXPe2wYpsNMlaLiekH0prLU",
       "h_TQjqUWyGrKIajc92joMVyX2fMO_Eq7KpxgxTUFWnk",
+      "haB0cT4pq9Z6FyDRshs9T2UAAx0ikkulzregbbrk0Z4",
       "hhwYFARZXfv-GtSP-Mj2dp58A_2nzi7_i7UE0-Y2m-M",
       "hq-FADIDcSyz7Shc_I5Bh05YXcbJZ63w0zAL9K7QRkw",
       "i32p_c6rvsuv8fS3eKr6z8YVsLsCsTnmmxFML4d_Sck",
@@ -1364,6 +1369,7 @@ defmodule BoundedAuthorityProtocol.Conformance do
   def denied_public_key_fingerprint?("3-W7aMMoHmfE2DK9-dbdlT91S16v5hjHmdXXMb2ASfU"), do: true
   def denied_public_key_fingerprint?("33WpA4sHleMMIcrRnLtf9n62vT-q7XQPs_sZnexbtGc"), do: true
   def denied_public_key_fingerprint?("36bOioXCL7CPx8WIwbDAneg76eVpHRAKBC-8mNcLcbw"), do: true
+  def denied_public_key_fingerprint?("38yhx0kXGmti1OU6UvspNkhmG7tMTqbTjgQD7vrrBoA"), do: true
   def denied_public_key_fingerprint?("39ArCNNfYUSSAwR3UvE8uAHmehc0RioU5H66HtC18GM"), do: true
   def denied_public_key_fingerprint?("3BoP8aPdPW1qm5dPg1-u9UFH8TNN3vwOONVa4eqAdj0"), do: true
   def denied_public_key_fingerprint?("3QYxe68ZIpJmuW2QGHJKYC4IG_KPVaPnz8skuMvUcyo"), do: true
@@ -1886,6 +1892,7 @@ defmodule BoundedAuthorityProtocol.Conformance do
   def denied_public_key_fingerprint?("TRn4gZZmmWn4aT8j-1-X-PmnTz1xubQKyCcIowmmf_s"), do: true
   def denied_public_key_fingerprint?("TThcQ7-wt-lK02TLN52QmsiHrYzx2JaksT8bGoIip4w"), do: true
   def denied_public_key_fingerprint?("TTtzeZhjnkAr_GoVSUMmP7D1IHYEr0zm8sQ2yGZF-qU"), do: true
+  def denied_public_key_fingerprint?("TUjyD7lcKTJBfy6798nMOYVpxfBLO1mJoTZmL67i5Rg"), do: true
   def denied_public_key_fingerprint?("TgbuUwRUnDZBbPhrYRp-o8lF3bDbmowgN_eJXwrhDLQ"), do: true
   def denied_public_key_fingerprint?("TiY9bRWSLDi5AJ-S8ukYTeY_sAOWxEZo41Z9StJVNhs"), do: true
   def denied_public_key_fingerprint?("TolqHySkTC69-Y7DUVNJP7JPn31VXHfk37ytoM0MZXM"), do: true
@@ -2081,6 +2088,7 @@ defmodule BoundedAuthorityProtocol.Conformance do
   def denied_public_key_fingerprint?("cYf1sHwe_of2phesr3zFMOoDA2CycfyuK2vab9xRyrM"), do: true
   def denied_public_key_fingerprint?("caWmVE_e208Lz9v7KgHvBlo4N55nKA08eJy8BNjKXk4"), do: true
   def denied_public_key_fingerprint?("cbW7J_5HgKaNZ2AdBMqm3Kt_R7UkHcuzrLrpj_3M7uU"), do: true
+  def denied_public_key_fingerprint?("ccYYHfYmxRXFYCJaljE7hYl6E6lgnWeQ0ERXwIbEdp8"), do: true
   def denied_public_key_fingerprint?("ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"), do: true
   def denied_public_key_fingerprint?("ceDLQ9KRO8wSQnRrZVM8dl9YTEzlLOTNDy8Rak1i8oM"), do: true
   def denied_public_key_fingerprint?("cfR4eaS9ULUP4Fd7q1HtZVn3LbV0NvXGc3Ms29b7N24"), do: true
@@ -2091,6 +2099,7 @@ defmodule BoundedAuthorityProtocol.Conformance do
   def denied_public_key_fingerprint?("cuf3kYX_0xxnSNJYRe5UyievPXPpRcaqHAO-aaAajiA"), do: true
   def denied_public_key_fingerprint?("d4ucEZwvJTfwxXCN4f2xmIE5ZBFoH5i5mlzeWZaB3yI"), do: true
   def denied_public_key_fingerprint?("d6Y2wmYKMeapbz8hMn8uzVZwFd6Ay6qaJErTQ3hnPDA"), do: true
+  def denied_public_key_fingerprint?("dAKoRF6KsfR3dEUiYi1-D1zi2MlY7qo9KD_iCGV8AYA"), do: true
   def denied_public_key_fingerprint?("dAPCOUA-LvEuseWdWqPioC71rWjJw4j_MI5dFJlRpPk"), do: true
   def denied_public_key_fingerprint?("dDiOZPPBfxFshPC_ilmVstz9zS3suwzf87CfiQ4zpr0"), do: true
   def denied_public_key_fingerprint?("dJARpnhRjSrH1jhv8puMXiwsOUV9CSi5-S2UVhXqwlI"), do: true
@@ -2181,6 +2190,7 @@ defmodule BoundedAuthorityProtocol.Conformance do
   def denied_public_key_fingerprint?("hVtuVTQk52RnBbZrGH33aYxSPklmpebZX2eXl-xHz9g"), do: true
   def denied_public_key_fingerprint?("h_14zrqQzGPW0Duyz1vNdXPe2wYpsNMlaLiekH0prLU"), do: true
   def denied_public_key_fingerprint?("h_TQjqUWyGrKIajc92joMVyX2fMO_Eq7KpxgxTUFWnk"), do: true
+  def denied_public_key_fingerprint?("haB0cT4pq9Z6FyDRshs9T2UAAx0ikkulzregbbrk0Z4"), do: true
   def denied_public_key_fingerprint?("hhwYFARZXfv-GtSP-Mj2dp58A_2nzi7_i7UE0-Y2m-M"), do: true
   def denied_public_key_fingerprint?("hq-FADIDcSyz7Shc_I5Bh05YXcbJZ63w0zAL9K7QRkw"), do: true
   def denied_public_key_fingerprint?("i32p_c6rvsuv8fS3eKr6z8YVsLsCsTnmmxFML4d_Sck"), do: true
