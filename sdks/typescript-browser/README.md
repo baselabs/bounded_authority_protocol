@@ -58,6 +58,7 @@ expected contexts.
 
 | Namespace | Verifier exports |
 | --- | --- |
+| `approvalDocumentV2` | `encode`, `decode`, `decodeGrant`, `digest`, `verifyAnswer`, `grantSigningInput` and `verifyEffectStatement` for approval documents that carry the digest of host terms |
 | `offlineGrant` | Signing input, assembly, decoding, key location, grant and envelope verification |
 | `budgetAssertion` | Signing input, assembly, decoding, verification, link checks and headroom |
 | `sessionBounds` | Issuer statements, session proofs, enforcement acknowledgments and policy helpers |
@@ -90,6 +91,12 @@ Await `approvalDocument.verifyAnswer(document, answer, expected)`. Use the retur
 and bindings in the service's own grant issuance policy. The
 [passkey approval guide](../../documentation/how-to/approve-a-grant-with-a-passkey.md) shows
 the ceremony and original browser buffers.
+
+Use `approvalDocumentV2` when the approval must also cover conditions the service enforces outside
+the grant. `verifyAnswer` and `grantSigningInput` require the digest of the terms the service stores
+and refuse a different one. The challenge and answer encoding are the same in both revisions, so
+call `challenge`, `encodeAnswer` and `decodeAnswer` on `approvalDocument`. Each revision refuses the
+other's documents. See [Approve a grant with host terms](../../documentation/how-to/approve-a-grant-with-host-terms.md).
 
 Detached artifact and permission answer take a raw major-2 grant, raw holder public key, proof
 ID, invocation ID, issue time, and a challenge string or `null`. Detached artifact also takes the

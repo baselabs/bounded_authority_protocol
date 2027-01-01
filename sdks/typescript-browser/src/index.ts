@@ -30,7 +30,7 @@ export * as permissionAnswer from "./permission-answer.js";
 export * as delegation from "./delegation.js";
 export * as budgetWindow from "./budget-window.js";
 export {
-  base64urlDecode, base64urlEncode, boundsNew, budgetAssertion, checkOfflineChain,
+  approvalDocumentV2, base64urlDecode, base64urlEncode, boundsNew, budgetAssertion, checkOfflineChain,
   countOfflineEntries, encodeOfflineAnchoredExport, encodeOfflineConsumptionEntry, evidenceArchive, holderAdmission,
   jsonDecode, offlineGrant, publicKeyThumbprintRaw, queryProjection, requestDigest, sessionBounds, signedResponse,
   strUtf8, toolCallArtifact, utf8Str, v2, v3, verifyOfflineAnchoredExport, verifyStrict,

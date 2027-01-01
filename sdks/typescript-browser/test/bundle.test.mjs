@@ -39,7 +39,7 @@ test("prepare emits a standalone ESM bundle with the profile exports", async () 
   check(source);
   const sdk = await import(bundle.href);
   assert.deepEqual(Object.keys(sdk), [
-    "approvalDocument", "base64urlDecode", "base64urlEncode", "boundsNew", "budgetAssertion", "budgetWindow",
+    "approvalDocument", "approvalDocumentV2", "base64urlDecode", "base64urlEncode", "boundsNew", "budgetAssertion", "budgetWindow",
     "checkOfflineChain", "countOfflineEntries", "delegation", "detachedArtifact", "effectStatement", "encodeOfflineAnchoredExport", "encodeOfflineConsumptionEntry", "evidenceArchive", "holderAdmission", "hostProjection",
     "jsonDecode", "offlineGrant", "permissionAnswer", "publicKeyThumbprintRaw", "queryProjection", "requestDigest",
     "sessionBounds", "signedResponse", "strUtf8", "toolCallArtifact", "utf8Str", "v2", "v3", "verifyOfflineAnchoredExport", "verifyStrict",

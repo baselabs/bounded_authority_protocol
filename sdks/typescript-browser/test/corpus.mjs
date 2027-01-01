@@ -6,6 +6,7 @@ import { strUtf8 } from "@bounded-authority-protocol/verifier";
 const base = new URL(process.env.BAP_BROWSER_CORPUS_ROOT ?? "../../../priv/conformance/", import.meta.url);
 const pins = {
   "application-profiles/approval-document": "ca2f0cf3b3fd027daf795ab217e46be0e8c28c123aa9973ea06258071fe33439",
+  "application-profiles/approval-document-v2": "e2d1844f6afbffb5c994409fd0b9839645beb4f726eacc550e42c128e7890aa6",
   "application-profiles/effect-statement": "1ef9f348998ccc393a2b430bd68a70e7e4954f07c3a6ab5acc1d1970705040b7",
   "application-profiles/holder-admission": "491294460c7e9b8f9b2d3ed93460e2175e2d430d3fa8ed4dc64e7e07dc22bfb6",
   "application-profiles/host-projection": "bcb89a75b9defb4337290ddffff7c9fe7624b4c1aa7bc2a3d9e5ad960afc07c0",

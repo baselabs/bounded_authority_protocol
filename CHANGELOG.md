@@ -2,6 +2,13 @@
 
 All notable changes to `bounded_authority_protocol` are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Browser package 0.3.0 exposes approval document revision 2 as `approvalDocumentV2`. It uses
+  TypeScript verifier 3.2.0.
+
 ## [2.2.0] (2027-01-01)
 
 This release adds revision 2 of the approval document. Existing profiles, including approval document

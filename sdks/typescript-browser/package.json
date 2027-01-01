@@ -1,6 +1,6 @@
 {
   "name": "@baselabs/bap-browser-profiles",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -25,7 +25,7 @@
     "test": "node --test test/bundle.test.mjs test/signed-profiles.test.mjs && npm run build && node --test test/profiles.test.mjs test/approval-document.test.mjs && node --conditions=bap-portable --test test/profiles.test.mjs test/approval-document.test.mjs && node --conditions=bap-portable --conditions=bap-browser-bundle --test test/profiles.test.mjs test/approval-document.test.mjs"
   },
   "dependencies": {
-    "@bounded-authority-protocol/verifier": "3.1.0"
+    "@bounded-authority-protocol/verifier": "3.2.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

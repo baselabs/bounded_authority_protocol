@@ -5,7 +5,7 @@ import test from "node:test";
 import { inspect } from "node:util";
 import { agrees, b64, importSdk, load, raw, tagged, take, unique } from "./corpus.mjs";
 
-const { approvalDocument, effectStatement, strUtf8, utf8Str } = await importSdk();
+const { approvalDocument, approvalDocumentV2, boundsNew, effectStatement, strUtf8, utf8Str } = await importSdk();
 
 function challengeFields(value) {
   const { digest, case_id, revision, slot, role, action, nonce, ...unknown } = value;
@@ -28,6 +28,17 @@ function expectedAnswer(row) {
         ? { algorithm: "es256", point: raw(publicKey.point) }
         : { algorithm: "rs256", modulus: raw(publicKey.modulus), exponent: publicKey.exponent },
       validFrom: credential.valid_from, validBefore: credential.valid_before,
+    },
+  };
+}
+
+function expectedStatement(input) {
+  return {
+    documentDigest: raw(input.document_digest), issuer: input.issuer, audience: input.audience,
+    purpose: input.purpose, time: input.time,
+    attestor: {
+      keyId: input.attestor.key_id, publicKey: raw(input.attestor.public_key),
+      validFrom: input.attestor.valid_from, validBefore: input.attestor.valid_before,
     },
   };
 }
@@ -107,17 +118,9 @@ test("approval documents and passkey answers replay the independent corpus", asy
 test("effect statements replay the independent corpus", () => {
   for (const row of unique(load("application-profiles/effect-statement").get("cases.json"))) {
     const { id, expected } = row;
-    const input = row.statement_expected;
     const document = raw(row.document);
     const content = raw(row.content);
-    const result = effectStatement.verify(document, strUtf8(row.assertion), content, {
-      documentDigest: raw(input.document_digest), issuer: input.issuer, audience: input.audience,
-      purpose: input.purpose, time: input.time,
-      attestor: {
-        keyId: input.attestor.key_id, publicKey: raw(input.attestor.public_key),
-        validFrom: input.attestor.valid_from, validBefore: input.attestor.valid_before,
-      },
-    });
+    const result = effectStatement.verify(document, strUtf8(row.assertion), content, expectedStatement(row.statement_expected));
     agrees(result, expected.verdict, id);
     if (!result.ok) continue;
     assert.equal(b64(result.value.assertionDigest), expected.assertion_digest, id);
@@ -133,4 +136,83 @@ test("effect statements replay the independent corpus", () => {
     const grant = take(approvalDocument.decode(document), id).grant;
     assert.equal(b64(take(effectStatement.grantDigest(grant), id)), expected.grant_digest, id);
   }
+});
+
+test("approval documents with host terms replay the independent corpus", async () => {
+  const terms = (value) => typeof value === "string" ? raw(value) : value;
+  const signed = (input) => `${utf8Str(input.protectedSegment)}.${utf8Str(input.payloadSegment)}`;
+  let valid = 0;
+  const rows = unique(load("application-profiles/approval-document-v2").get("cases.json"));
+  assert.equal(rows.length, 193);
+  for (const row of rows) {
+    const { id, expected } = row;
+    const bytes = raw(row.document);
+    if (expected.verdict === "valid") valid++;
+    switch (row.surface) {
+    case "document": {
+      const bounds = boundsNew(row.limits ?? {});
+      const routes = [
+        approvalDocumentV2.decode(bytes, bounds), approvalDocumentV2.decodeGrant(bytes, bounds),
+        approvalDocumentV2.digest(bytes, bounds),
+        approvalDocumentV2.grantSigningInput(bytes, terms(row.terms_digest), row.key_id ?? "issuer-1", bounds),
+      ];
+      for (const result of routes) agrees(result, expected.verdict, id);
+      if (expected.verdict !== "valid") break;
+      const [document, , digest, input] = routes.map(({ value }) => value);
+      assert.deepEqual(take(approvalDocumentV2.encode(document, bounds), id), bytes, id);
+      assert.equal(b64(document.grant), expected.grant_payload, id);
+      assert.equal(b64(document.termsDigest), expected.terms_digest, id);
+      assert.equal(b64(digest), expected.digest, id);
+      assert.equal(signed(input), expected.signing_input, id);
+      assert.equal(b64(take(approvalDocument.challenge({ ...challengeFields(row.inputs), documentDigest: digest }), id)),
+        expected.challenge, id);
+      break;
+    }
+    case "signing_input": {
+      const result = approvalDocumentV2.grantSigningInput(bytes, terms(row.terms_digest), row.key_id);
+      agrees(result, expected.verdict, id);
+      if (result.ok) assert.equal(signed(result.value), expected.signing_input, id);
+      break;
+    }
+    case "verify_answer": {
+      const result = approvalDocumentV2.verifyAnswer(bytes, raw(row.answer), {
+        ...expectedAnswer(row.answer_expected), termsDigest: terms(row.answer_expected.terms_digest),
+      });
+      agrees(result, expected.verdict, id);
+      if (!result.ok) break;
+      assert.equal(result.value.version, 2, id);
+      assert.equal(result.value.action, expected.facts.action, id);
+      assert.equal(result.value.signCount, expected.facts.sign_count, id);
+      assert.equal(b64(result.value.documentDigest), expected.facts.digest, id);
+      assert.equal(b64(result.value.termsDigest), expected.facts.terms_digest, id);
+      assert.equal(result.value.trust, "not_evaluated", id);
+      break;
+    }
+    case "verify_effect":
+    case "revision_1_effect": {
+      const verify = row.surface === "verify_effect" ? approvalDocumentV2.verifyEffectStatement : effectStatement.verify;
+      const result = verify(bytes, strUtf8(row.assertion), raw(row.content), expectedStatement(row.statement_expected));
+      agrees(result, expected.verdict, id);
+      if (!result.ok) break;
+      assert.equal(b64(result.value.assertionDigest), expected.assertion_digest, id);
+      assert.equal(b64(result.value.documentDigest), expected.document_digest, id);
+      break;
+    }
+    case "revision_1_document": {
+      const result = approvalDocument.decode(bytes, row.limits);
+      agrees(result, expected.verdict, id);
+      if (result.ok) assert.equal(b64(take(approvalDocument.digest(bytes, row.limits), id)), expected.digest, id);
+      break;
+    }
+    case "revision_1_answer": {
+      const result = await approvalDocument.verifyAnswer(bytes, raw(row.answer), expectedAnswer(row.answer_expected));
+      agrees(result, expected.verdict, id);
+      if (result.ok) assert.equal(b64(result.value.documentDigest), expected.facts.digest, id);
+      break;
+    }
+    default:
+      assert.fail(`Unknown corpus surface ${row.surface}`);
+    }
+  }
+  assert.equal(valid, 48);
 });
