@@ -1,7 +1,7 @@
 Third-party notices for bounded_authority_verifier.wasm
 
 Module SHA-256: 944ed0509e05c6a77f03ab0a1aa09d0fd12be8a509c3258dbfcf2af0a4c09fe7
-Complete release record SHA-256: 77370517f9c15d73a280b69f80b3a9f8ce1a3fddc0cc2e485f846ae0ac5a5af1
+Complete release record SHA-256: 63b7360e22764c9c7559f27354c6e26f7da391b58c511716a0c95f0bf0463b2b
 
 Scope: resolved normal Cargo guest dependency closure. Surviving LTO instructions are not separately measured. The Rust library component retains the compiler-provided library notice set; its exact linked archive members are not measured.
 
@@ -135,7 +135,7 @@ Selected distributor choice: Apache-2.0
 bounded-authority-verifier-wasm 0.1.0
 Scope: normal Cargo guest closure
 Source: sdks/rust/wasm/guest (unpublished local crate)
-Source tree SHA-256: fe98dcff3bf9addd06a568cc4f1af41eabee58d68f8851f278342b811d961e6e
+Source tree SHA-256: a63d27ba1cc79881bebe9134b278ab0bf69605470bbc9fe7cde75f22f47e89cc
 Declared license: Apache-2.0
 Selected distributor choice: Apache-2.0
   licenses/bounded-authority-verifier-wasm/70528cf86569198d2b943a3fb9c82e7e06e6326caea3cd5fd417cd9d86f39674/352884c9420d45471d5a76a84c3a405137465c35b33ea12034dc0773912ccd68.toml  SHA-256 352884c9420d45471d5a76a84c3a405137465c35b33ea12034dc0773912ccd68  upstream sdks/rust/wasm/guest/Cargo.toml
@@ -160,7 +160,7 @@ Selected distributor choice: Apache-2.0
 bounded-authority-protocol 0.1.0
 Scope: normal Cargo guest closure
 Source: sdks/rust (unpublished local crate)
-Source tree SHA-256: fe98dcff3bf9addd06a568cc4f1af41eabee58d68f8851f278342b811d961e6e
+Source tree SHA-256: a63d27ba1cc79881bebe9134b278ab0bf69605470bbc9fe7cde75f22f47e89cc
 Declared license: Apache-2.0
 Selected distributor choice: Apache-2.0
   licenses/bounded-authority-protocol/a1008b498dcca56d0bbcd2af4db6b49092c103326946c716a678478d96a3104c/02eb97b02dad3006874e2de95832c2cbf33a9245e2b468c3b435ffaeb3fe4971.toml  SHA-256 02eb97b02dad3006874e2de95832c2cbf33a9245e2b468c3b435ffaeb3fe4971  upstream sdks/rust/Cargo.toml
