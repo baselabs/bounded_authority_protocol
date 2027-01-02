@@ -1,7 +1,7 @@
 Third-party notices for bounded_authority_verifier.wasm
 
-Module SHA-256: 944ed0509e05c6a77f03ab0a1aa09d0fd12be8a509c3258dbfcf2af0a4c09fe7
-Complete release record SHA-256: 63b7360e22764c9c7559f27354c6e26f7da391b58c511716a0c95f0bf0463b2b
+Module SHA-256: adae2c3608bc6397a9fd5f4cc97f6fbd35810996d4b7425c075c131796c35dbb
+Complete release record SHA-256: a54037f8cedec1c9ef31d22a1b47bf9f701a7fed017f424245f0822ccefc15c7
 
 Scope: resolved normal Cargo guest dependency closure. Surviving LTO instructions are not separately measured. The Rust library component retains the compiler-provided library notice set; its exact linked archive members are not measured.
 
@@ -135,7 +135,7 @@ Selected distributor choice: Apache-2.0
 bounded-authority-verifier-wasm 0.1.0
 Scope: normal Cargo guest closure
 Source: sdks/rust/wasm/guest (unpublished local crate)
-Source tree SHA-256: a63d27ba1cc79881bebe9134b278ab0bf69605470bbc9fe7cde75f22f47e89cc
+Source tree SHA-256: 618525a3be425cf1459b384b326044223bef1643113e12b0763b186a31cfb678
 Declared license: Apache-2.0
 Selected distributor choice: Apache-2.0
   licenses/bounded-authority-verifier-wasm/70528cf86569198d2b943a3fb9c82e7e06e6326caea3cd5fd417cd9d86f39674/352884c9420d45471d5a76a84c3a405137465c35b33ea12034dc0773912ccd68.toml  SHA-256 352884c9420d45471d5a76a84c3a405137465c35b33ea12034dc0773912ccd68  upstream sdks/rust/wasm/guest/Cargo.toml
@@ -160,10 +160,10 @@ Selected distributor choice: Apache-2.0
 bounded-authority-protocol 0.1.0
 Scope: normal Cargo guest closure
 Source: sdks/rust (unpublished local crate)
-Source tree SHA-256: a63d27ba1cc79881bebe9134b278ab0bf69605470bbc9fe7cde75f22f47e89cc
+Source tree SHA-256: 618525a3be425cf1459b384b326044223bef1643113e12b0763b186a31cfb678
 Declared license: Apache-2.0
 Selected distributor choice: Apache-2.0
-  licenses/bounded-authority-protocol/a1008b498dcca56d0bbcd2af4db6b49092c103326946c716a678478d96a3104c/02eb97b02dad3006874e2de95832c2cbf33a9245e2b468c3b435ffaeb3fe4971.toml  SHA-256 02eb97b02dad3006874e2de95832c2cbf33a9245e2b468c3b435ffaeb3fe4971  upstream sdks/rust/Cargo.toml
+  licenses/bounded-authority-protocol/a1008b498dcca56d0bbcd2af4db6b49092c103326946c716a678478d96a3104c/658f96997db546487cef14a5c0ab9684d16a259123751c5918b1a7cf90525923.toml  SHA-256 658f96997db546487cef14a5c0ab9684d16a259123751c5918b1a7cf90525923  upstream sdks/rust/Cargo.toml
   licenses/bounded-authority-protocol/a1008b498dcca56d0bbcd2af4db6b49092c103326946c716a678478d96a3104c/0f0005e8648c1ab81135a85f2159ff71ebdddc5ba41abfdfa5e104f2d0a7272b.txt  SHA-256 0f0005e8648c1ab81135a85f2159ff71ebdddc5ba41abfdfa5e104f2d0a7272b  upstream sdks/rust/LICENSE
   licenses/bounded-authority-protocol/a1008b498dcca56d0bbcd2af4db6b49092c103326946c716a678478d96a3104c/4f07499aa481f77a735602a03f77c2cdbae703c3b337001cfbc203cdcb04824c.txt  SHA-256 4f07499aa481f77a735602a03f77c2cdbae703c3b337001cfbc203cdcb04824c  upstream sdks/rust/NOTICE
 
