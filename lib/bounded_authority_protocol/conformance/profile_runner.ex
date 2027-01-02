@@ -3,7 +3,9 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
 
   alias BoundedAuthorityProtocol.ActionApproval.V1, as: Approval
   alias BoundedAuthorityProtocol.ActionApproval.V1.Record
+  alias BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact
   alias BoundedAuthorityProtocol.ApplicationProfile.LocalLoopbackHttp.V1, as: Loopback
+  alias BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer
   alias BoundedAuthorityProtocol.Conformance.Report
   alias BoundedAuthorityProtocol.ContentAssertion.ES256.V1, as: ES256
   alias BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertion, as: EsAssertion
@@ -426,8 +428,10 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
   defp execute_es_role(%{"kind" => "assembly", "signing_input" => input} = item, _) do
     bounds = fields(Map.get(item, "bounds", %{}))
 
-    with {:ok, signing_input} <- es_role_signing_input(input, item["producer"], bounds),
-         {:ok, compact} <- EsRole.assemble_compact(signing_input, raw(item["signature"]), bounds) do
+    signature = raw(Map.fetch!(item, "signature"))
+
+    with {:ok, signing_input} <- es_role_signing_input(input, Map.get(item, "producer"), bounds),
+         {:ok, compact} <- EsRole.assemble_compact(signing_input, signature, bounds) do
       compact
     else
       {:error, :invalid} -> "invalid"
@@ -458,25 +462,25 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
   defp es_role_context(metadata, overrides, bounds) do
     attestor = Map.fetch!(metadata, "attestor")
     subject = Map.fetch!(metadata, "subject")
-    valid_before = Map.get(overrides, "attestor_valid_before", attestor["valid_before"])
+    valid_before = Map.get(overrides, "attestor_valid_before", Map.get(attestor, "valid_before"))
 
     %EsRole.ExpectedAttestation{
       attestor: %HistoricalPublicKey{
-        key_id: Map.get(overrides, "attestor_key_id", attestor["key_id"]),
-        public_key: raw(Map.get(overrides, "attestor_sec1", attestor["public_key"])),
-        valid_from: Map.get(overrides, "attestor_valid_from", attestor["valid_from"]),
+        key_id: Map.get(overrides, "attestor_key_id", Map.get(attestor, "key_id")),
+        public_key: raw(Map.get(overrides, "attestor_sec1", Map.get(attestor, "public_key"))),
+        valid_from: Map.get(overrides, "attestor_valid_from", Map.get(attestor, "valid_from")),
         valid_before: field_value(:valid_before, valid_before)
       },
-      subject_key_id: Map.get(overrides, "subject_key_id", subject["key_id"]),
-      subject_public_key: raw(Map.get(overrides, "subject_sec1", subject["public_key"])),
-      now: Map.get(overrides, "now", metadata["now"]),
+      subject_key_id: Map.get(overrides, "subject_key_id", Map.get(subject, "key_id")),
+      subject_public_key: raw(Map.get(overrides, "subject_sec1", Map.get(subject, "public_key"))),
+      now: Map.get(overrides, "now", Map.get(metadata, "now")),
       bounds: bounds
     }
   end
 
   defp es_role_signing_input(input, nil, _bounds) do
     kind =
-      case input["kind"] do
+      case Map.get(input, "kind") do
         "role_attestation_es256" -> :role_attestation_es256
         "role_attestation" -> :role_attestation
         "content_assertion_es256" -> :content_assertion_es256
@@ -486,9 +490,9 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
     {:ok,
      %SigningInput{
        kind: kind,
-       protected_segment: input["protected_segment"],
-       payload_segment: input["payload_segment"],
-       message: input["message"]
+       protected_segment: Map.get(input, "protected_segment"),
+       payload_segment: Map.get(input, "payload_segment"),
+       message: Map.get(input, "message")
      }}
   end
 
@@ -633,10 +637,10 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
     do: Custody.decode_attestation(compact, %{})
 
   defp foreign("detached-artifact", compact),
-    do: BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.decode_proof(compact, %{})
+    do: DetachedArtifact.decode_proof(compact, %{})
 
   defp foreign("permission-answer", compact),
-    do: BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer.decode_proof(compact, %{})
+    do: PermissionAnswer.decode_proof(compact, %{})
 
   defp foreign("offline-grant", compact),
     do: BoundedAuthorityProtocol.OfflineGrant.decode_grant(compact, %{})

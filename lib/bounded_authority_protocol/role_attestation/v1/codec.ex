@@ -19,8 +19,8 @@ defmodule BoundedAuthorityProtocol.RoleAttestation.V1.Codec do
   alias BoundedAuthorityProtocol.V1.SigningInput
   alias BoundedAuthorityProtocol.V1.StringOrUri
 
-  alias BoundedAuthorityProtocol.V3.EcJwk
   alias BoundedAuthorityProtocol.V3.ContextValidation, as: EsContext
+  alias BoundedAuthorityProtocol.V3.EcJwk
   alias BoundedAuthorityProtocol.V3.Es256, as: EsSignature
 
   @header_keys ~w(alg kid typ)
