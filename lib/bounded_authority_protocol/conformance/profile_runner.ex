@@ -44,7 +44,7 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
               ~w(action approver_role as_of assertion attestor attestor_key_id aud audience
                  bounds custody_class entries exp gen iat id iss issuer jti key key_id max_active
                  max_lifetime max_staleness nbf now profile provenance record record_bounds record_bytes
-                 request_id resource_count resources roles snapshot sub subject suite trust
+                 request_id resource_count resources role roles snapshot sub subject suite trust
                  trust_domain unknown valid_before valid_from verification
                  version)a ++ @binary_fields,
             fn field -> {Atom.to_string(field), field} end

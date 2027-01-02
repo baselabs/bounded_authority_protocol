@@ -8,6 +8,7 @@ from . import v3
 from .base64url import base64url_encode
 from .bounds import Bounds, bounds_resolve
 from .compact import SigningInput as _SigningInput
+from .content_assertion import _ES256, _signature_boundary
 from .error import Result, _fail, _unwrap
 from .facts import AttestationDecoded as _AttestationDecoded
 from .facts import AttestationFacts as _AttestationFacts
@@ -204,12 +205,7 @@ def verify_attestation(compact: bytes, expected: ExpectedAttestation) -> Result[
             _fail()
         if not claims.nbf <= expected.now < claims.exp:
             _fail()
-        try:
-            key = v3._import_public_key(attestor.public_key)
-            verified = v3._es256_verify(segments.signing_input, segments.signature, key)
-        except Exception:
-            _fail()
-        if not verified:
+        if not _signature_boundary(segments, attestor.public_key, _ES256):
             _fail()
         return AttestationFacts(
             attestor.key_id,
