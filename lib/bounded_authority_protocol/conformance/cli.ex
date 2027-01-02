@@ -142,6 +142,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
     :string_or_uri => "O5p9_9ILiGiUrUP8wlenH3t2jPlCapoUnqYMefIYzoI",
     :local_loopback_http => "EPxM8Fr_zdyeY0D_OSwkfiWrA4zZOPJVeCmnzmOxpeQ",
     :role_attestation => "vlJ1xpU5oPMXNCQv8ApITC-FXzkYHFVonYsPZxGV1io",
+    :role_attestation_es256 => "5-X70zqMurxl3zYp8sewlAGgIemdvzV6P9dmNcBmTQM",
     :content_assertion => "FLdDbM98yR_s5SoVeMN2DfZyCpNJTRR-5atSPiziGHY",
     :content_assertion_es256 => "K7Qbj7yfvcAmf3KXbVYoC-BUFCDkwUJBymIvHdBx0Ms",
     :holder_custody_attestation => "b59Jd5LcqLr3eEuj52ugUHcx54WZhuidhl9fiaBLz6o",
@@ -230,7 +231,8 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
               :action_approval,
               :authenticated_operations,
               :content_assertion_es256,
-              :holder_custody_attestation
+              :holder_custody_attestation,
+              :role_attestation_es256
             ],
        do: ProfileRunner.run(corpus)
 

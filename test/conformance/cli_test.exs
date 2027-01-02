@@ -109,6 +109,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CliTest do
   test "profile CLI reports all applicable Elixir verdicts and the SDK-owned census" do
     roots = [
       {"attestation-profiles/content-assertion-es256/v1", "content-assertion-es256", 223, 0},
+      {"attestation-profiles/role-attestation-es256/v1", "role-attestation-es256", 256, 0},
       {@custody_root, "holder-custody-attestation", 76, 0},
       {"content-profiles/action-approval/v1", "action-approval", 202, 129}
     ]
@@ -140,6 +141,36 @@ defmodule BoundedAuthorityProtocol.Conformance.CliTest do
 
       declared = Enum.sum(for %{"cases" => count} <- index["files"], do: count)
       assert report["total"] + report["sdk_owned"] == declared
+    end
+  end
+
+  test "ES256 role-attestation corpus refuses unknown, skipped, and miscounted case kinds" do
+    {files, index} = profile_files("attestation-profiles/role-attestation-es256/v1")
+    path = "attestation-cases.json"
+    [first | cases] = :json.decode(Map.fetch!(files, path))
+    profile = :json.decode(Map.fetch!(files, "profile.json"))
+
+    replacements = [
+      {path, [Map.put(first, "kind", "unknown") | cases]},
+      {path, [Map.put(first, "owner", "sdk_helper") | cases]},
+      {"profile.json", put_in(profile["case_counts"]["assembly"], 45)}
+    ]
+
+    for {file, replacement} <- replacements do
+      edited = json_bytes(replacement)
+      sha = :crypto.hash(:sha256, edited) |> Base.encode16(case: :lower)
+
+      entries =
+        Enum.map(index["files"], fn entry ->
+          if entry["path"] == file, do: Map.put(entry, "sha256", sha), else: entry
+        end)
+
+      changed =
+        files
+        |> Map.put(file, edited)
+        |> Map.put("index.json", json_bytes(Map.put(index, "files", entries)))
+
+      assert Corpus.load_any(changed) == {:error, :invalid}
     end
   end
 

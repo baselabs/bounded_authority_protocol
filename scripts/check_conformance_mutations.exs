@@ -1528,7 +1528,7 @@ defmodule BoundedAuthorityProtocol.ConformanceMutationGate do
       name: "role-attestation-signature-removed",
       path: "lib/bounded_authority_protocol/role_attestation/v1/codec.ex",
       from:
-        "         true <- verify_signature(parsed.message, parsed.signature, attestor.public_key) do\n",
+        "         true <- verify_signature(parsed.message, parsed.signature, attestor.public_key, suite) do\n",
       to: "         true <- true do\n",
       target:
         {"test/bounded_authority_protocol/role_attestation/v1_test.exs",

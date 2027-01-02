@@ -9,9 +9,10 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
   alias BoundedAuthorityProtocol.ContentAssertion.ES256.V1.ContentAssertion, as: EsAssertion
   alias BoundedAuthorityProtocol.ContentAssertion.V1, as: EdDSA
   alias BoundedAuthorityProtocol.HolderCustodyAttestation.V1, as: Custody
+  alias BoundedAuthorityProtocol.RoleAttestation.ES256.V1, as: EsRole
   alias BoundedAuthorityProtocol.RoleAttestation.V1, as: RoleAttestation
   alias BoundedAuthorityProtocol.V1, as: V1Facade
-  alias BoundedAuthorityProtocol.V1.{Bounds, HistoricalPublicKey, Jcs}
+  alias BoundedAuthorityProtocol.V1.{Bounds, HistoricalPublicKey, Jcs, SigningInput}
   alias BoundedAuthorityProtocol.V2, as: V2Facade
   alias BoundedAuthorityProtocol.V3, as: V3Facade
 
@@ -20,12 +21,15 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
   @approval "bap-action-approval/1"
   @custody "bap-holder-custody-attestation/1"
   @es256 "bap-content-assertion-es256/1"
+  @role_es256 "bap-role-attestation-es256/1"
+  @role_es256_kinds ~w(assembly attestation separation)
 
   @report_formats %{
     @authenticated => "bounded-authority-protocol-authenticated-operations-conformance-report",
     @approval => "bounded-authority-protocol-action-approval-conformance-report",
     @custody => "bounded-authority-protocol-holder-custody-attestation-conformance-report",
-    @es256 => "bounded-authority-protocol-content-assertion-es256-conformance-report"
+    @es256 => "bounded-authority-protocol-content-assertion-es256-conformance-report",
+    @role_es256 => "bounded-authority-protocol-role-attestation-es256-conformance-report"
   }
 
   @binary_fields ~w(attestor_key_fingerprint content_digest digest prev profile_digest
@@ -60,7 +64,8 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
          true <- Enum.all?(entries, &file_matches?(&1, files)),
          {:ok, %{"profile" => ^profile, "revision" => 1} = metadata} <-
            decode_file(files, "profile.json"),
-         {:ok, cases} <- checked_cases(entries, files, profile) do
+         {:ok, cases} <- checked_cases(entries, files, profile),
+         true <- complete_profile?(profile, metadata, cases) do
       {:ok, cases, metadata}
     else
       _failure -> {:error, :invalid}
@@ -79,6 +84,19 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
       error -> error
     end
   end
+
+  defp complete_profile?(@role_es256, %{"case_counts" => counts}, [
+         {"attestation-cases.json", items}
+       ])
+       when is_map(counts) do
+    Enum.sort(Map.keys(counts)) == @role_es256_kinds and
+      Enum.all?(Map.values(counts), &(is_integer(&1) and &1 > 0)) and
+      Enum.all?(items, &(not Map.has_key?(&1, "owner"))) and
+      Enum.frequencies_by(items, &Map.get(&1, "kind")) == counts
+  end
+
+  defp complete_profile?(@role_es256, _metadata, _cases), do: false
+  defp complete_profile?(_profile, _metadata, _cases), do: true
 
   defp entry_cases(%{"path" => path, "cases" => count} = entry, files, _profile)
        when map_size(entry) == 3 and is_integer(count) and count > 0 do
@@ -177,6 +195,8 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
       {:error, :invalid} -> false
     end
   end
+
+  defp known_answer?(@role_es256, %{"profile" => @role_es256, "revision" => 1}), do: true
 
   defp known_answer?(_profile, _metadata), do: false
 
@@ -354,6 +374,9 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
     end
   end
 
+  defp execute("attestation-cases.json", item, %{"profile" => @role_es256} = metadata, _),
+    do: execute_es_role(item, metadata)
+
   defp execute("attestation-cases.json", item, metadata, _) do
     subject = Map.get(item, "subject", Map.fetch!(metadata, "subject"))
     attestor = Map.get(item, "attestor", Map.fetch!(metadata, "attestor"))
@@ -388,6 +411,108 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
       "unexpected"
     end
   end
+
+  defp execute_es_role(%{"kind" => "attestation", "compact" => compact} = item, metadata) do
+    bounds = fields(Map.get(item, "bounds", %{}))
+    overrides = Map.get(item, "expected_overrides", %{})
+    context = es_role_context(metadata, overrides, bounds)
+
+    %{
+      "decode" => attestation_outcome(EsRole.decode_attestation(compact, bounds)),
+      "verify" => attestation_outcome(EsRole.verify_attestation(compact, context))
+    }
+  end
+
+  defp execute_es_role(%{"kind" => "assembly", "signing_input" => input} = item, _) do
+    bounds = fields(Map.get(item, "bounds", %{}))
+
+    with {:ok, signing_input} <- es_role_signing_input(input, item["producer"], bounds),
+         {:ok, compact} <- EsRole.assemble_compact(signing_input, raw(item["signature"]), bounds) do
+      compact
+    else
+      {:error, :invalid} -> "invalid"
+      {:error, :signing_input_mismatch} -> "unexpected"
+    end
+  end
+
+  defp execute_es_role(
+         %{"kind" => "separation", "candidate" => candidate, "foreign" => other} = item,
+         metadata
+       ) do
+    context = es_role_context(metadata, %{}, %{})
+
+    with {:ok, _} <- EsRole.decode_attestation(candidate, %{}),
+         {:ok, _} <- EsRole.verify_attestation(candidate, context),
+         {:ok, _} <- es_role_foreign(item, other),
+         {:error, :invalid} <- EsRole.decode_attestation(other, %{}),
+         {:error, :invalid} <- EsRole.verify_attestation(other, context),
+         {:error, :invalid} <- es_role_foreign(item, candidate) do
+      "both_reject"
+    else
+      _disagreement -> "unexpected"
+    end
+  end
+
+  defp execute_es_role(_item, _metadata), do: "unexpected"
+
+  defp es_role_context(metadata, overrides, bounds) do
+    attestor = Map.fetch!(metadata, "attestor")
+    subject = Map.fetch!(metadata, "subject")
+    valid_before = Map.get(overrides, "attestor_valid_before", attestor["valid_before"])
+
+    %EsRole.ExpectedAttestation{
+      attestor: %HistoricalPublicKey{
+        key_id: Map.get(overrides, "attestor_key_id", attestor["key_id"]),
+        public_key: raw(Map.get(overrides, "attestor_sec1", attestor["public_key"])),
+        valid_from: Map.get(overrides, "attestor_valid_from", attestor["valid_from"]),
+        valid_before: field_value(:valid_before, valid_before)
+      },
+      subject_key_id: Map.get(overrides, "subject_key_id", subject["key_id"]),
+      subject_public_key: raw(Map.get(overrides, "subject_sec1", subject["public_key"])),
+      now: Map.get(overrides, "now", metadata["now"]),
+      bounds: bounds
+    }
+  end
+
+  defp es_role_signing_input(input, nil, _bounds) do
+    kind =
+      case input["kind"] do
+        "role_attestation_es256" -> :role_attestation_es256
+        "role_attestation" -> :role_attestation
+        "content_assertion_es256" -> :content_assertion_es256
+        "grant" -> :grant
+      end
+
+    {:ok,
+     %SigningInput{
+       kind: kind,
+       protected_segment: input["protected_segment"],
+       payload_segment: input["payload_segment"],
+       message: input["message"]
+     }}
+  end
+
+  defp es_role_signing_input(input, fixture, bounds) do
+    producer = struct!(EsRole.RoleAttestation, fields(fixture))
+
+    with {:ok, signing_input} <- EsRole.attestation_signing_input(producer, bounds),
+         true <- output(signing_input) == input do
+      {:ok, signing_input}
+    else
+      _disagreement -> {:error, :signing_input_mismatch}
+    end
+  end
+
+  defp es_role_foreign(%{"id" => "action-approval-" <> suite} = item, compact) do
+    signed = Map.merge(item, %{"compact" => compact, "suite" => suite})
+
+    case approval(signed) do
+      {:error, :unsupported_algorithm} -> {:error, :invalid}
+      result -> result
+    end
+  end
+
+  defp es_role_foreign(%{"id" => id}, compact), do: foreign(id, compact)
 
   defp attestation_outcome({:ok, value}), do: output(value)
   defp attestation_outcome({:error, :invalid}), do: "invalid"
@@ -503,6 +628,36 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
 
   defp foreign("role-attestation", compact),
     do: RoleAttestation.decode_attestation(compact, %{})
+
+  defp foreign("holder-custody", compact),
+    do: Custody.decode_attestation(compact, %{})
+
+  defp foreign("detached-artifact", compact),
+    do: BoundedAuthorityProtocol.ApplicationProfile.DetachedArtifact.decode_proof(compact, %{})
+
+  defp foreign("permission-answer", compact),
+    do: BoundedAuthorityProtocol.ApplicationProfile.PermissionAnswer.decode_proof(compact, %{})
+
+  defp foreign("offline-grant", compact),
+    do: BoundedAuthorityProtocol.OfflineGrant.decode_grant(compact, %{})
+
+  defp foreign("delegated-grant", compact),
+    do: BoundedAuthorityProtocol.Delegation.decode_grant(compact, %{})
+
+  defp foreign("signed-response", compact),
+    do: BoundedAuthorityProtocol.SignedResponse.V1.decode_response(compact, %{})
+
+  defp foreign("budget-window", compact),
+    do: BoundedAuthorityProtocol.BudgetWindow.V1.decode_attestation(compact, %{})
+
+  defp foreign("budget-assertion", compact),
+    do: BoundedAuthorityProtocol.BudgetAssertion.decode(compact, %{})
+
+  defp foreign("session-bounds", compact),
+    do: BoundedAuthorityProtocol.SessionBounds.decode_bounds_statement(compact, %{})
+
+  defp foreign("enforcement-acknowledgment", compact),
+    do: BoundedAuthorityProtocol.SessionBounds.decode_enforcement_acknowledgment(compact, %{})
 
   defp foreign("v1-grant", compact),
     do: V1Facade.decode_grant(compact, %{})

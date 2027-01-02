@@ -61,6 +61,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
             | :string_or_uri
             | :local_loopback_http
             | :role_attestation
+            | :role_attestation_es256
             | :content_assertion
             | :content_assertion_es256
             | :holder_custody_attestation
@@ -620,6 +621,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
     "bap-authenticated-operations/1" => :authenticated_operations,
     "bap-action-approval/1" => :action_approval,
     "bap-content-assertion-es256/1" => :content_assertion_es256,
+    "bap-role-attestation-es256/1" => :role_attestation_es256,
     "bap-holder-custody-attestation/1" => :holder_custody_attestation
   }
 
