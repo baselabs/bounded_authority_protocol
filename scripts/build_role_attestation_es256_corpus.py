@@ -316,7 +316,7 @@ def make_cases(profile, keys, subject_raw):
     demand(wrong_key not in (b64(attestor_raw), b64(subject_raw)))
     attestation("wrong-attestor-key", overrides={"attestor_sec1": wrong_key})
     attestation("wrong-subject-id", overrides={"subject_key_id": "other-subject"})
-    attestation("wrong-subject-key", overrides={"subject_sec1": b64(attestor_raw)})
+    attestation("wrong-subject-key", overrides={"subject_sec1": wrong_key})
     attestation("self-by-id", signed(p=payload | {"key_id": header["kid"]}),
                 overrides={"subject_key_id": header["kid"]})
     attestation("self-by-key", signed(p=payload | {"public_key": b64(attestor_raw)}),
@@ -324,7 +324,7 @@ def make_cases(profile, keys, subject_raw):
 
     contexts = [
         ("attestor-window-equal", {"attestor_valid_from": 10, "attestor_valid_before": 10}),
-        ("attestor-window-reversed", {"attestor_valid_from": 11, "attestor_valid_before": 10}),
+        ("attestor-window-reversed", {"attestor_valid_from": 10, "attestor_valid_before": 9}),
         ("attestor-start-out-of-range", {"attestor_valid_from": -M - 1}),
         ("attestor-end-out-of-range", {"attestor_valid_before": M + 1}),
         ("attestor-start-float", {"attestor_valid_from": 0.5}),
@@ -356,7 +356,10 @@ def make_cases(profile, keys, subject_raw):
 
     for value in ("EdDSA", "HS256", "none", "es256"):
         attestation("wrong-alg-" + value, signed(h=header | {"alg": value}), decode=False)
-    attestation("eddsa-signed-with-es256-header", signed(suite="eddsa"))
+    eddsa_confusion = signed(p=payload | {"jti": "wrong-suite"}, suite="eddsa")
+    # This signature fits ES256's structural range, so the wrong equation is decisive.
+    demand(reference.scalar_valid(unb64(eddsa_confusion.rsplit(".", 1)[1])))
+    attestation("eddsa-signed-with-es256-header", eddsa_confusion)
     attestation("eddsa-header-and-signature", signed(h=header | {"alg": "EdDSA"}, suite="eddsa"),
                 decode=False)
     for value in ("ba+role-attestation", "ba+cap", "BA+ROLE-ATTESTATION-ES256"):

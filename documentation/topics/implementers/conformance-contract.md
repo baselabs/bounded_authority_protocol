@@ -243,11 +243,12 @@ Each runner records actual results by unique case ID, rejects missing execution,
 its computed digest. The [verdict digest contract](corpus-verdict-digests.md) defines index
 order and outcome projections. Each corpus closes its indexed file set.
 
-## ES256 content assertion, holder custody, and action approval corpora
+## ES256 content assertion, ES256 role attestation, holder custody, and action approval corpora
 
 | Certified profile | Elixir CLI | Python, Rust, and Go source checkout |
 |---|---:|---:|
 | [ES256 content assertion](../../../spec/bap-content-assertion-es256-v1.md#8-conformance-and-release) | 223 | 223 each |
+| [ES256 role attestation](../../../spec/bap-role-attestation-es256-v1.md#6-conformance-and-release) | 256 | Separate qualification |
 | [Holder custody attestation](../../../spec/bap-holder-custody-attestation-v1.md#6-conformance-and-release) | 76 | No runner |
 | [Action approval](../../../spec/bap-action-approval-v1.md#7-conformance-and-release) | 202 pure cases | 331 each, including 129 SDK-owned cases |
 

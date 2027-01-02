@@ -78,6 +78,24 @@ different name from the wire `typ` header value.
 - **Change controller:** Bounded Authority Protocol maintainers
 - **Wire `typ`:** `ba+role-attestation`
 
+## application/ba-role-attestation-es256+jwt (active)
+
+- **Type name:** application
+- **Subtype name:** ba-role-attestation-es256+jwt
+- **Required parameters:** None
+- **Optional parameters:** None
+- **Encoding considerations:** Compact JWS (RFC 7515) serialization of a closed JSON object; UTF-8; base64url segments; binary-safe
+- **Security considerations:** See Trust and Authorization in the BAP ES256 Role Attestation Profile 1
+- **Interoperability considerations:** The profile uses a closed payload, uncompressed P-256 public keys, and raw low-S ES256 signatures
+- **Published specification:** spec/bap-role-attestation-es256-v1.md (BAP ES256 Role Attestation Profile 1)
+- **Applications that use this media type:** Signed role bindings for P-256 proof-of-possession keys
+- **Fragment identifier considerations:** N/A
+- **Intended usage:** LIMITED USE
+- **Restrictions on usage:** The attestation establishes a role binding. The caller selects the attestor and evaluates trust.
+- **Author:** Bounded Authority Protocol maintainers
+- **Change controller:** Bounded Authority Protocol maintainers
+- **Wire `typ`:** `ba+role-attestation-es256`
+
 ## application/ba-holder-custody-attestation+jwt (active)
 
 - **Type name:** application

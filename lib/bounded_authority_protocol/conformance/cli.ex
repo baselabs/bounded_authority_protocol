@@ -28,16 +28,17 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
   | `application-profiles/detached-artifact` | detached artifact proofs |
   | `application-profiles/permission-answer` | permission answers |
   | `attestation-profiles/session-bounds` | session bounds and acknowledgments |
-  | `attestation-profiles/role-attestation/v1` | role attestations |
+  | `attestation-profiles/role-attestation/v1` | Ed25519 role attestations |
+  | `attestation-profiles/role-attestation-es256/v1` | ES256 role attestations |
   | `attestation-profiles/content-assertion/v1` | content assertions |
   | `attestation-profiles/content-assertion-es256/v1` | ES256 content assertions |
   | `attestation-profiles/holder-custody-attestation/v1` | holder custody attestations |
   | `content-profiles/action-approval/v1` | action approval |
   | `authenticated-operations` | signed content-assertion successors |
 
-  The last four reports also name their profile, the digest of executed Elixir verdicts, and the
-  SDK-owned case count. Approval's SDK-owned cases cover host predicates and presentation; their
-  results are qualified by the SDK suites that exercise those helpers.
+  The role attestation ES256, content assertion ES256, holder custody attestation,
+  action approval, and authenticated operations reports also name their profile,
+  the digest of executed Elixir verdicts, and the SDK-owned case count.
 
   Each directory must be exactly the certified corpus this release was built against: its
   `index.json` bytes must hash to the pinned identity, so a regenerated or edited corpus fails
@@ -75,15 +76,15 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
   - `format`: `"bounded-authority-protocol-<corpus>-conformance-report"`, where `<corpus>` is
     `v1`, `v2`, `v3`, `strict-ed25519`, `producer-canonicality`, `selector-float-zero`,
     `selector-nesting`, `string-or-uri`, `local-loopback-http`, `detached-artifact`, `permission-answer`,
-    `session-bounds`, `role-attestation`, `content-assertion`, `action-approval`,
+    `session-bounds`, `role-attestation`, `role-attestation-es256`, `content-assertion`, `action-approval`,
     `content-assertion-es256`, `holder-custody-attestation`, or `authenticated-operations`;
   - `agreement`: `true` only for exit 0;
   - `exit_status`: `0` or `1`, the status the run returns when the report is written;
   - `total`, `agreed`, `disagreed`: case counts;
   - `index_sha256_base64url`: base64url SHA-256 of the exact `index.json` bytes.
 
-  The action approval, ES256 content assertion, holder custody attestation and authenticated operations reports also
-  include `profile` (the versioned profile identifier), `elixir_verdict_sha256` (the lowercase
+  The action approval, ES256 content assertion, ES256 role attestation, holder custody attestation,
+  and authenticated operations reports also include `profile` (the versioned profile identifier), `elixir_verdict_sha256` (the lowercase
   hexadecimal SHA-256 of the canonical Elixir verdicts), and `sdk_owned` (the SDK-owned case count).
   Their `total` counts only Elixir-run cases.
   Report members, flags, and exit statuses are stable within package 2.x. A failure
@@ -142,7 +143,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
     :string_or_uri => "O5p9_9ILiGiUrUP8wlenH3t2jPlCapoUnqYMefIYzoI",
     :local_loopback_http => "EPxM8Fr_zdyeY0D_OSwkfiWrA4zZOPJVeCmnzmOxpeQ",
     :role_attestation => "vlJ1xpU5oPMXNCQv8ApITC-FXzkYHFVonYsPZxGV1io",
-    :role_attestation_es256 => "5-X70zqMurxl3zYp8sewlAGgIemdvzV6P9dmNcBmTQM",
+    :role_attestation_es256 => "uVizYhSWaIachDHK3eEcuNZKM4W_MWvfsAs0w4yZyys",
     :content_assertion => "FLdDbM98yR_s5SoVeMN2DfZyCpNJTRR-5atSPiziGHY",
     :content_assertion_es256 => "K7Qbj7yfvcAmf3KXbVYoC-BUFCDkwUJBymIvHdBx0Ms",
     :holder_custody_attestation => "b59Jd5LcqLr3eEuj52ugUHcx54WZhuidhl9fiaBLz6o",

@@ -164,6 +164,13 @@ containment (the attestation window inside the attestor key window), and the hal
 exact profile index SHA-256 (`be5275c69539a0f31734242ff00a484c2f855f39181c55689d8b0f671195d62a`), verify the declared two-file set and per-file hashes, execute all 40 cases, and prove cross-profile rejection
 in both directions. Derive every fingerprint with the RFC 7638 Ed25519 thumbprint preimage. Hashing raw key bytes is not equivalent.
 
+### ES256 role attestation
+
+Implement the [ES256 profile](../../../spec/bap-role-attestation-es256-v1.md) as a separate
+surface. Apply the major-3 point, thumbprint, and low-S signature rules. Both compact
+ceilings apply. Use the [requirement map](role-attestation-es256-requirement-map.md)
+to find the cases for each rule.
+
 ### Holder custody attestation
 
 The [holder custody profile](../../../spec/bap-holder-custody-attestation-v1.md) uses the same

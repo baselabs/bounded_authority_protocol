@@ -30,6 +30,7 @@ defmodule BoundedAuthorityProtocol do
     * `BoundedAuthorityProtocol.HolderCustodyAttestation.V1`: the standalone profile for verifying
       a signed description of how a holder key is held.
     * `BoundedAuthorityProtocol.ContentAssertion.ES256.V1`: standalone ES256 content assertions.
+    * `BoundedAuthorityProtocol.RoleAttestation.ES256.V1`: role bindings for P-256 keys.
     * `BoundedAuthorityProtocol.ActionApproval.V1`: approval verification for one exact request.
     * `BoundedAuthorityProtocol.ApprovalDocument`, `BoundedAuthorityProtocol.EffectStatement` and
       `BoundedAuthorityProtocol.EvidenceArchive`: a passkey approval of a grant, a statement of

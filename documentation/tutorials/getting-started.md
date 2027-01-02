@@ -343,6 +343,8 @@ The same steps apply to the other namespaces, each with its own specification an
   does not isolate local processes.
 - `BoundedAuthorityProtocol.RoleAttestation.V1` binds a key to the `issuer` or `holder` role
   ([spec](../../spec/bap-role-attestation-v1.md)).
+- `BoundedAuthorityProtocol.RoleAttestation.ES256.V1` verifies role bindings for P-256 keys
+  ([spec](../../spec/bap-role-attestation-es256-v1.md)).
 - `BoundedAuthorityProtocol.HolderCustodyAttestation.V1` binds a holder key
   to a custody class for a bounded window. See the [recipe](../how-to/recipes.md#verify-a-holder-custody-attestation).
 - `BoundedAuthorityProtocol.ContentAssertion.V1` binds the digest of exact content bytes to an

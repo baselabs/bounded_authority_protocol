@@ -22,6 +22,7 @@ defmodule BoundedAuthorityProtocol.Architecture.PackageTest do
           "selector-nesting",
           "string-or-uri",
           "attestation-profiles/content-assertion-es256/v1",
+          "attestation-profiles/role-attestation-es256/v1",
           "attestation-profiles/holder-custody-attestation/v1",
           "content-profiles/action-approval/v1"
         ] do

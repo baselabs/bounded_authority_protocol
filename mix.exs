@@ -138,6 +138,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "priv/conformance/v2/corpus",
         "priv/conformance/v3/corpus",
         "priv/conformance/application-profiles/local-loopback-http/v1",
+        "priv/conformance/attestation-profiles/role-attestation-es256/v1",
         "priv/conformance/attestation-profiles/role-attestation/v1",
         "priv/conformance/attestation-profiles/content-assertion/v1",
         "priv/conformance/attestation-profiles/content-assertion-es256/v1",
@@ -216,6 +217,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "documentation/topics/implementers/requirement-map.md",
         "documentation/topics/implementers/local-loopback-http-requirement-map.md",
         "documentation/topics/implementers/role-attestation-requirement-map.md",
+        "documentation/topics/implementers/role-attestation-es256-requirement-map.md",
         "documentation/topics/implementers/holder-custody-attestation-requirement-map.md",
         "documentation/topics/implementers/content-assertion-requirement-map.md",
         "documentation/topics/project/protocol-versions.md",
@@ -279,6 +281,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "spec/bap-content-assertion-v1.md",
         "spec/bap-local-loopback-http-v1.md",
         "spec/bap-role-attestation-v1.md",
+        "spec/bap-role-attestation-es256-v1.md",
         "spec/bap-v1.md",
         "spec/bap-v2.md",
         "spec/bap-v3.md",
@@ -410,6 +413,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "spec/bap-action-approval-v1.md",
         "spec/bap-local-loopback-http-v1.md",
         "spec/bap-role-attestation-v1.md",
+        "spec/bap-role-attestation-es256-v1.md",
         "spec/bap-holder-custody-attestation-v1.md",
         "spec/bap-approval-document.md",
         "spec/bap-budget-assertion.md",
@@ -443,6 +447,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "documentation/topics/implementers/registries.md",
         "documentation/topics/implementers/requirement-map.md",
         "documentation/topics/implementers/role-attestation-requirement-map.md",
+        "documentation/topics/implementers/role-attestation-es256-requirement-map.md",
         "documentation/topics/implementers/holder-custody-attestation-requirement-map.md",
         "documentation/topics/implementers/approval-document-requirement-map.md",
         "documentation/topics/implementers/budget-assertion-requirement-map.md",
@@ -548,6 +553,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
           "spec/bap-action-approval-v1.md",
           "spec/bap-local-loopback-http-v1.md",
           "spec/bap-role-attestation-v1.md",
+          "spec/bap-role-attestation-es256-v1.md",
           "spec/bap-holder-custody-attestation-v1.md",
           "spec/bap-approval-document.md",
           "spec/bap-budget-assertion.md",
@@ -581,6 +587,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
           "documentation/topics/implementers/registries.md",
           "documentation/topics/implementers/requirement-map.md",
           "documentation/topics/implementers/role-attestation-requirement-map.md",
+          "documentation/topics/implementers/role-attestation-es256-requirement-map.md",
           "documentation/topics/implementers/holder-custody-attestation-requirement-map.md",
           "documentation/topics/implementers/approval-document-requirement-map.md",
           "documentation/topics/implementers/budget-assertion-requirement-map.md",
@@ -660,7 +667,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
   defp facade?(module),
     do:
       module =~
-        ~r"^BoundedAuthorityProtocol\.((ApplicationProfile\.LocalLoopbackHttp|RoleAttestation|HolderCustodyAttestation|ContentAssertion(\.ES256)?|ActionApproval)\.)?V\d$"
+        ~r"^BoundedAuthorityProtocol\.((ApplicationProfile\.LocalLoopbackHttp|RoleAttestation(\.ES256)?|HolderCustodyAttestation|ContentAssertion(\.ES256)?|ActionApproval)\.)?V\d$"
 
   defp aliases do
     [
@@ -699,6 +706,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "cmd ./bounded_authority_conformance --corpus priv/conformance/authenticated-operations",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/string-or-uri",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/application-profiles/local-loopback-http/v1",
+        "cmd ./bounded_authority_conformance --corpus priv/conformance/attestation-profiles/role-attestation-es256/v1",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/attestation-profiles/role-attestation/v1",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/attestation-profiles/content-assertion/v1",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/attestation-profiles/content-assertion-es256/v1",
@@ -786,7 +794,8 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "cmd uv run --project sdks/python --no-sync python scripts/build_approval_corpora.py --verify",
         "cmd uv run --project sdks/python --no-sync python -B scripts/build_selector_nesting_corpus.py --check",
         "cmd uv run --project sdks/python --no-sync python -B scripts/build_authenticated_operations_corpus.py --verify",
-        "cmd uv run --project sdks/python --no-sync python -B scripts/build_holder_custody_corpus.py --verify"
+        "cmd uv run --project sdks/python --no-sync python -B scripts/build_holder_custody_corpus.py --verify",
+        "cmd uv run --project sdks/python --no-sync python -B scripts/build_role_attestation_es256_corpus.py --verify"
       ],
       "corpus.distribution.mutations": [
         "cmd mix test test/corpus_tooling_test.exs",

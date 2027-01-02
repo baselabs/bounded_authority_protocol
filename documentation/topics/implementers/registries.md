@@ -56,6 +56,7 @@ Standard JWT claims used by the profile (`iss`, `aud`, `exp`, `iat`, `nbf`, `jti
 | `ba+loopback-proof` | active | `application/ba-loopback-proof+jwt` | Literal-loopback HTTP holder proof under `bap-application-proof/local-loopback-http/1` (a sibling application proof profile) |
 | `ba+chain-anchor` | active | `application/ba-chain-anchor+jwt` | Signed consumption-chain boundary anchor |
 | `ba+role-attestation` | active | `application/ba-role-attestation+jwt` | Signed role attestation binding a subject key to a role under `bap-role-attestation/1` (a sibling attestation profile) |
+| `ba+role-attestation-es256` | active | `application/ba-role-attestation-es256+jwt` | Signed role binding for a P-256 subject key under `bap-role-attestation-es256/1` |
 | `ba+holder-custody-attestation` | active | `application/ba-holder-custody-attestation+jwt` | Signed statement of holder key custody under `bap-holder-custody-attestation/1` |
 | `ba+content-assertion` | active | `application/ba-content-assertion+jwt` | Standalone exact-content assertion under `bap-content-assertion/1` (a sibling attestation profile) |
 | `ba+content-assertion-es256` | active | `application/ba-content-assertion-es256+jwt` | Standalone ES256 exact-content assertion under `bap-content-assertion-es256/1` (a sibling attestation profile) |
@@ -112,6 +113,7 @@ class.
 | Identity | Status | Protected `typ` | Definition |
 |---|---|---|---|
 | `bap-role-attestation/1` | active | `ba+role-attestation` | A subject key's `issuer` or `holder` role during a time window: [specification](../../../spec/bap-role-attestation-v1.md) |
+| `bap-role-attestation-es256/1` | active | `ba+role-attestation-es256` | A P-256 subject key's `issuer` or `holder` role during a time window: [specification](../../../spec/bap-role-attestation-es256-v1.md) |
 | `bap-holder-custody-attestation/1` | active | `ba+holder-custody-attestation` | A holder key's `standard` or `hosted` custody class during a time window: [specification](../../../spec/bap-holder-custody-attestation-v1.md) |
 | `bap-content-assertion/1` | active | `ba+content-assertion` | A statement about exact content and its successors: [specification](../../../spec/bap-content-assertion-v1.md) |
 | `bap-content-assertion-es256/1` | active | `ba+content-assertion-es256` | The P-256 form of the content assertion: [specification](../../../spec/bap-content-assertion-es256-v1.md) |

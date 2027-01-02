@@ -18,7 +18,12 @@ The Python, Rust and Go verifiers also cover the profiles in this table:
 | Approval document (revisions 1 and 2), effect statement | Yes | Yes | Yes |
 | Evidence archive, holder admission and host projection | No | No | No |
 
-The last row is available only in Elixir.
+Elixir and the TypeScript verifier provide the last row. The TypeScript namespaces are
+`evidenceArchive`, `holderAdmission`, and `hostProjection`.
+
+[ES256 role attestations](../../../spec/bap-role-attestation-es256-v1.md) use a separate API and
+conformance corpus. The Elixir namespace is `BoundedAuthorityProtocol.RoleAttestation.ES256.V1`.
+The TypeScript source exports `roleAttestationEs256`.
 
 A [sandboxed WebAssembly module](../../how-to/sandboxed-verifier.md) runs the Rust verifier in a host
 that has no native SDK.

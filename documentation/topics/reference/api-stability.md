@@ -141,6 +141,11 @@ Sibling profiles:
 - `BoundedAuthorityProtocol.RoleAttestation.V1.DecodedAttestation`
 - `BoundedAuthorityProtocol.RoleAttestation.V1.ExpectedAttestation`
 - `BoundedAuthorityProtocol.RoleAttestation.V1.RoleAttestation`
+- `BoundedAuthorityProtocol.RoleAttestation.ES256.V1`
+- `BoundedAuthorityProtocol.RoleAttestation.ES256.V1.AttestationFacts`
+- `BoundedAuthorityProtocol.RoleAttestation.ES256.V1.DecodedAttestation`
+- `BoundedAuthorityProtocol.RoleAttestation.ES256.V1.ExpectedAttestation`
+- `BoundedAuthorityProtocol.RoleAttestation.ES256.V1.RoleAttestation`
 - `BoundedAuthorityProtocol.HolderCustodyAttestation.V1`
 - `BoundedAuthorityProtocol.HolderCustodyAttestation.V1.AttestationFacts`
 - `BoundedAuthorityProtocol.HolderCustodyAttestation.V1.DecodedAttestation`
@@ -300,7 +305,8 @@ Conformance:
   usage error), and its report's JSON fields (`format`, `agreement`, `exit_status`, `total`,
   `agreed`, `disagreed`, `index_sha256_base64url`) are part of the contract.
 
-The stable surface includes [ES256 content assertions](../../../spec/bap-content-assertion-es256-v1.md),
+The stable surface includes [ES256 role attestations](../../../spec/bap-role-attestation-es256-v1.md),
+[ES256 content assertions](../../../spec/bap-content-assertion-es256-v1.md),
 [action approval](../../../spec/bap-action-approval-v1.md), and
 [holder custody attestations](../../../spec/bap-holder-custody-attestation-v1.md).
 The CLI reports for those profiles and the authenticated-operations corpus use [distinct format identifiers](../implementers/corpus-verdict-digests.md)

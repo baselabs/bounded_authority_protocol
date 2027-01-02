@@ -789,7 +789,7 @@ bounds how old a proof may be. A proof is accepted from `issued_at - clock_skew`
 The package ships every certified corpus in its `priv` directory, and
 `BoundedAuthorityProtocol.Conformance.Cli.run/1` verifies one and returns the exit status: `0`
 on complete agreement, `1` on any disagreement or integrity failure, `2` on a usage error. Run
-all eighteen from your own project's test suite, or after each upgrade:
+the listed corpora from your own project's test suite, or after each upgrade:
 
 ```elixir
 alias BoundedAuthorityProtocol.Conformance.Cli
@@ -804,6 +804,7 @@ corpora = [
   "selector-nesting",
   "application-profiles/local-loopback-http/v1",
   "attestation-profiles/role-attestation/v1",
+  "attestation-profiles/role-attestation-es256/v1",
   "attestation-profiles/content-assertion/v1",
   "string-or-uri",
   "attestation-profiles/content-assertion-es256/v1",
@@ -833,9 +834,9 @@ The value is `[{0, %{"agreement" => true, "disagreed" => 0}}]`: every corpus agr
 The report is canonical JSON. Every report includes `format`, `agreement`, `exit_status`,
 `total`, `agreed`, `disagreed`, and `index_sha256_base64url`.
 
-The action approval, ES256 content assertion, holder custody attestation, and authenticated operations reports use
-`bounded-authority-protocol-<profile>-conformance-report` as their `format`, with `action-approval`,
-`content-assertion-es256`, `holder-custody-attestation`, or `authenticated-operations` in place of `<profile>`.
+The action approval, ES256 content assertion, ES256 role attestation, holder custody
+attestation, and authenticated operations reports use a
+[profile-specific format](../topics/implementers/corpus-verdict-digests.md).
 These reports also include `profile` (the versioned profile identifier), `elixir_verdict_sha256` (the lowercase
 hexadecimal SHA-256 of the canonical Elixir verdicts), and `sdk_owned` (the SDK-owned case count). Their `total` counts
 only cases run in Elixir. For action approval, Elixir runs 202 of the 331 cases, and `sdk_owned` is 129.

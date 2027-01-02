@@ -316,9 +316,11 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
     },
     "Elixir.BoundedAuthorityProtocol.Conformance.ProfileRunner.beam" => %{
       {:execute, 4} => %{variable_call: 5},
+      {:execute_es_role, 2} => %{variable_call: 8},
+      {:es_role_signing_input, 3} => %{variable_call: 2},
       {:known_answer?, 2} => %{variable_call: 3},
       {:entry_cases, 3} => %{variable_call: 2},
-      {:load, 2} => %{variable_call: 6}
+      {:load, 2} => %{variable_call: 7}
     },
     "Elixir.BoundedAuthorityProtocol.Conformance.Cli.beam" => %{
       {:verify, 2} => %{variable_call: 5}
@@ -412,6 +414,18 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
       {:signing_input, 2} => %{variable_call: 8},
       {:verify, 2} => %{variable_call: 16}
     },
+    "Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.AttestationFacts.beam" => %{
+      {:__struct__, 1} => %{enum_reduce: 1}
+    },
+    "Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.DecodedAttestation.beam" => %{
+      {:__struct__, 1} => %{enum_reduce: 1}
+    },
+    "Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.ExpectedAttestation.beam" => %{
+      {:__struct__, 1} => %{enum_reduce: 1}
+    },
+    "Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.RoleAttestation.beam" => %{
+      {:__struct__, 1} => %{enum_reduce: 1}
+    },
     "Elixir.BoundedAuthorityProtocol.RoleAttestation.V1.AttestationFacts.beam" => %{
       {:__struct__, 1} => %{enum_reduce: 1}
     },
@@ -425,12 +439,13 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
       {:__struct__, 1} => %{enum_reduce: 1}
     },
     "Elixir.BoundedAuthorityProtocol.RoleAttestation.V1.Codec.beam" => %{
-      {:assemble, 3} => %{variable_call: 3},
-      {:decode, 2} => %{variable_call: 2},
-      {:parse, 2} => %{variable_call: 32},
+      {:assemble, 4} => %{variable_call: 9},
+      {:decode, 3} => %{variable_call: 2},
+      {:parse, 3} => %{variable_call: 32},
       # Each producer validation step calls the compiler's shared `with` failure continuation.
-      {:signing_input, 2} => %{variable_call: 8},
-      {:verify, 2} => %{variable_call: 16}
+      {:signing_input, 3} => %{variable_call: 8},
+      {:validate_historical_key, 3} => %{variable_call: 2},
+      {:verify, 3} => %{variable_call: 16}
     },
     "Elixir.BoundedAuthorityProtocol.ApprovalDocument.beam" => %{
       {:cap, 2} => %{variable_call: 9},
@@ -773,6 +788,10 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
   }
 
   @bap04_struct_beams ~w(
+    Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.AttestationFacts.beam
+    Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.DecodedAttestation.beam
+    Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.ExpectedAttestation.beam
+    Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.RoleAttestation.beam
     Elixir.BoundedAuthorityProtocol.ContentAssertion.ES256.V1.Succession.beam
     Elixir.BoundedAuthorityProtocol.ContentAssertion.V1.Succession.beam
     Elixir.BoundedAuthorityProtocol.V1.AnchorFacts.beam
@@ -879,6 +898,17 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
                                     verify_es256: 3
                                   ],
                                   "Elixir.BoundedAuthorityProtocol.HolderCustodyAttestation.V1.beam" =>
+                                    [
+                                      __info__: 1,
+                                      assemble_compact: 2,
+                                      assemble_compact: 3,
+                                      attestation_signing_input: 2,
+                                      decode_attestation: 2,
+                                      module_info: 0,
+                                      module_info: 1,
+                                      verify_attestation: 2
+                                    ],
+                                  "Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.beam" =>
                                     [
                                       __info__: 1,
                                       assemble_compact: 2,
@@ -2209,6 +2239,11 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
     BoundedAuthorityProtocol.HolderCustodyAttestation.V1.DecodedAttestation
     BoundedAuthorityProtocol.HolderCustodyAttestation.V1.ExpectedAttestation
     BoundedAuthorityProtocol.HolderCustodyAttestation.V1.HolderCustodyAttestation
+    BoundedAuthorityProtocol.RoleAttestation.ES256.V1
+    BoundedAuthorityProtocol.RoleAttestation.ES256.V1.AttestationFacts
+    BoundedAuthorityProtocol.RoleAttestation.ES256.V1.DecodedAttestation
+    BoundedAuthorityProtocol.RoleAttestation.ES256.V1.ExpectedAttestation
+    BoundedAuthorityProtocol.RoleAttestation.ES256.V1.RoleAttestation
     BoundedAuthorityProtocol.RoleAttestation.V1
     BoundedAuthorityProtocol.RoleAttestation.V1.AttestationFacts
     BoundedAuthorityProtocol.RoleAttestation.V1.DecodedAttestation
@@ -2464,6 +2499,15 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
       ~w(attestor bounds now subject_key_id subject_public_key)a,
     "BoundedAuthorityProtocol.HolderCustodyAttestation.V1.HolderCustodyAttestation" =>
       ~w(attestor_key_id custody_class exp jti key_id nbf public_key)a,
+    "BoundedAuthorityProtocol.RoleAttestation.ES256.V1.AttestationFacts" =>
+      ~w(attestor_key_fingerprint attestor_key_id exp jti nbf role subject_key_fingerprint
+        subject_key_id trust verification version)a,
+    "BoundedAuthorityProtocol.RoleAttestation.ES256.V1.DecodedAttestation" =>
+      ~w(attestor_key_id exp jti key_id nbf public_key role verification version)a,
+    "BoundedAuthorityProtocol.RoleAttestation.ES256.V1.ExpectedAttestation" =>
+      ~w(attestor bounds now subject_key_id subject_public_key)a,
+    "BoundedAuthorityProtocol.RoleAttestation.ES256.V1.RoleAttestation" =>
+      ~w(attestor_key_id exp jti key_id nbf public_key role)a,
     "BoundedAuthorityProtocol.RoleAttestation.V1.AttestationFacts" =>
       ~w(attestor_key_fingerprint attestor_key_id exp jti nbf role subject_key_fingerprint
         subject_key_id trust verification version)a,
@@ -2842,6 +2886,8 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
     "lib/bounded_authority_protocol/v3/grant_facts.ex",
     "lib/bounded_authority_protocol/v3/key_transition_facts.ex",
     "lib/bounded_authority_protocol/role_attestation/v1/attestation_facts.ex",
+    "lib/bounded_authority_protocol/role_attestation/es256/v1/attestation_facts.ex",
+    "lib/bounded_authority_protocol/role_attestation/es256/v1/decoded_attestation.ex",
     "lib/bounded_authority_protocol/holder_custody_attestation/v1/attestation_facts.ex",
     "lib/bounded_authority_protocol/content_assertion/v1/content_assertion.ex",
     "lib/bounded_authority_protocol/content_assertion/v1/content_assertion_facts.ex",
@@ -5442,6 +5488,7 @@ assertion_digest
            {"Enum", :all?},
            {"Enum", :count},
            {"Enum", :flat_map},
+           {"Enum", :frequencies_by},
            {"Enum", :intersperse},
            {"Enum", :map},
            {"Enum", :reduce_while},
@@ -5458,6 +5505,8 @@ assertion_digest
            {"Map", :from_struct},
            {"Map", :keys},
            {"Map", :get},
+           {"Map", :has_key?},
+           {"Map", :values},
            {"Map", :new},
            {"Map", :put},
            {:erlang, :iolist_to_binary}
@@ -5756,6 +5805,10 @@ assertion_digest
          "Elixir.BoundedAuthorityProtocol.HolderCustodyAttestation.V1.DecodedAttestation.beam",
          "Elixir.BoundedAuthorityProtocol.HolderCustodyAttestation.V1.ExpectedAttestation.beam",
          "Elixir.BoundedAuthorityProtocol.HolderCustodyAttestation.V1.HolderCustodyAttestation.beam",
+         "Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.AttestationFacts.beam",
+         "Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.DecodedAttestation.beam",
+         "Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.ExpectedAttestation.beam",
+         "Elixir.BoundedAuthorityProtocol.RoleAttestation.ES256.V1.RoleAttestation.beam",
          "Elixir.BoundedAuthorityProtocol.RoleAttestation.V1.AttestationFacts.beam",
          "Elixir.BoundedAuthorityProtocol.RoleAttestation.V1.DecodedAttestation.beam",
          "Elixir.BoundedAuthorityProtocol.RoleAttestation.V1.ExpectedAttestation.beam",
@@ -6755,6 +6808,7 @@ assertion_digest
           {Enum, :all?},
           {Enum, :count},
           {Enum, :flat_map},
+          {Enum, :frequencies_by},
           {Enum, :intersperse},
           {Enum, :map},
           {Enum, :reduce_while},
@@ -6769,7 +6823,9 @@ assertion_digest
           {Map, :new},
           {:erlang, :atom_to_binary},
           {:erlang, :iolist_to_binary},
-          {:maps, :remove}
+          {:maps, :keys},
+          {:maps, :remove},
+          {:maps, :values}
         ]
 
       "Elixir.BoundedAuthorityProtocol.Conformance.Corpus.beam" ->

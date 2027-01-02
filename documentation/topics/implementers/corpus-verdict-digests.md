@@ -92,9 +92,9 @@ self-containment guarantee is the copied-alone isolated package run, including t
 Python sdist, Rust crate, and Go module zip. Every SDK suite must pass with only its own tree
 available. Mutation controls exercise manifest escapes and representative source-lint bypasses.
 
-## ES256 content assertion, holder custody, and action approval corpora
+## ES256 content assertion, ES256 role attestation, holder custody, and action approval corpora
 
-The ES256 content assertion, holder custody attestation, and action approval indexes pin
+The ES256 content assertion, ES256 role attestation, holder custody attestation, and action approval indexes pin
 `verdict_sha256` over the full declared inventory. Their projection is the JCS array of
 `[file + "/" + id, expected]` pairs in index and case order. The index stores the SHA-256
 in lowercase hexadecimal.
@@ -110,11 +110,12 @@ Each profile has its own CLI report format identifier.
 - `bounded-authority-protocol-action-approval-conformance-report`
 - `bounded-authority-protocol-content-assertion-es256-conformance-report`
 - `bounded-authority-protocol-holder-custody-attestation-conformance-report`
+- `bounded-authority-protocol-role-attestation-es256-conformance-report`
 
 These reports include `profile`, `elixir_verdict_sha256`, and `sdk_owned` in addition to the
 common fields. Approval requires all 202 applicable Elixir cases to execute and agree. Its 129
 SDK-owned cases run in the Python, Rust, and Go source-checkout suites, which also run the 223
-ES256 assertion cases. All 76 custody cases run in Elixir. The published TypeScript verifier
+ES256 assertion cases. All 76 custody and 256 ES256 role attestation cases run in Elixir. The published TypeScript verifier
 qualifies the exact profiles through its own release process.
 
 ## Authenticated content succession corpus

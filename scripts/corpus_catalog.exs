@@ -36,6 +36,7 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
      "../test_content_assertion.py", "../tests/content_assertion.rs",
      "content_assertion_corpus_test.go"},
     {:content_assertion_es256, "attestation-profiles/content-assertion-es256/v1", nil},
+    {:role_attestation_es256, "attestation-profiles/role-attestation-es256/v1", nil},
     {:holder_custody_attestation, "attestation-profiles/holder-custody-attestation/v1", nil},
     {:authenticated_operations, "authenticated-operations", nil},
     {:action_approval, "content-profiles/action-approval/v1", nil}
@@ -107,6 +108,7 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
        {:producer_canonicality, :hex, 1},
        {:local_loopback_http, :hex, 1},
        {:role_attestation, :hex, 1},
+       {:role_attestation_es256, :hex, 1},
        {:content_assertion, :hex, 1},
        {1, :hex, 1},
        {2, :hex, 1},
@@ -214,6 +216,7 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
     {"spec/bap-content-assertion-v1.md", [{:content_assertion, :hex, 1}]},
     {"spec/bap-local-loopback-http-v1.md", [{:local_loopback_http, :hex, 1}]},
     {"spec/bap-role-attestation-v1.md", [{:role_attestation, :hex, 1}]},
+    {"spec/bap-role-attestation-es256-v1.md", [{:role_attestation_es256, :hex, 1}]},
     {"spec/bap-v1.md", [{:strict_ed25519, :hex, 1}]},
     {"spec/bap-v2.md", [{:selector_float_zero, :hex, 1}, {:strict_ed25519, :hex, 1}]},
     {"spec/bap-v3.md", [{:producer_canonicality, :hex, 1}, {:selector_float_zero, :hex, 1}]},

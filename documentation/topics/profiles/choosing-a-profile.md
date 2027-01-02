@@ -16,6 +16,7 @@ after a rejection.
 | P-256 keys (ES256), for example keys that live in a cloud KMS or an HSM without Ed25519 | Contract-major 3, `BoundedAuthorityProtocol.V3` | `BAP3-ES256-SHA256` |
 | Proofs to a development listener on `127.0.0.1` or `[::1]` over plain HTTP | Local-loopback HTTP, `BoundedAuthorityProtocol.ApplicationProfile.LocalLoopbackHttp.V1` | Ed25519 |
 | A signed statement that a key holds the `issuer` or `holder` role | Role attestation, `BoundedAuthorityProtocol.RoleAttestation.V1` | Ed25519 |
+| A signed statement that a P-256 key holds the `issuer` or `holder` role | ES256 role attestation, `BoundedAuthorityProtocol.RoleAttestation.ES256.V1` | ES256 |
 | A signed statement about how a holder key is held | Holder custody attestation, `BoundedAuthorityProtocol.HolderCustodyAttestation.V1` | Ed25519 |
 | A signed statement binding the digest of exact content bytes to a context and lineage | Content assertion, `BoundedAuthorityProtocol.ContentAssertion.V1` | Ed25519 |
 | A standalone assertion binding exact content to a P-256 attestor | ES256 content assertion, `BoundedAuthorityProtocol.ContentAssertion.ES256.V1` | ES256 |
@@ -80,6 +81,8 @@ API, and its own corpus.
 - **Role attestation** (`typ: "ba+role-attestation"`) is a standalone artifact in which an
   attestor key binds a subject key to the `issuer` or `holder` role for a window inside the
   attestor key's own validity ([spec](../../../spec/bap-role-attestation-v1.md)).
+- **ES256 role attestation** (`typ: "ba+role-attestation-es256"`) binds a P-256 subject key
+  to a role using a P-256 attestor ([spec](../../../spec/bap-role-attestation-es256-v1.md)).
 - **Holder custody attestation** (`typ: "ba+holder-custody-attestation"`) describes a
   holder key's custody class during a bounded window. The verifier returns custody facts with
   `trust: :not_evaluated` ([spec](../../../spec/bap-holder-custody-attestation-v1.md)).

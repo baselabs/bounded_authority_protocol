@@ -131,8 +131,10 @@ contract-major or a sibling profile.
 binds the grant, the method, the target URI, the invocation id, the operation, the argument
 digest, and the time.
 
-**Role attestation.** A sibling attestation profile (`typ: "ba+role-attestation"`) in which an
-attestor key binds a subject key to the `issuer` or `holder` role.
+**Role attestation.** A signed, time-bounded binding of a subject key to the `issuer` or
+`holder` role. The [Ed25519 profile](../../../spec/bap-role-attestation-v1.md) uses
+`ba+role-attestation`. The [ES256 profile](../../../spec/bap-role-attestation-es256-v1.md) uses
+`ba+role-attestation-es256`.
 
 **Selector.** A restriction on one argument path: `equals`, `one_of`, `all`, and, from
 contract-major 2, `lte` and `gte`.

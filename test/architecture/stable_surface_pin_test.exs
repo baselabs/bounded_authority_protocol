@@ -105,6 +105,7 @@ defmodule BoundedAuthorityProtocol.Architecture.StableSurfacePinTest do
   test "the released sibling facades have stable module and compiled export pins" do
     for facade <- [
           "BoundedAuthorityProtocol.RoleAttestation.V1",
+          "BoundedAuthorityProtocol.RoleAttestation.ES256.V1",
           "BoundedAuthorityProtocol.ContentAssertion.V1",
           "BoundedAuthorityProtocol.ContentAssertion.ES256.V1",
           "BoundedAuthorityProtocol.HolderCustodyAttestation.V1",

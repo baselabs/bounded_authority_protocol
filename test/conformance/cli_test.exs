@@ -153,7 +153,8 @@ defmodule BoundedAuthorityProtocol.Conformance.CliTest do
     replacements = [
       {path, [Map.put(first, "kind", "unknown") | cases]},
       {path, [Map.put(first, "owner", "sdk_helper") | cases]},
-      {"profile.json", put_in(profile["case_counts"]["assembly"], 45)}
+      {"profile.json", put_in(profile["case_counts"]["assembly"], 45)},
+      {"profile.json", Map.delete(profile, "case_counts")}
     ]
 
     for {file, replacement} <- replacements do
@@ -171,6 +172,23 @@ defmodule BoundedAuthorityProtocol.Conformance.CliTest do
         |> Map.put("index.json", json_bytes(Map.put(index, "files", entries)))
 
       assert Corpus.load_any(changed) == {:error, :invalid}
+    end
+  end
+
+  test "ES256 role-attestation reports disagree when producer bytes or separation inputs change" do
+    {files, _index} = profile_files("attestation-profiles/role-attestation-es256/v1")
+    assert {:ok, %Corpus{cases: [{path, items}]} = corpus} = Corpus.load_any(files)
+
+    changes = [
+      {"valid-issuer", &Map.put(&1, "kind", "unknown")},
+      {"assembly-exact-signing-input", &put_in(&1["signing_input"]["message"], "a.b")},
+      {"v3-grant", &Map.put(&1, "foreign", &1["candidate"])}
+    ]
+
+    for {id, edit} <- changes do
+      items = Enum.map(items, fn item -> if item["id"] == id, do: edit.(item), else: item end)
+      assert {:ok, bytes, 1} = ProfileRunner.run(%{corpus | cases: [{path, items}]})
+      assert %{"agreement" => false, "disagreed" => 1, "total" => 256} = :json.decode(bytes)
     end
   end
 

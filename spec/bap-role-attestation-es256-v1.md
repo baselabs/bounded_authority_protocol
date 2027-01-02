@@ -138,7 +138,7 @@ Per-grant holder standing still comes from the grant's `cnf.jkt` binding
 
 The corpus is in
 `priv/conformance/attestation-profiles/role-attestation-es256/v1`. Revision 1
-pins the SHA-256 of `index.json` to `e7e5fbd33a8cbabc65df3629f2c7b09401a021e99dbf357a3fd76635c0664d03` (256 cases).
+pins the SHA-256 of `index.json` to `b958b362149668869c8431cadde11cb8d64a3385bf316bdfb00b34c38c99cb2b` (256 cases).
 Implementations MUST check the pinned index, exact indexed file set,
 profile identity, revision, per-file hashes, and case counts. Every case has a
 declared kind and MUST execute. An unrecognized kind fails the conformance run

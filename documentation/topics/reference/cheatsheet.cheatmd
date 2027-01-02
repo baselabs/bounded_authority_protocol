@@ -197,6 +197,7 @@ The value is `{64, true}`.
 | Ceiling on total use | `BudgetAssertion.verify/3`, then `headroom/3` | The root grant, trusted keys, minimum sequence, time |
 | Agent permission answer | `ApplicationProfile.PermissionAnswer.check_envelope/2` | The pending request, allowed options, time |
 | P-256 content or lineage | `ContentAssertion.ES256.V1.verify_assertion/2` | Enrolled attestor, exact content digest, context, time |
+| P-256 issuer or holder role | `RoleAttestation.ES256.V1.verify_attestation/2` | Trusted P-256 attestor and key window, expected subject key and ID, time |
 | Holder key custody | `HolderCustodyAttestation.V1.verify_attestation/2` | Enrolled attestor, holder key and ID, time |
 | Approval of an exact request revision | `ActionApproval.V1.verify_eddsa/3` or `verify_es256/3` | Canonical record, assertion, host-selected suite and approval context |
 
