@@ -789,7 +789,7 @@ bounds how old a proof may be. A proof is accepted from `issued_at - clock_skew`
 The package ships every certified corpus in its `priv` directory, and
 `BoundedAuthorityProtocol.Conformance.Cli.run/1` verifies one and returns the exit status: `0`
 on complete agreement, `1` on any disagreement or integrity failure, `2` on a usage error. Run
-all seventeen from your own project's test suite, or after each upgrade:
+all eighteen from your own project's test suite, or after each upgrade:
 
 ```elixir
 alias BoundedAuthorityProtocol.Conformance.Cli
@@ -801,6 +801,7 @@ corpora = [
   "strict-ed25519",
   "producer-canonicality",
   "selector-float-zero",
+  "selector-nesting",
   "application-profiles/local-loopback-http/v1",
   "attestation-profiles/role-attestation/v1",
   "attestation-profiles/content-assertion/v1",

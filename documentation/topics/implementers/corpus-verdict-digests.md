@@ -46,6 +46,7 @@ inputs or modifiers. In particular, `expected_overrides`, `compact`, `constructi
 | `v3/corpus` | All surfaces | `expected` verbatim | [BAP3 §7](../../../spec/bap-v3.md#7-conformance-corpus) and the indexed surface case schemas |
 | `producer-canonicality` | Compact assembly and anchored-export encoding | `expected` verbatim | [BAP3 §3.2 and §7](../../../spec/bap-v3.md#signatures) and indexed `profile.json` |
 | `selector-float-zero` | Grant decode, signing input, envelope | `expected` verbatim | [BAP2 §4 and §6](../../../spec/bap-v2.md#4-selector-algebra) and indexed `profile.json` |
+| `selector-nesting` | Envelope | `expected` verbatim | [Selector nesting corpus](conformance-contract.md#selector-nesting-corpus) and indexed `profile.json` |
 | `application-profiles/local-loopback-http/v1` | URI normalization (`uri_cases`) | `valid`; also `normalized` exactly when `valid` is true | [Local loopback HTTP §3](../../../spec/bap-local-loopback-http-v1.md#3-target-uri) and [§6](../../../spec/bap-local-loopback-http-v1.md#6-conformance-and-release) |
 | `application-profiles/local-loopback-http/v1` | Proof decode and envelope (`proof-cases.json`) | `decode_local`, `decode_standard`, `envelope_local` | [Local loopback HTTP §6](../../../spec/bap-local-loopback-http-v1.md#6-conformance-and-release) and the indexed proof case schema |
 | `attestation-profiles/role-attestation/v1` | Attestation decode and verify | `decode`, `verify` | [Role attestation §6](../../../spec/bap-role-attestation-v1.md#6-conformance-and-release) and the indexed attestation case schema |
