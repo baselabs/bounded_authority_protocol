@@ -454,6 +454,7 @@ test_support/delegation_guard_cases.json
 sdks/go/conformance/priv/conformance/producer-canonicality/cases/es256-assemble/probe.json
 sdks/rust/conformance/priv/conformance/producer-canonicality/cases/ed25519-export-encode/probe.json
 priv/conformance/selector-float-zero/cases/envelope/probe.json
+priv/conformance/selector-nesting/cases/envelope/major-1.json
 sdks/go/conformance/corpus-selector-float-zero/cases/grant-decode/probe.json
 sdks/go/conformance/priv/conformance/selector-float-zero/cases/grant-decode/probe.json
 sdks/rust/conformance/corpus-selector-float-zero/cases/grant-signing-input/probe.json
@@ -682,6 +683,7 @@ test_support/delegation_guard_cases.json
 sdks/go/conformance/priv/conformance/producer-canonicality/cases/es256-export-encode/probe.json
 sdks/rust/conformance/priv/conformance/producer-canonicality/cases/es256-export-encode/probe.json
 priv/conformance/selector-float-zero/cases/envelope/probe.json
+priv/conformance/selector-nesting/cases/envelope/major-1.json
 sdks/go/conformance/corpus-selector-float-zero/cases/grant-decode/probe.json
 sdks/go/conformance/priv/conformance/selector-float-zero/cases/grant-decode/probe.json
 sdks/rust/conformance/corpus-selector-float-zero/cases/grant-signing-input/probe.json

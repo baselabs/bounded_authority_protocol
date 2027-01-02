@@ -19,6 +19,7 @@ defmodule BoundedAuthorityProtocol.Architecture.PackageTest do
 
     for corpus <- [
           "authenticated-operations",
+          "selector-nesting",
           "string-or-uri",
           "attestation-profiles/content-assertion-es256/v1",
           "attestation-profiles/holder-custody-attestation/v1",

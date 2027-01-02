@@ -8,6 +8,8 @@ All notable changes to `bounded_authority_protocol` are documented here.
 
 - Browser package 0.3.0 exposes approval document revision 2 as `approvalDocumentV2`. It uses
   TypeScript verifier 3.2.0.
+- The `bap-selector-nesting/1` conformance corpus covers nested `one_of` and `equals` values
+  through signed envelope checks on all three contract majors.
 
 ## [2.2.0] (2027-01-01)
 

@@ -30,3 +30,10 @@ def test_selector_float_zero_corpus_all_cases_agree():
     )
     assert result["pass"] == result["total"] == run.TOTAL_CASES == 161
     assert result["rejected"] == 98 and result["accepted"] == 63
+
+
+def test_selector_nesting_corpus_all_cases_agree():
+    result = _load_run_module().run_selector_nesting()
+    assert result["fail"] == 0, result["failures"]
+    assert result["pass"] == result["total"] == 27
+    assert result["rejected"] == 15 and result["accepted"] == 12

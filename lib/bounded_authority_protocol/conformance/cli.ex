@@ -23,6 +23,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
   | `producer-canonicality` | producer canonicality (`bap-producer-canonicality/1`) |
   | `string-or-uri` | StringOrURI IPv6 literals (erratum 7) |
   | `selector-float-zero` | selector float zero (`bap-selector-float-zero/1`) |
+  | `selector-nesting` | nested selector values (`bap-selector-nesting/1`) |
   | `application-profiles/local-loopback-http/v1` | local-loopback HTTP proofs |
   | `application-profiles/detached-artifact` | detached artifact proofs |
   | `application-profiles/permission-answer` | permission answers |
@@ -73,7 +74,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
 
   - `format`: `"bounded-authority-protocol-<corpus>-conformance-report"`, where `<corpus>` is
     `v1`, `v2`, `v3`, `strict-ed25519`, `producer-canonicality`, `selector-float-zero`,
-    `string-or-uri`, `local-loopback-http`, `detached-artifact`, `permission-answer`,
+    `selector-nesting`, `string-or-uri`, `local-loopback-http`, `detached-artifact`, `permission-answer`,
     `session-bounds`, `role-attestation`, `content-assertion`, `action-approval`,
     `content-assertion-es256`, `holder-custody-attestation`, or `authenticated-operations`;
   - `agreement`: `true` only for exit 0;
@@ -137,6 +138,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Cli do
     :strict_ed25519 => "cyEX3-GIG1U5mBJqlSSpW_sRcSV-OI1UMKCgmfIofLk",
     :producer_canonicality => "me5vu_MnWLA9RjBkf3IdjU40nwYo2GBJPWZ_5udixgE",
     :selector_float_zero => "l_16mc2_OswKePW6HGVW4jpj4K1m9TPjH9afgtxfMAM",
+    :selector_nesting => "NuupWgTpjYjs0kOpSdWECyjJxkz3Dr9Znj3EsVr-vhc",
     :string_or_uri => "O5p9_9ILiGiUrUP8wlenH3t2jPlCapoUnqYMefIYzoI",
     :local_loopback_http => "EPxM8Fr_zdyeY0D_OSwkfiWrA4zZOPJVeCmnzmOxpeQ",
     :role_attestation => "vlJ1xpU5oPMXNCQv8ApITC-FXzkYHFVonYsPZxGV1io",

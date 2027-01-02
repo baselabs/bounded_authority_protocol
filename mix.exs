@@ -174,6 +174,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "priv/conformance/strict-ed25519",
         "priv/conformance/producer-canonicality",
         "priv/conformance/selector-float-zero",
+        "priv/conformance/selector-nesting",
         "priv/conformance/string-or-uri",
         ".formatter.exs",
         "mix.exs",
@@ -694,6 +695,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "cmd ./bounded_authority_conformance --corpus priv/conformance/strict-ed25519",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/producer-canonicality",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/selector-float-zero",
+        "cmd ./bounded_authority_conformance --corpus priv/conformance/selector-nesting",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/authenticated-operations",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/string-or-uri",
         "cmd ./bounded_authority_conformance --corpus priv/conformance/application-profiles/local-loopback-http/v1",
@@ -782,6 +784,7 @@ defmodule BoundedAuthorityProtocol.MixProject do
         "cmd python3 scripts/build_content_assertion_corpus.py --verify",
         "cmd uv sync --project sdks/python --locked --no-dev --no-install-project",
         "cmd uv run --project sdks/python --no-sync python scripts/build_approval_corpora.py --verify",
+        "cmd uv run --project sdks/python --no-sync python -B scripts/build_selector_nesting_corpus.py --check",
         "cmd uv run --project sdks/python --no-sync python -B scripts/build_authenticated_operations_corpus.py --verify",
         "cmd uv run --project sdks/python --no-sync python -B scripts/build_holder_custody_corpus.py --verify"
       ],

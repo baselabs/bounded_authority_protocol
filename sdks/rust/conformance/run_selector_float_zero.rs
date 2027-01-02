@@ -3,7 +3,8 @@
 //! priv/conformance/selector-float-zero/) against grant decode, the grant signing-input producer
 //! and envelope checking for contract-majors 1, 2 and 3. It SHA-binds the vendored index.json
 //! before any case runs, verifies every listed file against the index's per-file SHA-256 and
-//! case counts, and requires every case to agree.
+//! case counts, and requires every case to agree. The selector-nesting corpus
+//! reuses the envelope dispatch.
 //!
 //! Typed values travel as JSON text (`input.operations_json`, `input.expected.
 //! cast_arguments_json`) so the float/integer tag survives; the runner decodes them with the
@@ -25,6 +26,8 @@ use sha2::{Digest, Sha256};
 
 const CERTIFIED_INDEX_SHA: &str =
     "97fd7a99cdbf3acc0a78f5ba1c6556e23a63e0ad66f533e31fd69f82dc5f3003";
+const NESTING_CERTIFIED_INDEX_SHA: &str =
+    "36eba95a04e98d88ecd243a949d5840b28c9c64cf70ebf599e3dc4b15afebe17";
 const PROFILE: &str = "bap-selector-float-zero/1";
 const REVISION: u64 = 1;
 const TOTAL_CASES: usize = 161;
@@ -289,4 +292,18 @@ fn selector_float_zero_corpus_all_cases_agree() {
     execution.finish();
     assert_eq!(seen.len(), TOTAL_CASES);
     assert_eq!((invalid, valid), (98, 63));
+}
+
+#[test]
+fn selector_nesting_corpus_all_cases_agree() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("conformance/priv/conformance/selector-nesting");
+    let mut execution = support::Run::new(&root, NESTING_CERTIFIED_INDEX_SHA);
+    assert_eq!(execution.cases.len(), 27);
+    for (path, case) in execution.cases.clone() {
+        assert_eq!(case["surface"], "check_envelope");
+        let actual = run_envelope(&case);
+        execution.record(case["id"].as_str().unwrap(), &path, actual);
+    }
+    execution.finish();
 }

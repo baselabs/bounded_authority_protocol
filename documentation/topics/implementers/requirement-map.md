@@ -81,6 +81,11 @@ could detect nothing, so the sidecar's monotone integer replaced it). See § Mai
 
 ## SELECTOR: selector algebra (`verify_grant`, `check_envelope`)
 
+The [selector nesting corpus](conformance-contract.md#selector-nesting-corpus) exercises
+`REQ1-SELECTOR-semantic-identity` on contract majors 1, 2, and 3 through `check_envelope`.
+Each major covers nested type distinctions, object member order, array item order, and the
+depth limits for `one_of` and `equals`.
+
 | REQ-id | Requirement | Surface(s) | Cell class(es) | Cell-type | Evidence / reason |
 |---|---|---|---|---|---|
 | REQ1-SELECTOR-closed-set | Selectors are closed ordered objects (`all`/`equals`/`one_of`) | verify_grant, check_envelope | invalid_selector | populated | verify_grant.invalid_selector=2; check_envelope.invalid_selector=3 |

@@ -87,6 +87,7 @@ defmodule BoundedAuthorityProtocol.PublishedSurfaceHygieneTest do
     "priv/conformance/producer-canonicality",
     "priv/wasm-verifier",
     "priv/conformance/selector-float-zero",
+    "priv/conformance/selector-nesting",
     "priv/conformance/string-or-uri",
     ".formatter.exs",
     "mix.exs",

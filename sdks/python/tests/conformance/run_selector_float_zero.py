@@ -1,4 +1,4 @@
-"""Conformance runner for the bap-selector-float-zero/1 corpus (erratum 6).
+"""Conformance runner for the selector float-zero and selector nesting corpora.
 
 Loads the certified corpus from ``priv/conformance/selector-float-zero/``, recomputes every
 verdict by driving the SDK's contract-major 1, 2 and 3 surfaces: ``decode_grant``,
@@ -38,8 +38,10 @@ from corpus_support import CorpusRun, integrity  # noqa: E402
 
 _CORPUS_ROOT = Path(__file__).resolve().parents[2] / "conformance"
 _CORPUS = _CORPUS_ROOT / "priv" / "conformance" / "selector-float-zero"
+_NESTING_CORPUS = _CORPUS.with_name("selector-nesting")
 
 CERTIFIED_INDEX_SHA256 = "97fd7a99cdbf3acc0a78f5ba1c6556e23a63e0ad66f533e31fd69f82dc5f3003"
+NESTING_CERTIFIED_INDEX_SHA256 = "36eba95a04e98d88ecd243a949d5840b28c9c64cf70ebf599e3dc4b15afebe17"
 PROFILE_IDENTITY = "bap-selector-float-zero/1"
 REVISION = 1
 TOTAL_CASES = 161
@@ -52,22 +54,22 @@ def require(condition, message):
         raise AssertionError(message)
 
 
-def _load() -> list[dict]:
-    integrity(_CORPUS, CERTIFIED_INDEX_SHA256)
-    index_bytes = (_CORPUS / "index.json").read_bytes()
+def _load(corpus: Path, pin: str, profile: str, total: int) -> list[dict]:
+    integrity(corpus, pin)
+    index_bytes = (corpus / "index.json").read_bytes()
     got = hashlib.sha256(index_bytes).hexdigest()
-    if got != CERTIFIED_INDEX_SHA256:
+    if got != pin:
         raise AssertionError(f"index.json SHA-256 mismatch: {got}")
     index = json.loads(index_bytes)
     if (
-        index["profile"] != PROFILE_IDENTITY
+        index["profile"] != profile
         or index["revision"] != REVISION
-        or index["total_cases"] != TOTAL_CASES
+        or index["total_cases"] != total
     ):
         raise AssertionError("corpus identity mismatch")
     cases: list[dict] = []
     for entry in index["files"]:
-        raw = (_CORPUS / entry["path"]).read_bytes()
+        raw = (corpus / entry["path"]).read_bytes()
         if hashlib.sha256(raw).hexdigest() != entry["sha256"]:
             raise AssertionError(f"{entry['path']}: SHA-256 mismatch")
         if entry["cases"] == 0:
@@ -76,8 +78,8 @@ def _load() -> list[dict]:
         if len(doc_cases) != entry["cases"]:
             raise AssertionError(f"{entry['path']}: case count mismatch")
         cases.extend({**case, "_file": entry["path"]} for case in doc_cases)
-    if len(cases) != TOTAL_CASES:
-        raise AssertionError(f"case census {len(cases)} != {TOTAL_CASES}")
+    if len(cases) != total:
+        raise AssertionError(f"case census {len(cases)} != {total}")
     return cases
 
 
@@ -204,8 +206,16 @@ def _compute(case: dict) -> dict:
 
 
 def run_all() -> dict:
-    cases = _load()
-    execution = CorpusRun(_CORPUS, CERTIFIED_INDEX_SHA256)
+    return _run(_CORPUS, CERTIFIED_INDEX_SHA256, PROFILE_IDENTITY, TOTAL_CASES)
+
+
+def run_selector_nesting() -> dict:
+    return _run(_NESTING_CORPUS, NESTING_CERTIFIED_INDEX_SHA256, "bap-selector-nesting/1", 27)
+
+
+def _run(corpus: Path, pin: str, profile: str, total: int) -> dict:
+    cases = _load(corpus, pin, profile, total)
+    execution = CorpusRun(corpus, pin)
     failures: list[str] = []
     rejected = accepted = 0
     for case in cases:
@@ -230,11 +240,14 @@ def run_all() -> dict:
 
 
 if __name__ == "__main__":
-    summary = run_all()
-    print(
-        f"selector-float-zero: {summary['pass']}/{summary['total']} cases agree "
-        f"({summary['rejected']} rejected, {summary['accepted']} accepted)"
-    )
-    for failure in summary["failures"]:
-        print(f"  - {failure}")
-    raise SystemExit(1 if summary["fail"] else 0)
+    failed = False
+    for name, run in (("selector-float-zero", run_all), ("selector-nesting", run_selector_nesting)):
+        summary = run()
+        print(
+            f"{name}: {summary['pass']}/{summary['total']} cases agree "
+            f"({summary['rejected']} rejected, {summary['accepted']} accepted)"
+        )
+        for failure in summary["failures"]:
+            print(f"  - {failure}")
+        failed |= bool(summary["fail"])
+    raise SystemExit(int(failed))

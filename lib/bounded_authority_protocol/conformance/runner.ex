@@ -10,8 +10,8 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
   # `{:error, :invalid}`. The additive corpora run each case on the surface (and, where named,
   # the contract-major or sibling profile) it declares: strict-Ed25519 through the public modules and
   # `BoundedAuthorityProtocol.Ed25519`, producer-canonicality through the producers and sibling
-  # assemblers, selector float-zero through each major's grant and envelope surfaces. The
-  # sibling-profile corpora run through their own modules with the loaded profile.json as
+  # assemblers, and the selector corpora through each major's declared grant or envelope
+  # surfaces. The sibling-profile corpora run through their own modules with the loaded profile.json as
   # context, comparing every verdict each case declares (decode, verify, envelope, producer
   # bytes, cross-profile rejection). `.raw` sidecar bytes pass through opaque. The runner never
   # selects trust, reserves replay, or checks revocation.
@@ -159,8 +159,9 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
   defp execute_case(case_obj, _raws, :producer_canonicality),
     do: %{case_id: case_obj["id"], agree: producer_agrees?(case_obj)}
 
-  defp execute_case(case_obj, _raws, :selector_float_zero),
-    do: %{case_id: case_obj["id"], agree: float_zero_agrees?(case_obj)}
+  defp execute_case(case_obj, _raws, corpus)
+       when corpus in [:selector_float_zero, :selector_nesting],
+       do: %{case_id: case_obj["id"], agree: typed_case_agrees?(case_obj)}
 
   defp execute_case(case_obj, raws, major) do
     surface = case_obj["surface"]
@@ -274,7 +275,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
     computed_projection(c, result, nil)
   end
 
-  defp computed_case(:selector_float_zero, c, _, _) do
+  defp computed_case(corpus, c, _, _) when corpus in [:selector_float_zero, :selector_nesting] do
     {:ok, input} = untext(c["input"])
     computed_projection(c, dispatch(c["major"], c["surface"], input, %{}), c["major"])
   end
@@ -502,12 +503,12 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
 
   defp producer_agrees?(_case_obj), do: false
 
-  # --- selector float-zero corpus (erratum 6) ------------------------------
+  # --- selector corpora ---------------------------------------------------
 
   # Each case runs its contract-major's own surface. Values whose float tag matters travel as
   # JSON text (`operations_json`, `cast_arguments_json`); they are decoded here with the
   # package's tag-preserving decoder and spliced into the ordinary corpus input shapes.
-  defp float_zero_agrees?(%{
+  defp typed_case_agrees?(%{
          "major" => major,
          "surface" => surface,
          "input" => input,
@@ -522,7 +523,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Runner do
     end
   end
 
-  defp float_zero_agrees?(_case_obj), do: false
+  defp typed_case_agrees?(_case_obj), do: false
 
   defp untext(%{"operations_json" => text} = input) when is_binary(text) do
     with {:ok, operations} <- Json.decode(text, Bounds.maximum()) do

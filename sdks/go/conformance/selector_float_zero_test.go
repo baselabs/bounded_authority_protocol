@@ -10,7 +10,7 @@ package conformance_test
 //
 // Typed values travel as JSON text (operations_json, cast_arguments_json): encoding/json would
 // collapse the integer/float tag, so this runner decodes them with the SDK's own tag-preserving
-// v.JsonDecode.
+// v.JsonDecode. The selector-nesting corpus reuses this runner's envelope dispatch.
 
 import (
 	"crypto/sha256"
@@ -28,6 +28,7 @@ import (
 // index.json (hex 97fd7a99cdbf3acc0a78f5ba1c6556e23a63e0ad66f533e31fd69f82dc5f3003). A vendored
 // corpus that hashes to anything else fails closed here.
 const sfzCertifiedIndexSHA256 = "l_16mc2_OswKePW6HGVW4jpj4K1m9TPjH9afgtxfMAM"
+const selectorNestingIndexSHA256 = "NuupWgTpjYjs0kOpSdWECyjJxkz3Dr9Znj3EsVr-vhc"
 
 const (
 	sfzCorpusDir  = "priv/conformance/selector-float-zero"
@@ -99,27 +100,27 @@ type sfzCase struct {
 	} `json:"expected"`
 }
 
-func loadSelectorFloatZero(t *testing.T) []sfzCase {
+func loadSelectorCorpus(t *testing.T, root, pin, profile string, total int) []sfzCase {
 	t.Helper()
-	indexBytes, err := os.ReadFile(filepath.Join(sfzCorpusDir, "index.json"))
+	indexBytes, err := os.ReadFile(filepath.Join(root, "index.json"))
 	if err != nil {
 		t.Fatalf("read index: %v", err)
 	}
 	sum := sha256.Sum256(indexBytes)
-	if v.Base64urlEncode(sum[:]) != sfzCertifiedIndexSHA256 {
+	if v.Base64urlEncode(sum[:]) != pin {
 		t.Fatalf("index.json SHA-256 mismatch: %s", v.Base64urlEncode(sum[:]))
 	}
 	var index sfzIndex
 	if err := json.Unmarshal(indexBytes, &index); err != nil {
 		t.Fatalf("parse index: %v", err)
 	}
-	if index.Profile != sfzProfile || index.Revision != sfzRevision || index.TotalCases != sfzTotalCases {
+	if index.Profile != profile || index.Revision != sfzRevision || index.TotalCases != total {
 		t.Fatalf("corpus identity: %s rev %d total %d", index.Profile, index.Revision, index.TotalCases)
 	}
 	var cases []sfzCase
 	counted := 0
 	for _, file := range index.Files {
-		raw, err := os.ReadFile(filepath.Join(sfzCorpusDir, file.Path))
+		raw, err := os.ReadFile(filepath.Join(root, file.Path))
 		if err != nil {
 			t.Fatalf("read %s: %v", file.Path, err)
 		}
@@ -146,8 +147,8 @@ func loadSelectorFloatZero(t *testing.T) []sfzCase {
 		cases = append(cases, doc.Cases...)
 		counted += len(doc.Cases)
 	}
-	if counted != sfzTotalCases {
-		t.Fatalf("case census %d != %d", counted, sfzTotalCases)
+	if counted != total {
+		t.Fatalf("case census %d != %d", counted, total)
 	}
 	return cases
 }
@@ -331,8 +332,18 @@ func sfzRun(t *testing.T, c sfzCase) (bool, string) {
 }
 
 func TestSelectorFloatZeroCorpus(t *testing.T) {
-	execution := corpuscheck.New(t, sfzCorpusDir, "priv/conformance", sfzCertifiedIndexSHA256)
-	cases := loadSelectorFloatZero(t)
+	runSelectorCorpus(t, sfzCorpusDir, sfzCertifiedIndexSHA256, sfzProfile, sfzTotalCases)
+}
+
+func TestSelectorNestingCorpus(t *testing.T) {
+	runSelectorCorpus(t, "priv/conformance/selector-nesting", selectorNestingIndexSHA256,
+		"bap-selector-nesting/1", 27)
+}
+
+func runSelectorCorpus(t *testing.T, root, pin, profile string, total int) {
+	t.Helper()
+	execution := corpuscheck.New(t, root, "priv/conformance", pin)
+	cases := loadSelectorCorpus(t, root, pin, profile, total)
 	seen := map[string]bool{}
 	agreed, rejected, accepted := 0, 0, 0
 	var disagreed []string
@@ -358,16 +369,16 @@ func TestSelectorFloatZeroCorpus(t *testing.T) {
 			rejected++
 		}
 	}
-	if len(seen) != sfzTotalCases {
-		t.Fatalf("case census %d != %d", len(seen), sfzTotalCases)
+	if len(seen) != total {
+		t.Fatalf("case census %d != %d", len(seen), total)
 	}
 	if len(disagreed) != 0 {
 		for _, d := range disagreed {
 			t.Errorf("disagree: %s", d)
 		}
-		t.Fatalf("selector float-zero: agreed=%d disagreed=%d", agreed, len(disagreed))
+		t.Fatalf("%s: agreed=%d disagreed=%d", profile, agreed, len(disagreed))
 	}
 	execution.Finish()
-	t.Logf("selector float-zero: agreed=%d/%d disagreed=0 (%d rejected, %d accepted)",
-		agreed, sfzTotalCases, rejected, accepted)
+	t.Logf("%s: agreed=%d/%d disagreed=0 (%d rejected, %d accepted)",
+		profile, agreed, total, rejected, accepted)
 }

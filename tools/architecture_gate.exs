@@ -2091,6 +2091,7 @@ defmodule BoundedAuthorityProtocol.ArchitectureGate do
                                     load_local_loopback_http: 1,
                                     load_role_attestation: 1,
                                     load_selector_float_zero: 1,
+                                    load_selector_nesting: 1,
                                     only_declared: 2,
                                     load_permission_answer: 1,
                                     load_session_bounds: 1,

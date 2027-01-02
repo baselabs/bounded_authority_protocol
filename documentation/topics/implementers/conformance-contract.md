@@ -130,6 +130,20 @@ each refuses a signature that no conforming signer emits and emits every accepte
   emit-unchanged rule; they are not verifiable signatures.
 - Every existing corpus, including the strict-Ed25519 corpus, runs unchanged beside it.
 
+## Selector nesting corpus
+
+The `bap-selector-nesting/1` corpus has 27 signed `check_envelope` cases, nine for each
+contract major. It covers deeply nested `one_of` candidates and `equals` values, numeric type
+distinctions inside objects, object member order, and array item order.
+
+The 32-container JSON limit leaves room for 26 containers in a `one_of` candidate and 27 in
+an `equals` value. A value that matches a request can have up to 14 containers because the
+request digest adds a type wrapper at every level. The corpus tests both limits.
+
+Give the corpus directory to `bounded_authority_conformance --corpus` to run the cases.
+Each case contributes its `expected` verdict in index order as described in
+[Corpus verdict digests](corpus-verdict-digests.md).
+
 ## Chain and archive vectors
 
 The public-only chain and archive vectors include genesis, continuation, same-key boundaries,

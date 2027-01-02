@@ -12,9 +12,9 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
   #   cells nonempty, `n_a` cells empty), tamper verbatim-vs-derived byte equality and `.raw`
   #   hash binding. `.raw` sidecars are hash-verified and carried opaque.
   # - `load_strict_ed25519/1`, `load_producer_canonicality/1`, `load_selector_float_zero/1`,
-  #   `load_string_or_uri/1`: the additive corpora, which share one closed index shape (per-file
-  #   lowercase-hex SHA-256, per-file and per-family counts, profile and revision sidecars, no
-  #   applicability matrix).
+  #   `load_selector_nesting/1`, `load_string_or_uri/1`: the additive corpora, which share one
+  #   closed index shape (per-file lowercase-hex SHA-256, per-file and per-family counts,
+  #   profile and revision sidecars, no applicability matrix).
   # - `load_local_loopback_http/1`, `load_role_attestation/1`, `load_content_assertion/1`: the
   #   sibling-profile corpora, each with its own closed index (an exact ordered file list with
   #   lowercase-hex SHA-256 and per-kind case counts) and a `profile.json` the runner reads.
@@ -57,6 +57,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
             | :permission_answer
             | :session_bounds
             | :selector_float_zero
+            | :selector_nesting
             | :string_or_uri
             | :local_loopback_http
             | :role_attestation
@@ -147,6 +148,7 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
          {:error, :invalid} <- load_strict_ed25519(map),
          {:error, :invalid} <- load_producer_canonicality(map),
          {:error, :invalid} <- load_selector_float_zero(map),
+         {:error, :invalid} <- load_selector_nesting(map),
          {:error, :invalid} <- load_string_or_uri(map),
          {:error, :invalid} <- load_local_loopback_http(map),
          {:error, :invalid} <- load_role_attestation(map),
@@ -272,6 +274,15 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
     revision_format: "bounded-authority-protocol-selector-float-zero-conformance-corpus-revision"
   }
 
+  @selector_nesting %{
+    major: :selector_nesting,
+    profile: "bap-selector-nesting/1",
+    index_format: "bounded-authority-protocol-selector-nesting-conformance-corpus-index",
+    case_format: "bounded-authority-protocol-selector-nesting-conformance-cases",
+    profile_format: "bounded-authority-protocol-selector-nesting-conformance-profile",
+    revision_format: "bounded-authority-protocol-selector-nesting-conformance-corpus-revision"
+  }
+
   @string_or_uri %{
     major: :string_or_uri,
     profile: "bap-string-or-uri/1",
@@ -317,6 +328,12 @@ defmodule BoundedAuthorityProtocol.Conformance.Corpus do
     do: load_additive(map, @selector_float_zero)
 
   def load_selector_float_zero(_map), do: {:error, :invalid}
+
+  @doc "Loads and integrity-verifies the `bap-selector-nesting/1` envelope corpus."
+  @spec load_selector_nesting(%{binary() => binary()}) :: {:ok, t()} | {:error, :invalid}
+  def load_selector_nesting(map) when is_map(map), do: load_additive(map, @selector_nesting)
+
+  def load_selector_nesting(_map), do: {:error, :invalid}
 
   @doc """
   Loads and integrity-verifies the `%{path => binary}` StringOrURI corpus map (profile

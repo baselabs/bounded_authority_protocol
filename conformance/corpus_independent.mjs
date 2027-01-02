@@ -2985,7 +2985,7 @@ function parseArguments(argv) {
   let manifestPath = null;
   let scanPath = null;
   let strict = false;
-  let floatZero = false;
+  let selectorCorpus = null;
   let producerCanonicality = false;
   let i = 0;
   while (i < argv.length) {
@@ -2997,8 +2997,10 @@ function parseArguments(argv) {
     } else if (arg === "--strict") {
       strict = true;
       i += 1;
-    } else if (arg === "--selector-float-zero") {
-      floatZero = true;
+    } else if (arg === "--selector-float-zero" || arg === "--selector-nesting") {
+      const name = arg.slice(2);
+      if (selectorCorpus && selectorCorpus !== name) throw new Error("usage: corpus modes are exclusive");
+      selectorCorpus = name;
       i += 1;
     } else if (arg === "--producer-canonicality") {
       producerCanonicality = true;
@@ -3015,11 +3017,11 @@ function parseArguments(argv) {
     }
   }
   if (positional.length !== 1) throw new Error("usage");
-  const modes = [strict, floatZero, producerCanonicality].filter(Boolean).length;
+  const modes = [strict, selectorCorpus, producerCanonicality].filter(Boolean).length;
   if (modes > 1 || (modes === 1 && (manifestPath || scanPath))) {
     throw new Error("usage: corpus modes are exclusive");
   }
-  return { corpusDir: positional[0], manifestPath, scanPath, strict, floatZero, producerCanonicality };
+  return { corpusDir: positional[0], manifestPath, scanPath, strict, selectorCorpus, producerCanonicality };
 }
 
 // ===========================================================================
@@ -3292,7 +3294,7 @@ function runStrict(corpusDir) {
 }
 
 // ===========================================================================
-// Selector float-zero corpus mode (--selector-float-zero): profile bap-selector-float-zero/1
+// Selector corpus modes (--selector-float-zero and --selector-nesting)
 // ===========================================================================
 //
 // Erratum 6 (spec/bap-v1.md § 7 and § 12, bap-v2.md § 4, bap-v3.md § 4). The exact index.json
@@ -3303,38 +3305,45 @@ function runStrict(corpusDir) {
 // `input.expected.cast_arguments_json`) and are decoded here with this runner's own lexeme-aware
 // bounded decoder (a fraction or exponent marks a float) before they are spliced into the
 // ordinary v1 input shapes. This runner implements contract-major 1 only, so it decides every
-// major-1 case of all three families (grant-decode, grant-signing-input, envelope) and counts the
-// major-2 and major-3 cases as not covered, by family, and never as agreement.
+// major-1 case (grant-decode, grant-signing-input and envelope for float-zero, envelope for
+// nesting). The report counts major-2 and major-3 cases as not covered.
 
-const FLOAT_ZERO_INDEX_SHA256 = "97fd7a99cdbf3acc0a78f5ba1c6556e23a63e0ad66f533e31fd69f82dc5f3003";
-const FLOAT_ZERO_SURFACES = {
-  "grant-decode": "decode_grant",
-  "grant-signing-input": "grant_signing_input",
-  envelope: "check_envelope",
+const SELECTOR_CORPORA = {
+  "selector-float-zero": {
+    indexSha256: "97fd7a99cdbf3acc0a78f5ba1c6556e23a63e0ad66f533e31fd69f82dc5f3003",
+    surfaces: {
+      "grant-decode": "decode_grant",
+      "grant-signing-input": "grant_signing_input",
+      envelope: "check_envelope",
+    },
+  },
+  "selector-nesting": {
+    indexSha256: "36eba95a04e98d88ecd243a949d5840b28c9c64cf70ebf599e3dc4b15afebe17",
+    surfaces: { envelope: "check_envelope" },
+  },
 };
 
-function loadFloatZeroCorpus(corpusDir) {
+function loadSelectorCorpus(corpusDir, name) {
+  const corpus = SELECTOR_CORPORA[name];
+  const format = `bounded-authority-protocol-${name}-conformance`;
   const indexBytes = readFileSync(join(corpusDir, "index.json"));
   const indexSha256 = createHash("sha256").update(indexBytes).digest("hex");
-  assert(indexSha256 === FLOAT_ZERO_INDEX_SHA256, `float-zero index sha256 ${indexSha256}`);
-  const index = parseJsonNoDuplicates(indexBytes.toString("utf8"), "float-zero index");
+  assert(indexSha256 === corpus.indexSha256, `${name} index sha256 ${indexSha256}`);
+  const index = parseJsonNoDuplicates(indexBytes.toString("utf8"), `${name} index`);
   exactKeys(
     index,
     ["families", "files", "format", "private_material_tracked", "profile", "revision", "total_cases"],
-    "float-zero index",
+    `${name} index`,
   );
-  assert(
-    index.format === "bounded-authority-protocol-selector-float-zero-conformance-corpus-index",
-    "float-zero index format",
-  );
-  assert(index.profile === "bap-selector-float-zero/1" && index.revision === 1, "float-zero index identity");
-  assert(index.private_material_tracked === false, "float-zero index private material");
+  assert(index.format === `${format}-corpus-index`, `${name} index format`);
+  assert(index.profile === `bap-${name}/1` && index.revision === 1, `${name} index identity`);
+  assert(index.private_material_tracked === false, `${name} index private material`);
   const declared = new Set(index.files.map((f) => f.path));
-  assert(declared.size === index.files.length, "float-zero duplicate file entry");
+  assert(declared.size === index.files.length, `${name} duplicate file entry`);
   const onDisk = listCorpusFiles(corpusDir)
     .map((full) => relative(corpusDir, full).split("\\").join("/"))
     .filter((rel) => rel !== "index.json");
-  assert(onDisk.length === declared.size && onDisk.every((rel) => declared.has(rel)), "float-zero file set");
+  assert(onDisk.length === declared.size && onDisk.every((rel) => declared.has(rel)), `${name} file set`);
   const cases = [];
   const ids = new Set();
   const families = {};
@@ -3347,16 +3356,16 @@ function loadFloatZeroCorpus(corpusDir) {
     }
     const doc = parseJsonNoDuplicates(bytes.toString("utf8"), file.path);
     exactKeys(doc, ["cases", "family", "format", "provenance"], `${file.path}: document`);
-    assert(doc.format === "bounded-authority-protocol-selector-float-zero-conformance-cases", `${file.path}: format`);
+    assert(doc.format === `${format}-cases`, `${file.path}: format`);
     assert(doc.provenance?.private_material_tracked === false, `${file.path}: private material`);
-    assert(Object.hasOwn(FLOAT_ZERO_SURFACES, doc.family), `${file.path}: family`);
+    assert(Object.hasOwn(corpus.surfaces, doc.family), `${file.path}: family`);
     assert(Array.isArray(doc.cases) && doc.cases.length === file.cases, `${file.path}: case count`);
     for (const c of doc.cases) {
       exactKeys(c, ["class", "construction", "expected", "id", "input", "major", "rule", "surface"], `${file.path}: case`);
       assert(!ids.has(c.id), `${c.id}: duplicate id`);
       ids.add(c.id);
       assert([1, 2, 3].includes(c.major), `${c.id}: major`);
-      assert(c.surface === FLOAT_ZERO_SURFACES[doc.family], `${c.id}: surface`);
+      assert(c.surface === corpus.surfaces[doc.family], `${c.id}: surface`);
       assert(
         (c.class === "invalid_selector" && c.expected?.verdict === "invalid") ||
           (c.class === "valid" && c.expected?.verdict === "valid"),
@@ -3366,17 +3375,17 @@ function loadFloatZeroCorpus(corpusDir) {
     }
     families[doc.family] = (families[doc.family] ?? 0) + doc.cases.length;
   }
-  const profile = parseJsonNoDuplicates(readFileSync(join(corpusDir, "profile.json"), "utf8"), "float-zero profile");
-  assert(profile.profile === index.profile, "float-zero profile identity");
-  assert(canonical(Object.keys(families).sort()) === canonical([...profile.families].sort()), "float-zero profile families");
-  assert(canonical(families) === canonical(index.families), "float-zero family counts");
-  assert(cases.length === index.total_cases, "float-zero total");
+  const profile = parseJsonNoDuplicates(readFileSync(join(corpusDir, "profile.json"), "utf8"), `${name} profile`);
+  assert(profile.profile === index.profile, `${name} profile identity`);
+  assert(canonical(Object.keys(families).sort()) === canonical([...profile.families].sort()), `${name} profile families`);
+  assert(canonical(families) === canonical(index.families), `${name} family counts`);
+  assert(cases.length === index.total_cases, `${name} total`);
   return { indexSha256, cases };
 }
 
 // Decode one JSON text field with this runner's bounded, lexeme-aware decoder and splice the value
 // in place of the text. The splice target becomes the value's owner, so a root float keeps its tag.
-function untextFloatZero(owner, textKey, valueKey, context) {
+function untextSelector(owner, textKey, valueKey, context) {
   const text = owner[textKey];
   assert(typeof text === "string", `${context}: ${textKey}`);
   const spliced = Object.create(null);
@@ -3389,22 +3398,22 @@ function untextFloatZero(owner, textKey, valueKey, context) {
   return spliced;
 }
 
-function floatZeroInput(caseObj) {
+function selectorCorpusInput(caseObj) {
   const input = caseObj.input;
   if (caseObj.surface === "grant_signing_input") {
-    return untextFloatZero(input, "operations_json", "operations", "grant_signing_input");
+    return untextSelector(input, "operations_json", "operations", "grant_signing_input");
   }
   if (caseObj.surface === "check_envelope") {
     const spliced = Object.create(null);
     for (const [key, value] of Object.entries(input)) spliced[key] = value;
-    spliced.expected = untextFloatZero(input.expected, "cast_arguments_json", "cast_arguments", "check_envelope");
+    spliced.expected = untextSelector(input.expected, "cast_arguments_json", "cast_arguments", "check_envelope");
     return spliced;
   }
   return input;
 }
 
-function runFloatZero(corpusDir) {
-  const { indexSha256, cases } = loadFloatZeroCorpus(corpusDir);
+function runSelectorCorpus(corpusDir, name) {
+  const { indexSha256, cases } = loadSelectorCorpus(corpusDir, name);
   let agreed = 0;
   let disagreed = 0;
   const disagreements = [];
@@ -3417,7 +3426,7 @@ function runFloatZero(corpusDir) {
     }
     let actual;
     try {
-      actual = dispatch(caseObj.surface, floatZeroInput(caseObj), {});
+      actual = dispatch(caseObj.surface, selectorCorpusInput(caseObj), {});
     } catch (error) {
       if (!(error instanceof InvalidError)) throw error;
       actual = INVALID;
@@ -3434,11 +3443,11 @@ function runFloatZero(corpusDir) {
   // Verification-import assertion, as in the v1 corpus mode: every trusted key a valid envelope
   // case declares must have reached node:crypto createPublicKey during the run.
   for (const fp of expectedImports) {
-    assert(verificationImportedFingerprints.has(fp), `float-zero verification-import: key ${fp} never imported`);
+    assert(verificationImportedFingerprints.has(fp), `${name} verification-import: key ${fp} never imported`);
   }
   const skipped = Object.values(notCovered).reduce((a, b) => a + b, 0);
   process.stdout.write(
-    `corpus_independent: selector-float-zero agreed=${agreed} disagreed=${disagreed} total=${cases.length} ` +
+    `corpus_independent: ${name} agreed=${agreed} disagreed=${disagreed} total=${cases.length} ` +
       `not_covered=${skipped} ${canonical(notCovered)} index_sha256=${indexSha256}\n`,
   );
   if (disagreed > 0) {
@@ -3451,7 +3460,7 @@ function main() {
   const args = parseArguments(process.argv.slice(2));
   const corpusDir = resolve(args.corpusDir);
   if (args.strict) return runStrict(corpusDir);
-  if (args.floatZero) return runFloatZero(corpusDir);
+  if (args.selectorCorpus) return runSelectorCorpus(corpusDir, args.selectorCorpus);
   if (args.producerCanonicality) return runProducer(corpusDir);
 
   const { index, cases, raws } = loadCorpus(corpusDir);

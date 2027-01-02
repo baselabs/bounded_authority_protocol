@@ -124,6 +124,19 @@ defmodule BoundedAuthorityProtocol.Conformance.CorpusIndependentTest do
              "index_sha256=97fd7a99cdbf3acc0a78f5ba1c6556e23a63e0ad66f533e31fd69f82dc5f3003"
   end
 
+  test "independent runner agrees on the major 1 selector nesting envelopes" do
+    {output, 0} =
+      run_node([
+        "--selector-nesting",
+        Path.join(@root, "priv/conformance/selector-nesting")
+      ])
+
+    assert output =~ "selector-nesting agreed=9 disagreed=0 total=27 not_covered=18"
+
+    assert output =~
+             "index_sha256=36eba95a04e98d88ecd243a949d5840b28c9c64cf70ebf599e3dc4b15afebe17"
+  end
+
   test "a non-JCS grant payload over the JSON node maximum is rejected (as the reference does)" do
     # Grant payloads are decoded as received (no JCS requirement), so every structural maximum
     # must still bind them: 17 arrays of 240 nulls is 4,117 nodes, over the 4,096 maximum, while

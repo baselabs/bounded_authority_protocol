@@ -25,6 +25,8 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
      "run_producer_canonicality.rs", "conformance/producer_canonicality_test.go"},
     {:selector_float_zero, "selector-float-zero", "run_selector_float_zero.py",
      "run_selector_float_zero.rs", "conformance/selector_float_zero_test.go"},
+    {:selector_nesting, "selector-nesting", "run_selector_float_zero.py",
+     "run_selector_float_zero.rs", "conformance/selector_float_zero_test.go"},
     {:local_loopback_http, "application-profiles/local-loopback-http/v1",
      "../test_local_loopback_http.py", "../tests/local_loopback_http.rs",
      "local_loopback_http_test.go"},
@@ -121,7 +123,8 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
      [
        {:strict_ed25519, :hex, 1},
        {:producer_canonicality, :hex, 1},
-       {:selector_float_zero, :hex, 1}
+       {:selector_float_zero, :hex, 1},
+       {:selector_nesting, :hex, 1}
      ]},
     {"test/conformance/producer_canonicality_corpus_test.exs",
      [
@@ -160,7 +163,11 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
        {:content_assertion, :hex, 1}
      ]},
     {"conformance/corpus_independent.mjs",
-     [{:producer_canonicality, :hex, 1}, {:selector_float_zero, :hex, 1}]}
+     [
+       {:producer_canonicality, :hex, 1},
+       {:selector_float_zero, :hex, 1},
+       {:selector_nesting, :hex, 1}
+     ]}
   ]
 
   # Published explanations must match certification, but require an explicit editorial update.
@@ -287,6 +294,10 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
   def runner_pin(:string_or_uri),
     do:
       ~r/(?m)^(?:const )?(?:STRING_OR_URI_INDEX_SHA256|stringOrURICorpusIndexSHA256)\b[^=\n]*=\s*"([^"]*)"/
+
+  def runner_pin(:selector_nesting),
+    do:
+      ~r/(?m)^(?:const )?(?:NESTING_CERTIFIED_INDEX_SHA(?:256)?|selectorNestingIndexSHA256)\b[^=\n]*=\s*"([^"]*)"/
 
   def runner_pin(_key), do: @runner_pin
 

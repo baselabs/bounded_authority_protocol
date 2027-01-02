@@ -545,6 +545,12 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
                     "priv/conformance/selector-float-zero/index.json",
                     "priv/conformance/selector-float-zero/profile.json",
                     "priv/conformance/selector-float-zero/revision.json",
+                    "priv/conformance/selector-nesting/cases/envelope/major-1.json",
+                    "priv/conformance/selector-nesting/cases/envelope/major-2.json",
+                    "priv/conformance/selector-nesting/cases/envelope/major-3.json",
+                    "priv/conformance/selector-nesting/index.json",
+                    "priv/conformance/selector-nesting/profile.json",
+                    "priv/conformance/selector-nesting/revision.json",
                     "priv/conformance/strict-ed25519/cases/anchored-export/anchored-export-01.json",
                     "priv/conformance/strict-ed25519/cases/anchored-export/anchored-export-02.json",
                     "priv/conformance/strict-ed25519/cases/boundary-anchor/boundary-anchor-01.json",
@@ -1799,6 +1805,7 @@ defmodule BoundedAuthorityProtocol.PackageCheck do
 
     corpora = [
       {"v1/corpus", nil, nil, nil},
+      {"selector-nesting", nil, nil, nil},
       {"string-or-uri", nil, nil, nil},
       {"authenticated-operations", "bap-authenticated-operations/1", 15, 0},
       {"attestation-profiles/content-assertion-es256/v1", "bap-content-assertion-es256/1", 223,
