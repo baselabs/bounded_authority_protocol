@@ -91,10 +91,10 @@ defmodule BoundedAuthorityProtocol.Conformance.ProfileRunner do
          {"attestation-cases.json", items}
        ])
        when is_map(counts) do
-    Enum.sort(Map.keys(counts)) == @role_es256_kinds and
-      Enum.all?(Map.values(counts), &(is_integer(&1) and &1 > 0)) and
-      Enum.all?(items, &(not Map.has_key?(&1, "owner"))) and
-      Enum.frequencies_by(items, &Map.get(&1, "kind")) == counts
+    observed = Enum.frequencies_by(items, &Map.get(&1, "kind"))
+    owned = Enum.count(items, &Map.has_key?(&1, "owner"))
+
+    {Enum.sort(Map.keys(counts)), owned, observed} === {@role_es256_kinds, 0, counts}
   end
 
   defp complete_profile?(@role_es256, _metadata, _cases), do: false

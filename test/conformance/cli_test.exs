@@ -154,6 +154,7 @@ defmodule BoundedAuthorityProtocol.Conformance.CliTest do
       {path, [Map.put(first, "kind", "unknown") | cases]},
       {path, [Map.put(first, "owner", "sdk_helper") | cases]},
       {"profile.json", put_in(profile["case_counts"]["assembly"], 45)},
+      {"profile.json", put_in(profile["case_counts"]["unknown"], 1)},
       {"profile.json", Map.delete(profile, "case_counts")}
     ]
 
