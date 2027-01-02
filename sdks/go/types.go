@@ -14,6 +14,7 @@ const (
 	KindBoundaryAnchor         Kind = "boundary_anchor"
 	KindKeyTransition          Kind = "key_transition"
 	KindRoleAttestation        Kind = "role_attestation"
+	KindRoleAttestationES256   Kind = "role_attestation_es256"
 	KindContentAssertion       Kind = "content_assertion"
 	KindContentAssertionES256  Kind = "content_assertion_es256"
 	KindSignedResponse         Kind = "signed_response"

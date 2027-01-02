@@ -2,7 +2,7 @@
 
 A pure, deterministic Rust implementation of the Bounded Authority Protocol (BAP) verification
 profiles: contract-majors 1 and 2 (Ed25519) and 3 (ES256), the local-loopback HTTP proof
-profile, and the role-attestation and content-assertion profiles, with strict Ed25519
+profile, and the Ed25519 and ES256 role-attestation and content-assertion profiles, with strict Ed25519
 verification on every Ed25519 surface.
 
 It checks the exact bytes of a grant, a holder proof, or an evidence object against public keys
@@ -177,9 +177,15 @@ also has its own EC JWK and thumbprint functions). Each major rejects the others
 | Verifiers | `verify_grant`, `check_envelope`, `check_chain`, `verify_historical_anchor`, `verify_key_transition`, `verify_anchored_export` |
 | Local-loopback HTTP proofs | `local_loopback_http_uri_normalize`, `local_loopback_http_proof_signing_input`, `assemble_local_loopback_http_compact`, `decode_local_loopback_http_proof`, `check_local_loopback_http_envelope` |
 | Role attestations | `attestation_signing_input`, `assemble_attestation_compact`, `decode_attestation`, `verify_attestation` |
+| ES256 role attestations | `role_attestation_es256` with `attestation_signing_input`, `assemble_compact`, `decode_attestation`, `verify_attestation` |
 | Content assertions | `assertion_signing_input`, `assemble_content_assertion_compact`, `decode_content_assertion`, `verify_content_assertion`, `content_digest`, `assertion_digest`, `verify_content_assertion_successor` |
 | Strict Ed25519 | `verify_strict`, `acceptable_public_key`, `torsion_free` |
 | Primitives | `json_decode`, `jcs_encode`, `base64url_decode`, `base64url_encode`, `uri_normalize`, `jwk_decode_public`, `jwk_encode_public`, `thumbprint_preimage`, `thumbprint`, `thumbprint_raw`, `public_key_thumbprint_raw`, `Bounds::maximum`, `Bounds::new`, `resolve_bounds`, `require_bounds_equal` |
+
+For P-256 role attestations, sign `SigningInput.message` and pass the raw, low-S `r || s`
+signature to `role_attestation_es256::assemble_compact`. For verification, supply both
+uncompressed SEC1 public keys, the attestor's validity window, the expected subject key ID,
+and the evaluation time.
 
 Use `verify_content_assertion_successor` for EdDSA and `content_assertion_es256::verify_successor`
 for ES256. Pass the predecessor compact and expected context followed by the successor compact
@@ -276,6 +282,7 @@ Copying the SDK directory alone is sufficient to run the certified suite.
 | v1 / v2 / v3 | 283 / 268 / 292 |
 | Local-loopback HTTP | 44 (36 URI, 8 proof) |
 | Role attestation | 40 |
+| ES256 role attestation | 256 |
 | Content assertion | 154 (131 assertion, 9 digest, 14 successor) |
 | Producer canonicality | 75 |
 | Selector float zero | 161 |

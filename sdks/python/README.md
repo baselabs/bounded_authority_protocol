@@ -2,7 +2,7 @@
 
 A pure, deterministic Python implementation of the Bounded Authority Protocol (BAP) verification
 profiles: contract-majors 1 and 2 (Ed25519) and 3 (ES256), the local-loopback HTTP proof
-profile, the role-attestation and content-assertion profiles, and the
+profile, the Ed25519 and ES256 role-attestation and content-assertion profiles, and the
 [other profiles](#other-profiles) for artifacts, delegation, offline use and budgets, with strict
 Ed25519 verification on every Ed25519 surface. The distribution is `bounded-authority-protocol-verifier`; the
 import package is `bounded_authority_verifier`.
@@ -197,9 +197,10 @@ It prints `publish_article grant-001 not_evaluated`, then `True`.
 Contract-major 1 is the package root. Contract-major 2 is `bounded_authority_verifier.v2` (adds the `lte` and `gte` range
 selectors) and contract-major 3 is `bounded_authority_verifier.v3` (ES256 with 65-byte uncompressed SEC1 keys, 64-byte raw
 `r || s` signatures, and its own EC JWK and thumbprint functions). Both modules use the root's function names for the
-contract-major functions; the local-loopback, role-attestation, and content-assertion functions exist only at the root, because
-those profiles bind contract-major 1 or stand alone. Import `v3` explicitly (`from bounded_authority_verifier import v3`);
-unlike `v2`, it is not listed in the package's `__all__`. Each major rejects the others' bytes.
+contract-major functions. The package root exposes local-loopback proofs and the Ed25519
+attestation and assertion profiles. Import `v3`, `role_attestation_es256`, and
+`content_assertion_es256` explicitly from `bounded_authority_verifier` for ES256.
+Each major rejects the others' bytes.
 
 | Group | Functions |
 |---|---|
@@ -208,9 +209,14 @@ unlike `v2`, it is not listed in the package's `__all__`. Each major rejects the
 | Verifiers | `verify_grant`, `check_envelope`, `check_chain`, `verify_historical_anchor`, `verify_key_transition`, `verify_anchored_export` |
 | Local-loopback HTTP proofs | `local_loopback_http_uri_normalize`, `local_loopback_http_proof_signing_input`, `assemble_local_loopback_http_compact`, `decode_local_loopback_http_proof`, `check_local_loopback_http_envelope` |
 | Role attestations | `attestation_signing_input`, `assemble_attestation_compact`, `decode_attestation`, `verify_attestation` |
+| ES256 role attestations | `role_attestation_es256` with `attestation_signing_input`, `assemble_compact`, `decode_attestation`, `verify_attestation` |
 | Content assertions | `assertion_signing_input`, `assemble_content_assertion_compact`, `decode_assertion`, `verify_assertion`, `content_digest`, `assertion_digest`, `verify_successor` |
 | Strict Ed25519 | `verify_strict`, `acceptable_public_key`, `torsion_free` |
 | Primitives | `json_decode`, `jcs_encode`, `base64url_decode`, `base64url_encode`, `uri_normalize`, `jwk_decode_public`, `jwk_encode_public`, `jwk_from_public_key`, `thumbprint_preimage`, `thumbprint`, `thumbprint_raw`, `public_key_thumbprint_raw`, `bounds_new`, `bounds_maximum` |
+
+For P-256 role attestations, sign `SigningInput.message` and pass the raw, low-S `r || s`
+signature to `assemble_compact`. For verification, supply both uncompressed SEC1 public keys,
+the attestor's validity window, the expected subject key ID, and the evaluation time.
 
 Content assertion succession takes `verify_successor(predecessor_compact, predecessor_expected,
 successor_compact, successor_expected)` and returns `Result[Succession]` in both profile modules.
@@ -310,6 +316,7 @@ alone is sufficient to run the suite.
 | v1 / v2 / v3 | 283 / 268 / 292 |
 | Local-loopback HTTP | 44 (36 URI, 8 proof) |
 | Role attestation | 40 |
+| ES256 role attestation | 256 |
 | Content assertion | 154 (131 assertion, 9 digest, 14 successor) |
 | Producer canonicality | 75 |
 | Selector float zero | 161 |

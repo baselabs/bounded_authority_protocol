@@ -91,7 +91,7 @@ func Outcome(c map[string]any) map[string]any {
 }
 func New(t *testing.T, root, tree, pin string) *Run {
 	t.Helper()
-	index, cases := readIndexed(t, root, pin)
+	index, cases := ReadIndexed(t, root, pin)
 	total := 0
 	if n, ok := index["total_cases"]; ok {
 		total, _ = strconv.Atoi(string(n.(json.Number)))
@@ -110,7 +110,9 @@ func New(t *testing.T, root, tree, pin string) *Run {
 	}
 	return &Run{t: t, root: root, tree: tree, Cases: cases, actual: map[string]map[string]any{}}
 }
-func readIndexed(t *testing.T, root, pin string) (map[string]any, []Case) {
+
+// ReadIndexed verifies corpus identity and reads the cases in indexed order.
+func ReadIndexed(t *testing.T, root, pin string) (map[string]any, []Case) {
 	t.Helper()
 	raw := read(filepath.Join(root, "index.json"))
 	sum := sha256.Sum256(raw)
@@ -197,7 +199,7 @@ func readIndexed(t *testing.T, root, pin string) (map[string]any, []Case) {
 // outcomes with the checked-in cross-language verdict digests.
 func Candidate(t *testing.T, root, pin string, run func(*testing.T, Case, map[string]any, map[string]any) any) {
 	t.Helper()
-	index, cases := readIndexed(t, root, pin)
+	index, cases := ReadIndexed(t, root, pin)
 	profile := Decode(read(filepath.Join(root, "profile.json"))).(map[string]any)
 	byID := make(map[string]any, len(cases))
 	for _, c := range cases {

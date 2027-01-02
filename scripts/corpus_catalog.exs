@@ -36,7 +36,9 @@ defmodule BoundedAuthorityProtocol.CorpusCatalog do
      "../test_content_assertion.py", "../tests/content_assertion.rs",
      "content_assertion_corpus_test.go"},
     {:content_assertion_es256, "attestation-profiles/content-assertion-es256/v1", nil},
-    {:role_attestation_es256, "attestation-profiles/role-attestation-es256/v1", nil},
+    {:role_attestation_es256, "attestation-profiles/role-attestation-es256/v1",
+     "../test_role_attestation_es256.py", "run_role_attestation_es256.rs",
+     "role_attestation_es256_corpus_test.go"},
     {:holder_custody_attestation, "attestation-profiles/holder-custody-attestation/v1", nil},
     {:authenticated_operations, "authenticated-operations", nil},
     {:action_approval, "content-profiles/action-approval/v1", nil}

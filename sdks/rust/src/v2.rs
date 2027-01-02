@@ -819,7 +819,7 @@ pub fn assemble_compact(
         // The v2 profile parses no role-attestation typ: the standalone
         // sibling profile's bytes stay closed out of this facade
         // (`REQ-RA1-CORE-cross-profile-reject`).
-        SigningKind::RoleAttestation => {
+        SigningKind::RoleAttestation | SigningKind::RoleAttestationEs256 => {
             return Err(Invalid);
         }
         SigningKind::ContentAssertion

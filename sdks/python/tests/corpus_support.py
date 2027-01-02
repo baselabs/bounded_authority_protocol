@@ -109,21 +109,21 @@ def integrity(root, pin):
         cases.extend((path, case) for case in members)
     ids = [case["id"] for _, case in cases]
     require(len(ids) == len(set(ids)), "duplicate case IDs")
+    counts = (
+        "uri_cases",
+        "proof_cases",
+        "attestation_cases",
+        "digest_cases",
+        "assertion_cases",
+        "successor_cases",
+    )
     total = index.get(
         "total_cases",
         index.get(
             "case_count",
-            sum(
-                index.get(k, 0)
-                for k in (
-                    "uri_cases",
-                    "proof_cases",
-                    "attestation_cases",
-                    "digest_cases",
-                    "assertion_cases",
-                    "successor_cases",
-                )
-            ),
+            sum(index.get(k, 0) for k in counts)
+            if any(k in index for k in counts)
+            else sum(entry.get("cases", 0) for entry in index["files"]),
         ),
     )
     require(len(cases) == total, "total case count mismatch")

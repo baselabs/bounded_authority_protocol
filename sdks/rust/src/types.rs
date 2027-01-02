@@ -54,6 +54,8 @@ pub enum SigningKind {
     /// A role attestation (`typ: "ba+role-attestation"`): the standalone
     /// sibling attestation profile, parsed by no contract-major facade.
     RoleAttestation,
+    /// A P-256 role attestation (`typ: "ba+role-attestation-es256"`).
+    RoleAttestationEs256,
     /// A content assertion (`typ: "ba+content-assertion"`).
     ContentAssertion,
     /// An ES256 content assertion (`typ: "ba+content-assertion-es256"`).
@@ -89,6 +91,7 @@ impl SigningKind {
             "session_bounds" => Self::SessionBounds,
             "enforcement_acknowledgment" => Self::EnforcementAcknowledgment,
             "role_attestation" => Self::RoleAttestation,
+            "role_attestation_es256" => Self::RoleAttestationEs256,
             "content_assertion" => Self::ContentAssertion,
             "content_assertion_es256" => Self::ContentAssertionEs256,
             "signed_response" => Self::SignedResponse,

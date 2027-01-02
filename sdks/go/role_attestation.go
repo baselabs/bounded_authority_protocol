@@ -104,11 +104,22 @@ type attestationFactsData struct {
 	Trust                  Trust
 }
 
+type roleAttestationProfile struct {
+	alg, typ  string
+	kind      Kind
+	keyBytes  int
+	acceptKey func([]byte) bool
+}
+
+var roleAttestationEd25519 = roleAttestationProfile{
+	"EdDSA", "ba+role-attestation", KindRoleAttestation, 32, AcceptablePublicKey,
+}
+
 // attestationClaimsData is the validated closed attestation payload.
 type attestationClaimsData struct {
 	Jti       string
 	KeyID     string
-	PublicKey [32]byte
+	PublicKey []byte
 	Role      string
 	Nbf       int64
 	Exp       int64
@@ -247,35 +258,31 @@ func roleAttestationDecodedSegmentLength(encodedBytes int) (int, bool) {
 	return decodedBytes, true
 }
 
-func validateProducedAttestation(protected, payload []byte, b Bounds) error {
-	if len(protected) > b.DecodedSegmentBytes || len(payload) > b.DecodedSegmentBytes || b.SignatureBytes > b.DecodedSegmentBytes {
+func (profile roleAttestationProfile) validateProduced(protected, payload []byte, b Bounds) error {
+	if !fitsRoleAttestationCompact(len(protected), len(payload), b) {
 		return ErrInvalid
 	}
 	parts := compactParts{Protected: protected, Payload: payload}
-	if _, err := decodeAttestationHeader(parts, b); err != nil {
+	if _, err := profile.decodeHeader(parts, b); err != nil {
 		return ErrInvalid
 	}
-	if _, err := decodeAttestationPayload(parts, b); err != nil {
-		return ErrInvalid
-	}
-	protectedSeg := Base64urlEncode(protected)
-	payloadSeg := Base64urlEncode(payload)
-	signatureSeg := Base64urlEncode(make([]byte, b.SignatureBytes))
-	if len(protectedSeg) > b.EncodedSegmentBytes || len(payloadSeg) > b.EncodedSegmentBytes || len(signatureSeg) > b.EncodedSegmentBytes {
-		return ErrInvalid
-	}
-	compactBytes := len(protectedSeg) + len(payloadSeg) + len(signatureSeg) + 2
-	if compactBytes > b.CompactBytes || compactBytes > b.AnchorBytes {
+	if _, err := profile.decodePayload(parts, b); err != nil {
 		return ErrInvalid
 	}
 	return nil
 }
 
-// decodeAttestationHeader validates the exact protected header
-// {alg:"EdDSA", kid, typ:"ba+role-attestation"}: every unlisted member or
-// value is invalid: and its canonical bytes, returning the attestor kid
-// (REQ-RA1-HEADER-closed-set, REQ-RA1-CORE-typ, REQ-RA1-CLAIM-canonical).
-func decodeAttestationHeader(p compactParts, b Bounds) (string, error) {
+func fitsRoleAttestationCompact(protected, payload int, b Bounds) bool {
+	if max(protected, payload, b.SignatureBytes) > b.DecodedSegmentBytes {
+		return false
+	}
+	header, body, sig := encodedSegmentLength(protected), encodedSegmentLength(payload), encodedSegmentLength(b.SignatureBytes)
+	return max(header, body, sig) <= b.EncodedSegmentBytes && header+body+sig+2 <= min(b.CompactBytes, b.AnchorBytes)
+}
+
+// decodeHeader validates the explicitly selected profile's closed protected header
+// and returns the attestor key ID.
+func (profile roleAttestationProfile) decodeHeader(p compactParts, b Bounds) (string, error) {
 	v, err := JsonDecode(p.Protected, &b)
 	if err != nil {
 		return "", ErrInvalid
@@ -288,11 +295,11 @@ func decodeAttestationHeader(p compactParts, b Bounds) (string, error) {
 	for _, m := range obj {
 		switch m.Key {
 		case "alg":
-			if s, ok := m.Val.(Str); !ok || s != "EdDSA" {
+			if s, ok := m.Val.(Str); !ok || string(s) != profile.alg {
 				return "", ErrInvalid
 			}
 		case "typ":
-			if s, ok := m.Val.(Str); !ok || s != "ba+role-attestation" {
+			if s, ok := m.Val.(Str); !ok || string(s) != profile.typ {
 				return "", ErrInvalid
 			}
 		case "kid":
@@ -312,12 +319,12 @@ func decodeAttestationHeader(p compactParts, b Bounds) (string, error) {
 	return string(*kid), nil
 }
 
-// decodeAttestationPayload validates every claim of the closed seven-member
+// decodePayload validates every claim of the closed seven-member
 // payload set and its canonical bytes: every listed member is required,
 // every unlisted member is invalid, numeric members must be integral, and
 // nbf < exp (REQ-RA1-CLAIM-closed-required, REQ-RA1-CLAIM-window,
 // REQ-RA1-CLAIM-canonical).
-func decodeAttestationPayload(p compactParts, b Bounds) (attestationClaimsData, error) {
+func (profile roleAttestationProfile) decodePayload(p compactParts, b Bounds) (attestationClaimsData, error) {
 	var out attestationClaimsData
 	v, err := JsonDecode(p.Payload, &b)
 	if err != nil {
@@ -347,10 +354,10 @@ func decodeAttestationPayload(p compactParts, b Bounds) (attestationClaimsData, 
 				return out, ErrInvalid
 			}
 			raw, err := Base64urlDecode(string(s))
-			if err != nil || len(raw) != b.PublicKeyBytes || !AcceptablePublicKey(raw) {
+			if err != nil || len(raw) != profile.keyBytes || !profile.acceptKey(raw) {
 				return out, ErrInvalid // REQ-RA1-CLAIM-public-key (and key acceptance, rule S1)
 			}
-			copy(out.PublicKey[:], raw)
+			out.PublicKey = raw
 		case "role":
 			s, ok := m.Val.(Str)
 			if !ok || (s != "issuer" && s != "holder") {
@@ -397,7 +404,16 @@ func AttestationSigningInput(a Attestation, bounds *Bounds) (si SigningInput, er
 	if err != nil {
 		return SigningInput{}, ErrInvalid
 	}
-	if !validKid(a.AttestorKeyID, b.KidBytes) || !validKid(a.KeyID, b.KidBytes) {
+	return roleAttestationEd25519.signingInput(a.AttestorKeyID, attestationClaimsData{
+		Jti: a.Jti, KeyID: a.KeyID, PublicKey: a.PublicKey[:], Role: a.Role, Nbf: a.Nbf, Exp: a.Exp,
+	}, b)
+}
+
+func (profile roleAttestationProfile) signingInput(attestorKeyID string, a attestationClaimsData, b Bounds) (SigningInput, error) {
+	if len(a.PublicKey) != profile.keyBytes {
+		return SigningInput{}, ErrInvalid
+	}
+	if !validKid(attestorKeyID, b.KidBytes) || !validKid(a.KeyID, b.KidBytes) {
 		return SigningInput{}, ErrInvalid // header kid / REQ-RA1-CLAIM-key-id rules
 	}
 	if !validRoleAttestationStringOrURI(a.Jti, b.IdentifierBytes) {
@@ -410,9 +426,9 @@ func AttestationSigningInput(a Attestation, bounds *Bounds) (si SigningInput, er
 		return SigningInput{}, ErrInvalid // REQ-RA1-CLAIM-window
 	}
 	protected, err := JcsEncode(Obj{
-		{Key: "alg", Val: Str("EdDSA")},
-		{Key: "kid", Val: Str(a.AttestorKeyID)},
-		{Key: "typ", Val: Str("ba+role-attestation")},
+		{Key: "alg", Val: Str(profile.alg)},
+		{Key: "kid", Val: Str(attestorKeyID)},
+		{Key: "typ", Val: Str(profile.typ)},
 	}, &b)
 	if err != nil {
 		return SigningInput{}, ErrInvalid
@@ -422,17 +438,17 @@ func AttestationSigningInput(a Attestation, bounds *Bounds) (si SigningInput, er
 		{Key: "jti", Val: Str(a.Jti)},
 		{Key: "key_id", Val: Str(a.KeyID)},
 		{Key: "nbf", Val: Int(a.Nbf)},
-		{Key: "public_key", Val: Str(Base64urlEncode(a.PublicKey[:]))},
+		{Key: "public_key", Val: Str(Base64urlEncode(a.PublicKey))},
 		{Key: "role", Val: Str(a.Role)},
 		{Key: "v", Val: Int(1)},
 	}, &b)
 	if err != nil {
 		return SigningInput{}, ErrInvalid
 	}
-	if err := validateProducedAttestation(protected, payload, b); err != nil {
+	if err := profile.validateProduced(protected, payload, b); err != nil {
 		return SigningInput{}, ErrInvalid
 	}
-	return SigningInput{Kind: KindRoleAttestation, Protected: protected, Payload: payload}, nil
+	return SigningInput{Kind: profile.kind, Protected: protected, Payload: payload}, nil
 }
 
 // AssembleAttestationCompact assembles an attestation compact JWS from a
@@ -471,10 +487,10 @@ func AssembleAttestationCompact(si SigningInput, signature []byte, bounds *Bound
 	if err != nil {
 		return "", ErrInvalid
 	}
-	if _, err := decodeAttestationHeader(parts, b); err != nil {
+	if _, err := roleAttestationEd25519.decodeHeader(parts, b); err != nil {
 		return "", ErrInvalid
 	}
-	if _, err := decodeAttestationPayload(parts, b); err != nil {
+	if _, err := roleAttestationEd25519.decodePayload(parts, b); err != nil {
 		return "", ErrInvalid
 	}
 	return compact, nil
@@ -493,11 +509,11 @@ func DecodeAttestation(compact string, bounds *Bounds) (d AttestationDecoded, er
 	if err != nil {
 		return AttestationDecoded{}, ErrInvalid
 	}
-	kid, err := decodeAttestationHeader(parts, b)
+	kid, err := roleAttestationEd25519.decodeHeader(parts, b)
 	if err != nil {
 		return AttestationDecoded{}, ErrInvalid
 	}
-	claims, err := decodeAttestationPayload(parts, b)
+	claims, err := roleAttestationEd25519.decodePayload(parts, b)
 	if err != nil {
 		return AttestationDecoded{}, ErrInvalid
 	}
@@ -506,7 +522,7 @@ func DecodeAttestation(compact string, bounds *Bounds) (d AttestationDecoded, er
 		Version:       1,
 		Jti:           claims.Jti,
 		KeyID:         claims.KeyID,
-		PublicKey:     claims.PublicKey,
+		PublicKey:     [32]byte(claims.PublicKey),
 		Role:          claims.Role,
 		Nbf:           claims.Nbf,
 		Exp:           claims.Exp,
@@ -550,11 +566,11 @@ func VerifyAttestation(compact string, expected ExpectedAttestation) (f Attestat
 	if err != nil {
 		return AttestationFacts{}, ErrInvalid
 	}
-	kid, err := decodeAttestationHeader(parts, b)
+	kid, err := roleAttestationEd25519.decodeHeader(parts, b)
 	if err != nil || kid != expected.Attestor.KeyID {
 		return AttestationFacts{}, ErrInvalid // REQ-RA1-VERIFY-attestor-signature (kid leg)
 	}
-	claims, err := decodeAttestationPayload(parts, b)
+	claims, err := roleAttestationEd25519.decodePayload(parts, b)
 	if err != nil {
 		return AttestationFacts{}, ErrInvalid // REQ-RA1-VERIFY-closed-sets
 	}
@@ -562,11 +578,11 @@ func VerifyAttestation(compact string, expected ExpectedAttestation) (f Attestat
 	if err := verifyEd25519(expected.Attestor.PublicKey[:], signingInputMessage(si), parts.Signature); err != nil {
 		return AttestationFacts{}, ErrInvalid // REQ-RA1-VERIFY-attestor-signature
 	}
-	if claims.KeyID != expected.SubjectKeyID || claims.PublicKey != expected.SubjectPublicKey {
+	if claims.KeyID != expected.SubjectKeyID || [32]byte(claims.PublicKey) != expected.SubjectPublicKey {
 		return AttestationFacts{}, ErrInvalid // REQ-RA1-VERIFY-subject-binding
 	}
 	attestorFP := jwkThumbprintOfKey(expected.Attestor.PublicKey[:])
-	subjectFP := jwkThumbprintOfKey(claims.PublicKey[:])
+	subjectFP := jwkThumbprintOfKey(claims.PublicKey)
 	if attestorFP == subjectFP || expected.Attestor.KeyID == claims.KeyID {
 		return AttestationFacts{}, ErrInvalid // REQ-RA1-VERIFY-no-self-attestation
 	}

@@ -2942,7 +2942,7 @@ description = "Exact public ES256 role attestation fixture matches (generic-api-
 condition = "AND"
 targetRules = ["generic-api-key"]
 regexTarget = "match"
-paths = ['''^priv/conformance/attestation\-profiles/role\-attestation\-es256/v1/attestation\-cases\.json$''']
+paths = ['''^(?:sdks/(?:python|rust|go)/conformance/)?priv/conformance/attestation\-profiles/role\-attestation\-es256/v1/attestation\-cases\.json$''']
 regexes = [
   '''^attestor_key_fingerprint":"O2_mrEIjPfD6ff4uL8G8giuPnVMr854MQEVx3iPHWuA"$''',
   '''^from_key_fingerprint":"B3zQUJfL8WPQJT3fRc_9F85aNjqoqRkk\-HMzwyAp7WU"$''',
@@ -2962,7 +2962,7 @@ description = "Exact public ES256 role attestation fixture matches (jwt)"
 condition = "AND"
 targetRules = ["jwt"]
 regexTarget = "match"
-paths = ['''^priv/conformance/attestation\-profiles/role\-attestation\-es256/v1/attestation\-cases\.json$''']
+paths = ['''^(?:sdks/(?:python|rust|go)/conformance/)?priv/conformance/attestation\-profiles/role\-attestation\-es256/v1/attestation\-cases\.json$''']
 regexes = [
   '''^eyJ0eXAiOiJiYStyb2xlLWF0dGVzdGF0aW9uLWVzMjU2Iiwia2lkIjoiYXR0ZXN0b3ItcmFlLTEiLCJhbGciOiJFUzI1NiJ9\.eyJleHAiOjQwLCJqdGkiOiJyb2xlLcOpIiwia2V5X2lkIjoic3ViamVjdC1yYWUtMSIsIm5iZiI6MTAsInB1YmxpY19rZXkiOiJCUGVLZ21jclh5TUo1V2owWExPTTVxVzZqd2NWOWJkdjZTUzFuNHIxb1BLNUJMOVBSaG1YdUxDc2Q4cGVmQXBJRDVPM0dyT0xNWUxDOG1sRVowdC1EakUiLCJyb2xlIjoiaXNzdWVyIiwidiI6MX0\.BmJr82tMvEaTOsXnmbrRB_BoFavbaxJZrsEtnfAIqPoK7HogQUgi5trrB2KdRqzUL\-HwBKLf6gp3gPB5S14tJA"$''',
   '''^eyJhbGciOiJFUzI1NiIsImp3ayI6eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6ImZQSjdHSTBEVDM2S1VqZ0RCTFVhdzhDSmFlSjM4aHMxcGd0SV9FZG1tWGciLCJ5IjoiQjNkVkVOdU8wRUFwUFpyR24zUXcyN3A5cmVZODZZSXBuZ1MzblNKNGM5RSJ9LCJ0eXAiOiJkcG9wK2p3dCJ9\.eyJhdGgiOiJEbUtUdFdMY25sV05CdGFMZVVTaFhKdWNwRGU1MUpQQlBYN0dUNk5YMVBBIiwiYmFfaW52IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIiwiYmFfb3AiOiJ0cmFuc2ZlciIsImJhX3JlcSI6Il9WZkdrSl9WbFNZOGtlMUlTZGY4NVJBbWZna2tnTkhQbWZ4dTBZTE42blEiLCJodG0iOiJQT1NUIiwiaHR1IjoiaHR0cHM6Ly9yZXNvdXJjZS5leGFtcGxlLnRlc3QvaW52b2tlIiwiaWF0IjoxMTAwLCJqdGkiOiJ1cm46ZXhhbXBsZTpwcm9vZjp2My0xIiwidiI6M30\.nyKk9L1hRpAJjphLhzPD4vvRQMomoO\-8_c1174zPBA5bMkFRQL1PcCdwJJxpulmaa08TYNZO\-tLUWWRvCMUruw"$''',

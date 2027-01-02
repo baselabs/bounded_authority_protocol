@@ -67,6 +67,23 @@ _SIGNATURE_BYTES = 64
 _SIGNATURE_SEGMENT_BYTES = len(_unwrap(base64url_encode(bytes(_SIGNATURE_BYTES))))
 
 
+@dataclass(frozen=True)
+class _RoleProfile:
+    alg: str
+    typ: str
+    kind: str
+    key_bytes: int
+    validate_key: Callable[[bytes], object]
+
+
+def _require_ed25519_key(key: bytes) -> None:
+    if not acceptable_public_key(key):
+        _fail()
+
+
+_ED25519 = _RoleProfile(ALG, ATTESTATION_TYP, "role_attestation", 32, _require_ed25519_key)
+
+
 def _is_int(value: object) -> bool:
     """isinstance(int) that EXCLUDES bool (Python ``isinstance(True, int)`` is True; a bool-typed
     nbf/exp/now is a wrong-typed caller value, not an integer NumericDate)."""
@@ -264,13 +281,15 @@ def _bytes_equal(a: bytes, b: bytes) -> bool:
 # --- the protected header + payload contracts (spec §2) ---
 
 
-def _parse_attestation_header(seg: CompactSegments, bounds: Bounds) -> str:
+def _parse_attestation_header(
+    seg: CompactSegments, bounds: Bounds, profile: _RoleProfile = _ED25519
+) -> str:
     """The closed header {alg, kid, typ} with JCS-canonical protected bytes (REQ-RA1-HEADER-*,
     REQ-RA1-CLAIM-canonical). Returns the attestor key id (a hint, never a trust selector)."""
     h = _unwrap(json_decode(seg.protected_bytes, bounds))
     h = _require_object_exact(h, ["alg", "kid", "typ"], "attestation header")
-    _require_string_lit(h, "alg", ALG, "attestation header alg")
-    _require_string_lit(h, "typ", ATTESTATION_TYP, "attestation header typ")
+    _require_string_lit(h, "alg", profile.alg, "attestation header alg")
+    _require_string_lit(h, "typ", profile.typ, "attestation header typ")
     kid = _require_kid_value(h.v.get("kid"), "kid", "attestation header", bounds)
     # REQ-RA1-CLAIM-canonical: both segments must equal their RFC 8785 canonical re-encoding.
     if not _bytes_equal(_unwrap(jcs_encode(h, bounds)), seg.protected_bytes):
@@ -278,7 +297,9 @@ def _parse_attestation_header(seg: CompactSegments, bounds: Bounds) -> str:
     return kid
 
 
-def _validate_attestation_payload(p: Tagged, payload_bytes: bytes, bounds: Bounds) -> None:
+def _validate_attestation_payload(
+    p: Tagged, payload_bytes: bytes, bounds: Bounds, profile: _RoleProfile = _ED25519
+) -> None:
     """The closed payload member rules (REQ-RA1-CLAIM-*): every listed member required, every
     unlisted member invalid, integral numerics, ``nbf < exp``, JCS-canonical payload bytes."""
     p = _require_object_exact(
@@ -289,8 +310,7 @@ def _validate_attestation_payload(p: Tagged, payload_bytes: bytes, bounds: Bound
         _fail("attestation: v=1")
     _require_string_or_uri(p.v.get("jti"), "jti", bounds)
     _require_kid_value(p.v.get("key_id"), "key_id", "attestation payload", bounds)
-    if not acceptable_public_key(_require_b64url_n(p.v.get("public_key"), "public_key", 32)):
-        _fail("attestation: subject public key not acceptable")
+    profile.validate_key(_require_b64url_n(p.v.get("public_key"), "public_key", profile.key_bytes))
     _require_role(p.v.get("role"))
     nbf = _require_int(p.v.get("nbf"), "nbf")
     exp = _require_int(p.v.get("exp"), "exp")
@@ -497,7 +517,7 @@ def attestation_signing_input(
 
 
 def _attestation_signing_input_body(
-    attestation: AttestationProducer, bounds: Bounds | None
+    attestation: AttestationProducer, bounds: Bounds | None, profile: _RoleProfile = _ED25519
 ) -> SigningInput:
     b = _coerce_attestation_bounds(bounds)
     if not _is_well_formed(attestation.attestor_key_id):
@@ -519,10 +539,9 @@ def _attestation_signing_input_body(
         _fail("attestation_signing_input: key_id bytes")
     if _KID_CHARSET.fullmatch(attestation.key_id) is None:
         _fail("attestation_signing_input: key_id charset")
-    if len(attestation.public_key) != 32:
+    if len(attestation.public_key) != profile.key_bytes:
         _fail("attestation_signing_input: public key width")
-    if not acceptable_public_key(attestation.public_key):
-        _fail("attestation_signing_input: public key not acceptable")
+    profile.validate_key(attestation.public_key)
     if attestation.role not in ROLES:
         _fail("attestation_signing_input: role closed set")
     if not (_is_int(attestation.nbf) and _is_int(attestation.exp)):
@@ -530,9 +549,9 @@ def _attestation_signing_input_body(
     if not (attestation.nbf < attestation.exp):
         _fail("attestation_signing_input: nbf < exp")
     header: dict[str, Tagged] = {
-        "alg": JString(_unwrap(str_utf8(ALG))),
+        "alg": JString(_unwrap(str_utf8(profile.alg))),
         "kid": JString(kid_bytes),
-        "typ": JString(_unwrap(str_utf8(ATTESTATION_TYP))),
+        "typ": JString(_unwrap(str_utf8(profile.typ))),
     }
     payload: dict[str, Tagged] = {
         "exp": JInt(attestation.exp),
@@ -565,7 +584,7 @@ def _attestation_signing_input_body(
     if compact_size > _unwrap(bounds_resolve(b, "anchor_bytes")):
         _fail("attestation_signing_input: anchor_bytes")
     return SigningInput(
-        kind="role_attestation",
+        kind=profile.kind,
         protected_segment=protected_segment,
         payload_segment=payload_segment,
     )
@@ -612,21 +631,26 @@ def decode_attestation(compact: bytes, bounds: Bounds | None = None) -> Result[A
 
 
 def _decode_attestation_body(compact: bytes, bounds: Bounds | None) -> AttestationDecoded:
-    b = _coerce_attestation_bounds(bounds)
+    return _decode_attestation_parts(compact, _coerce_attestation_bounds(bounds), _ED25519)[1]
+
+
+def _decode_attestation_parts(
+    compact: bytes, b: Bounds, profile: _RoleProfile
+) -> tuple[CompactSegments, AttestationDecoded]:
     _preflight_attestation_compact(compact, b)
     seg = _parse_compact(compact, b)
-    kid = _parse_attestation_header(seg, b)
+    kid = _parse_attestation_header(seg, b, profile)
     p = _unwrap(json_decode(seg.payload_bytes, b))
-    _validate_attestation_payload(p, seg.payload_bytes, b)
+    _validate_attestation_payload(p, seg.payload_bytes, b, profile)
     if not isinstance(p, JObject):
         _fail("decode_attestation: payload object")
     jti = _require_string_or_uri(p.v.get("jti"), "jti", b)
     key_id = _require_kid_value(p.v.get("key_id"), "key_id", "attestation payload", b)
-    subject_key = _require_b64url_n(p.v.get("public_key"), "public_key", 32)
+    subject_key = _require_b64url_n(p.v.get("public_key"), "public_key", profile.key_bytes)
     role = _require_role(p.v.get("role"))
     nbf = _require_int(p.v.get("nbf"), "nbf")
     exp = _require_int(p.v.get("exp"), "exp")
-    return AttestationDecoded(
+    return seg, AttestationDecoded(
         attestor_key_id=kid,
         jti=jti,
         subject_key_id=key_id,

@@ -89,6 +89,10 @@ name = "conformance_approval"
 path = "conformance/run_approval.rs"
 
 [[test]]
+name = "conformance_role_attestation_es256"
+path = "conformance/run_role_attestation_es256.rs"
+
+[[test]]
 name = "signed_response"
 path = "tests/signed_response.rs"
 

@@ -45,6 +45,7 @@ pub mod offline_grant;
 pub mod permission_answer;
 pub mod query_projection;
 pub mod role_attestation;
+pub mod role_attestation_es256;
 pub mod session_bounds;
 pub mod signed_response;
 pub mod tool_call_artifact;

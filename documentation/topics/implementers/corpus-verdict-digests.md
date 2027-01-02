@@ -6,7 +6,7 @@ computed verdict digest across languages.
 The Hex release carries the complete `priv/conformance/` tree. Each unpublished verifier SDK
 vendors a standalone projection at `conformance/priv/conformance/` beneath its own root.
 Shared case files, schemas and focused vectors match the Hex bytes. The SDK manifest has an entry for
-each corpus in the table below that those standalone suites execute. The Hex manifest also covers
+each corpus in the table below that those standalone suites execute, and for ES256 role attestations. The Hex manifest also covers
 ES256 content assertions, holder custody attestations, action approval, and authenticated content
 succession. Each corpus directory contains exactly its index plus the files it names.
 
@@ -115,7 +115,8 @@ Each profile has its own CLI report format identifier.
 These reports include `profile`, `elixir_verdict_sha256`, and `sdk_owned` in addition to the
 common fields. Approval requires all 202 applicable Elixir cases to execute and agree. Its 129
 SDK-owned cases run in the Python, Rust, and Go source-checkout suites, which also run the 223
-ES256 assertion cases. All 76 custody and 256 ES256 role attestation cases run in Elixir. The published TypeScript verifier
+ES256 assertion cases. The 256 ES256 role attestation cases run in Elixir and in the Python, Rust, and Go suites.
+All 76 custody cases run in Elixir. The published TypeScript verifier
 qualifies the exact profiles through its own release process.
 
 ## Authenticated content succession corpus

@@ -59,9 +59,25 @@ use crate::types::{
 // Constants: closed header/claim member values (bap-role-attestation/1 §2)
 // ============================================================================
 
-const ALG_EDDSA: &str = "EdDSA";
-const TYP_ROLE_ATTESTATION: &str = "ba+role-attestation";
-const ED25519_SIGNATURE_SEGMENT_BYTES: usize = 86;
+pub(crate) const SIGNATURE_SEGMENT_BYTES: usize = 86;
+
+pub(crate) struct RoleProfile<const N: usize> {
+    pub(crate) alg: &'static str,
+    pub(crate) typ: &'static str,
+    pub(crate) validate_key: fn(&[u8; N]) -> Result<()>,
+}
+
+const ED25519: RoleProfile<32> = RoleProfile {
+    alg: "EdDSA",
+    typ: "ba+role-attestation",
+    validate_key: |key| {
+        if ed25519::acceptable_public_key(key) {
+            Ok(())
+        } else {
+            Err(Invalid)
+        }
+    },
+};
 
 // ============================================================================
 // attestation_signing_input: signing-input production (§4 surface 1)
@@ -83,56 +99,55 @@ pub fn attestation_signing_input(
     attestation: &AttestationInput,
     bounds: &Bounds,
 ) -> Result<ProducedSigningInput> {
-    // REQ-RA1-CLAIM-closed-required / -window: validate every input field.
-    validate_kid(&attestation.attestor_key_id, bounds)?;
-    validate_identifier(&attestation.jti, bounds)?;
-    validate_kid(&attestation.key_id, bounds)?;
-    if attestation.nbf >= attestation.exp {
-        return Err(Invalid); // REQ-RA1-CLAIM-window (nbf < exp)
-    }
+    produce_attestation(
+        &attestation.attestor_key_id,
+        AttestationPayload {
+            jti: &attestation.jti,
+            key_id: &attestation.key_id,
+            public_key: attestation.public_key,
+            role: attestation.role,
+            not_before: attestation.nbf,
+            expires_at: attestation.exp,
+        },
+        bounds,
+        &ED25519,
+    )
+}
 
-    // Header object (JCS sorts members: alg < kid < typ).
-    let header = JsonValue::Object(vec![
-        ("alg".to_string(), JsonValue::String(ALG_EDDSA.to_string())),
-        (
-            "kid".to_string(),
-            JsonValue::String(attestation.attestor_key_id.clone()),
-        ),
-        (
-            "typ".to_string(),
-            JsonValue::String(TYP_ROLE_ATTESTATION.to_string()),
-        ),
-    ]);
-
-    // Payload object (JCS sorts members: exp < jti < key_id < nbf <
-    // public_key < role < v; derived first-hand from the corpus payload
-    // segment). `public_key` is base64url of exactly the 32 raw key bytes
-    // (REQ-RA1-CLAIM-public-key); `role` is exactly "issuer"/"holder"
-    // (REQ-RA1-CLAIM-role-closed-set).
-    // Key acceptance (rule S1): a weak subject key is never attested.
-    if !crate::ed25519::acceptable_public_key(&attestation.public_key) {
+pub(crate) fn produce_attestation<const N: usize>(
+    attestor_key_id: &str,
+    attestation: AttestationPayload<&str, N>,
+    bounds: &Bounds,
+    profile: &RoleProfile<N>,
+) -> Result<ProducedSigningInput> {
+    validate_kid(attestor_key_id, bounds)?;
+    validate_identifier(attestation.jti, bounds)?;
+    validate_kid(attestation.key_id, bounds)?;
+    if attestation.not_before >= attestation.expires_at {
         return Err(Invalid);
     }
+    (profile.validate_key)(&attestation.public_key)?;
+    let header = JsonValue::Object(vec![
+        ("alg".into(), JsonValue::String(profile.alg.into())),
+        ("kid".into(), JsonValue::String(attestor_key_id.into())),
+        ("typ".into(), JsonValue::String(profile.typ.into())),
+    ]);
     let public_key = b64url_to_string(&base64url_encode(&attestation.public_key))?;
     let payload = JsonValue::Object(vec![
-        ("exp".to_string(), JsonValue::Int(attestation.exp)),
+        ("exp".into(), JsonValue::Int(attestation.expires_at)),
+        ("jti".into(), JsonValue::String(attestation.jti.into())),
         (
-            "jti".to_string(),
-            JsonValue::String(attestation.jti.clone()),
+            "key_id".into(),
+            JsonValue::String(attestation.key_id.into()),
         ),
+        ("nbf".into(), JsonValue::Int(attestation.not_before)),
+        ("public_key".into(), JsonValue::String(public_key)),
         (
-            "key_id".to_string(),
-            JsonValue::String(attestation.key_id.clone()),
+            "role".into(),
+            JsonValue::String(attestation.role.as_str().into()),
         ),
-        ("nbf".to_string(), JsonValue::Int(attestation.nbf)),
-        ("public_key".to_string(), JsonValue::String(public_key)),
-        (
-            "role".to_string(),
-            JsonValue::String(attestation.role.as_str().to_string()),
-        ),
-        ("v".to_string(), JsonValue::Int(1)),
+        ("v".into(), JsonValue::Int(1)),
     ]);
-
     build_produced(&header, &payload, bounds)
 }
 
@@ -166,7 +181,7 @@ pub fn assemble_attestation_compact(
     let bounds = resolve_bounds(bounds);
     if input.protected_segment.len() as u64 > bounds.encoded_segment_bytes()
         || input.payload_segment.len() as u64 > bounds.encoded_segment_bytes()
-        || ED25519_SIGNATURE_SEGMENT_BYTES as u64 > bounds.encoded_segment_bytes()
+        || SIGNATURE_SEGMENT_BYTES as u64 > bounds.encoded_segment_bytes()
     {
         return Err(Invalid);
     }
@@ -187,7 +202,7 @@ pub fn assemble_attestation_compact(
     compact.extend_from_slice(&base64url_encode(signature));
     // REQ-RA1-API-assembly-revalidate + REQ-RA1-API-symmetry: the same
     // profile semantics as decode/verify gate the composed bytes.
-    decode_attestation_parts(&compact, &bounds)?;
+    decode_attestation_parts(&compact, &bounds, &ED25519)?;
     Ok(compact)
 }
 
@@ -208,7 +223,7 @@ pub fn assemble_attestation_compact(
 /// (`REQ-RA1-CLAIM-canonical`); the decoded signature MUST be exactly 64
 /// bytes.
 pub fn decode_attestation(compact: &[u8], bounds: &Bounds) -> Result<AttestationDecoded> {
-    let a = decode_attestation_parts(compact, bounds)?;
+    let a = decode_attestation_parts(compact, bounds, &ED25519)?;
     Ok(AttestationDecoded {
         attestor_key_id: a.key_id,
         jti: a.payload.jti,
@@ -278,7 +293,7 @@ pub fn verify_attestation(
         }
     }
 
-    let a = decode_attestation_parts(compact, &bounds)?;
+    let a = decode_attestation_parts(compact, &bounds, &ED25519)?;
 
     // REQ-RA1-VERIFY-attestor-signature: the header kid equals the attestor
     // key id (the kid is a hint; the TRUSTED key is the caller's), and the
@@ -347,33 +362,30 @@ pub fn verify_attestation(
 /// The fully-decoded role-attestation compact: the two raw segments (borrowed
 /// from the input compact), the decoded 64-byte signature, the validated
 /// header `kid`, and the validated payload.
-struct DecodedAttestation<'a> {
-    protected_seg: &'a [u8],
-    payload_seg: &'a [u8],
-    signature: [u8; 64],
-    key_id: String,
-    payload: AttestationPayload,
+pub(crate) struct DecodedAttestation<'a, const N: usize> {
+    pub(crate) protected_seg: &'a [u8],
+    pub(crate) payload_seg: &'a [u8],
+    pub(crate) signature: [u8; 64],
+    pub(crate) key_id: String,
+    pub(crate) payload: AttestationPayload<String, N>,
 }
 
-/// Intermediate attestation-payload decode (the fields the surfaces carry).
-struct AttestationPayload {
-    jti: String,
-    key_id: String,
-    public_key: [u8; 32],
-    role: Role,
-    not_before: i64,
-    expires_at: i64,
+pub(crate) struct AttestationPayload<T, const N: usize> {
+    pub(crate) jti: T,
+    pub(crate) key_id: T,
+    pub(crate) public_key: [u8; N],
+    pub(crate) role: Role,
+    pub(crate) not_before: i64,
+    pub(crate) expires_at: i64,
 }
 
-/// Splits, bounds, decodes, and structurally validates a role-attestation
-/// compact. Shared by [`decode_attestation`], [`verify_attestation`], and the
-/// assembly revalidation: the `REQ-RA1-API-symmetry` single seam. The
-/// decoded signature segment MUST be exactly 64 bytes; both JSON segments
-/// MUST equal their JCS re-encoding.
-fn decode_attestation_parts<'a>(
+/// Bound and decode both canonical role-attestation profiles through the same
+/// structural checks, selected explicitly by the facade.
+pub(crate) fn decode_attestation_parts<'a, const N: usize>(
     compact: &'a [u8],
     bounds: &Bounds,
-) -> Result<DecodedAttestation<'a>> {
+    profile: &RoleProfile<N>,
+) -> Result<DecodedAttestation<'a, N>> {
     // REQ1-BOUNDS-ordering: both whole-input ceilings precede structural work.
     validate_compact_size(compact.len(), bounds)?;
     let (protected_seg, payload_seg, signature_seg) = split_compact_bounded(compact, bounds)?;
@@ -390,8 +402,8 @@ fn decode_attestation_parts<'a>(
     signature.copy_from_slice(&sig_raw);
     let header = json_decode(&header_bytes, bounds)?;
     let payload_json = json_decode(&payload_bytes, bounds)?;
-    let key_id = validate_attestation_header(&header, &header_bytes, bounds)?;
-    let payload = validate_attestation_payload(&payload_json, &payload_bytes, bounds)?;
+    let key_id = validate_attestation_header(&header, &header_bytes, bounds, profile)?;
+    let payload = validate_attestation_payload(&payload_json, &payload_bytes, bounds, profile)?;
     Ok(DecodedAttestation {
         protected_seg,
         payload_seg,
@@ -401,16 +413,16 @@ fn decode_attestation_parts<'a>(
     })
 }
 
-/// Validates the protected header is exactly
-/// `{alg:"EdDSA", kid:<valid kid>, typ:"ba+role-attestation"}`
+/// Validates the closed protected header under the selected role profile
 /// (`REQ-RA1-HEADER-closed-set`; every unlisted member or value is invalid).
 /// Returns the validated `kid` (the attestor key id hint). Canonical form: the
 /// protected segment bytes MUST equal the exact JCS re-encoding of the header
 /// (`REQ-RA1-CLAIM-canonical`).
-fn validate_attestation_header(
+fn validate_attestation_header<const N: usize>(
     header: &JsonValue,
     header_bytes: &[u8],
     bounds: &Bounds,
+    profile: &RoleProfile<N>,
 ) -> Result<String> {
     let members = match header {
         JsonValue::Object(m) => m,
@@ -430,11 +442,11 @@ fn validate_attestation_header(
         }
     }
     match alg {
-        Some(JsonValue::String(s)) if s == ALG_EDDSA => {}
+        Some(JsonValue::String(s)) if s == profile.alg => {}
         _ => return Err(Invalid),
     }
     match typ {
-        Some(JsonValue::String(s)) if s == TYP_ROLE_ATTESTATION => {}
+        Some(JsonValue::String(s)) if s == profile.typ => {}
         _ => return Err(Invalid),
     }
     let kid_str = match kid {
@@ -453,15 +465,16 @@ fn validate_attestation_header(
 /// public_key, role, nbf, exp}`, every member required, no other member
 /// accepted, a numeric member encoded as a float invalid. `jti` is a
 /// non-empty bounded StringOrURI (grant-`jti` rules), `key_id` follows the
-/// `kid` rules, `public_key` is canonical base64url of exactly 32 raw bytes,
+/// `kid` rules, `public_key` is canonical base64url of the profile key,
 /// `role` is exactly `"issuer"` or `"holder"`, and `nbf < exp`
 /// (`REQ-RA1-CLAIM-window`). Canonical form: the payload segment bytes MUST
 /// equal the exact JCS re-encoding of the payload.
-fn validate_attestation_payload(
+fn validate_attestation_payload<const N: usize>(
     payload: &JsonValue,
     payload_bytes: &[u8],
     bounds: &Bounds,
-) -> Result<AttestationPayload> {
+    profile: &RoleProfile<N>,
+) -> Result<AttestationPayload<String, N>> {
     let members = match payload {
         JsonValue::Object(m) => m,
         _ => return Err(Invalid),
@@ -493,7 +506,7 @@ fn validate_attestation_payload(
     }
     let jti = take_string_or_uri(jti, bounds)?;
     let key_id = take_kid(key_id, bounds)?;
-    let public_key = take_public_key(public_key, bounds)?;
+    let public_key = take_public_key(public_key, bounds, profile)?;
     let role = take_role(role)?;
     let not_before = take_integral_date(nbf)?;
     let expires_at = take_integral_date(exp)?;
@@ -557,7 +570,7 @@ fn projected_base64url_decoded_len(encoded_len: usize) -> Result<usize> {
 /// Assembles the RFC 7515 two-segment signing input
 /// (`protected_segment || "." || payload_segment`): the exact bytes the
 /// Ed25519 signature covers (`REQ1-SIGNING-exact-input`).
-fn signing_input_bytes(protected_seg: &[u8], payload_seg: &[u8]) -> Vec<u8> {
+pub(crate) fn signing_input_bytes(protected_seg: &[u8], payload_seg: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(protected_seg.len() + 1 + payload_seg.len());
     out.extend_from_slice(protected_seg);
     out.push(b'.');
@@ -580,7 +593,7 @@ fn build_produced(
     let payload_segment = base64url_encode(&payload_jcs);
     if protected_segment.len() as u64 > bounds.encoded_segment_bytes()
         || payload_segment.len() as u64 > bounds.encoded_segment_bytes()
-        || ED25519_SIGNATURE_SEGMENT_BYTES as u64 > bounds.encoded_segment_bytes()
+        || SIGNATURE_SEGMENT_BYTES as u64 > bounds.encoded_segment_bytes()
     {
         return Err(Invalid);
     }
@@ -610,18 +623,18 @@ fn validate_produced_json(bytes: &[u8], bounds: &Bounds) -> Result<()> {
     Ok(())
 }
 
-/// The final signature segment for a 64-byte Ed25519 signature is always 86
+/// The final signature segment for a raw 64-byte signature is always 86
 /// base64url bytes. Project the complete compact before allocating it.
-fn projected_compact_len(protected_len: usize, payload_len: usize) -> Result<usize> {
+pub(crate) fn projected_compact_len(protected_len: usize, payload_len: usize) -> Result<usize> {
     protected_len
         .checked_add(payload_len)
-        .and_then(|n| n.checked_add(ED25519_SIGNATURE_SEGMENT_BYTES + 2))
+        .and_then(|n| n.checked_add(SIGNATURE_SEGMENT_BYTES + 2))
         .ok_or(Invalid)
 }
 
 /// Role attestations use both the generic compact ceiling and the profile's
 /// standalone signed-artifact (`anchor_bytes`) ceiling.
-fn validate_compact_size(compact_len: usize, bounds: &Bounds) -> Result<()> {
+pub(crate) fn validate_compact_size(compact_len: usize, bounds: &Bounds) -> Result<()> {
     let compact_len = u64::try_from(compact_len).map_err(|_| Invalid)?;
     if compact_len > bounds.compact_bytes() || compact_len > bounds.anchor_bytes() {
         return Err(Invalid);
@@ -654,7 +667,7 @@ fn split_compact_bounded<'a>(
 
 /// Resolves the caller's nested bounds: `None` = the profile maximum
 /// (tighten-only by `Bounds::new` construction).
-fn resolve_bounds(nested: Option<&Bounds>) -> Bounds {
+pub(crate) fn resolve_bounds(nested: Option<&Bounds>) -> Bounds {
     match nested {
         None => Bounds::maximum(),
         Some(b) => *b,
@@ -690,9 +703,13 @@ fn take_kid(value: Option<&JsonValue>, bounds: &Bounds) -> Result<String> {
 }
 
 /// Extracts `public_key`: a string whose canonical base64url decodes to
-/// exactly 32 raw Ed25519 bytes (`REQ-RA1-CLAIM-public-key`). `None` →
+/// a valid key for the selected role profile. `None` →
 /// `Invalid`.
-fn take_public_key(value: Option<&JsonValue>, bounds: &Bounds) -> Result<[u8; 32]> {
+fn take_public_key<const N: usize>(
+    value: Option<&JsonValue>,
+    bounds: &Bounds,
+    profile: &RoleProfile<N>,
+) -> Result<[u8; N]> {
     let s = match value {
         Some(JsonValue::String(s)) => s,
         _ => return Err(Invalid),
@@ -702,12 +719,9 @@ fn take_public_key(value: Option<&JsonValue>, bounds: &Bounds) -> Result<[u8; 32
         return Err(Invalid);
     }
     let raw = base64url_decode(s.as_bytes())?;
-    if raw.len() != 32 || !crate::ed25519::acceptable_public_key(&raw) {
-        return Err(Invalid); // width, and key acceptance (rule S1)
-    }
-    let mut arr = [0u8; 32];
-    arr.copy_from_slice(&raw);
-    Ok(arr)
+    let key = raw.try_into().map_err(|_| Invalid)?;
+    (profile.validate_key)(&key)?;
+    Ok(key)
 }
 
 /// Extracts `role`: exactly the string `"issuer"` or `"holder"`

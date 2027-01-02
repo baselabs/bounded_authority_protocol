@@ -2,8 +2,8 @@
 
 A pure, deterministic Go implementation of the Bounded Authority Protocol (BAP) verification
 profiles: contract-majors 1 and 2 (Ed25519) and 3 (ES256), the local-loopback HTTP proof
-profile, the role-attestation and content-assertion profiles, and the ES256 content
-assertion and action approval profiles.
+profile, the Ed25519 and ES256 role-attestation and content-assertion profiles, and the action
+approval profile.
 
 It checks the exact bytes of a grant, a holder proof, or an evidence object against public keys
 and expected context that you supply. The host owns trust, replay reservations, revocation state,
@@ -196,6 +196,7 @@ SEC1 keys and 64-byte raw `r || s` signatures). Each major rejects the others' b
 | Verifiers | `VerifyGrant`, `CheckEnvelope`, `CheckChain`, `VerifyHistoricalAnchor`, `VerifyKeyTransition`, `VerifyAnchoredExport` |
 | Local-loopback HTTP proofs | `LocalLoopbackHTTPUriNormalize`, `LocalLoopbackHTTPProofSigningInput`, `AssembleLocalLoopbackHTTPCompact`, `DecodeLocalLoopbackHTTPProof`, `CheckLocalLoopbackHTTPEnvelope` |
 | Role attestations | `AttestationSigningInput`, `AssembleAttestationCompact`, `DecodeAttestation`, `VerifyAttestation` |
+| ES256 role attestations | `RoleAttestationES256` with `AttestationSigningInput`, `AssembleCompact`, `DecodeAttestation`, `VerifyAttestation` |
 | Content assertions | `AssertionSigningInput`, `AssembleContentAssertionCompact`, `DecodeContentAssertion`, `VerifyContentAssertion`, `ContentDigest`, `AssertionDigest`, `VerifyContentAssertionSuccessor` |
 | ES256 content assertions | `ContentAssertionES256` with `AssertionSigningInput`, `AssembleCompact`, `DecodeAssertion`, `VerifyAssertion`, `ContentDigest`, `AssertionDigest`, `VerifySuccessor` |
 | Action approval | `NewApprovalRecord`, `EncodeApprovalRecord`, `DecodeApprovalRecord`, `VerifyApprovalEdDSA`, `VerifyApprovalES256`, `CheckApproval` |
@@ -205,6 +206,11 @@ SEC1 keys and 64-byte raw `r || s` signatures). Each major rejects the others' b
 `EcdsaProfile` also carries its own EC JWK and thumbprint methods. The package-level loopback,
 role-attestation, and content-assertion functions use Ed25519. The ES256 assertion facade uses
 a distinct protected type, signing-input kind, and successor facts.
+
+For P-256 role attestations, sign `ES256AttestationSigningInput.Message` and pass the raw,
+low-S `r || s` signature to `RoleAttestationES256{}.AssembleCompact`. For verification, supply
+both uncompressed SEC1 public keys, the attestor's validity window, the expected subject key ID,
+and the evaluation time.
 
 **Errors.** Error-returning functions use `nil` or exactly `ErrInvalid`.
 The action approval facades return a closed host-local `ApprovalDiagnostic`.
@@ -309,6 +315,7 @@ Copying the SDK directory alone is sufficient to run the certified suite.
 | v1 / v2 / v3 | 283 / 268 / 292 |
 | Local-loopback HTTP | 44 (36 URI, 8 proof) |
 | Role attestation | 40 |
+| ES256 role attestation | 256 |
 | Content assertion | 154 (131 assertion, 9 digest, 14 successor) |
 | Producer canonicality | 75 |
 | Selector float zero | 161 |

@@ -248,7 +248,7 @@ order and outcome projections. Each corpus closes its indexed file set.
 | Certified profile | Elixir CLI | Python, Rust, and Go source checkout |
 |---|---:|---:|
 | [ES256 content assertion](../../../spec/bap-content-assertion-es256-v1.md#8-conformance-and-release) | 223 | 223 each |
-| [ES256 role attestation](../../../spec/bap-role-attestation-es256-v1.md#6-conformance-and-release) | 256 | Separate qualification |
+| [ES256 role attestation](../../../spec/bap-role-attestation-es256-v1.md#6-conformance-and-release) | 256 | 256 each, with the holder custody separation case checked in one direction |
 | [Holder custody attestation](../../../spec/bap-holder-custody-attestation-v1.md#6-conformance-and-release) | 76 | No runner |
 | [Action approval](../../../spec/bap-action-approval-v1.md#7-conformance-and-release) | 202 pure cases | 331 each, including 129 SDK-owned cases |
 
