@@ -5,7 +5,7 @@ modules, result families, and the changes a release can make.
 
 ## Two version numbers
 
-- **Package versions** (`1.0.0`, `2.0.0`, `2.2.0`) are Hex releases of this library, following
+- **Package versions** (`1.0.0`, `2.0.0`, `2.3.0`) are Hex releases of this library, following
   [Semantic Versioning](https://semver.org). "Package 2.x" means every release from 2.0.0 before
   3.0.0.
 - **Contract-majors** (1, 2, 3) are closed wire profiles, each with its own namespace

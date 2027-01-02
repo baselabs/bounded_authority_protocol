@@ -8,12 +8,24 @@ supported release line and the [changelog](../../CHANGELOG.md) for release histo
 
 ```elixir
 defp deps do
-  [{:bounded_authority_protocol, "~> 2.2"}]
+  [{:bounded_authority_protocol, "~> 2.3"}]
 end
 ```
 
-`~> 2.2` admits every later 2.x release. Then run `mix deps.update bounded_authority_protocol` and
+`~> 2.3` admits every later 2.x release. Then run `mix deps.update bounded_authority_protocol` and
 the packaged corpora ([Recipes](recipes.md#run-every-packaged-corpus)).
+
+## From 2.2 to 2.3
+
+Your code needs no change. Existing profiles keep their bytes, functions and verdicts.
+
+To attest P-256 keys with a P-256 attestor, call
+`BoundedAuthorityProtocol.RoleAttestation.ES256.V1`. Update every verifier of these attestations
+before you issue the first one. An earlier release refuses them, and
+`BoundedAuthorityProtocol.RoleAttestation.V1` accepts only Ed25519 attestations.
+
+If you keep your own list of packaged corpora, add `selector-nesting` and
+`attestation-profiles/role-attestation-es256/v1`.
 
 ## From 2.1 to 2.2
 

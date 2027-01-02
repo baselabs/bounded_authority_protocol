@@ -844,7 +844,7 @@ only cases run in Elixir. For action approval, Elixir runs 202 of the 331 cases,
 Install the shell command for the same Hex version as your Mix project. For example:
 
 ```sh
-mix escript.install hex bounded_authority_protocol 2.2.0
+mix escript.install hex bounded_authority_protocol 2.3.0
 ```
 
 From your project directory, run `bounded_authority_conformance` once per corpus with

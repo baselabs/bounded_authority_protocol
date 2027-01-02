@@ -9,7 +9,7 @@ Download this `.livemd` file, open it in [Livebook](https://livebook.dev), and c
 **Open → Import from file**, then **Run all**. Use a [supported Elixir and Erlang/OTP toolchain](../../topics/reference/compatibility.md)
 with access to Hex. The notebook makes its own temporary keys and needs no secrets or services.
 
-[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.2.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Fdelegation-and-budgets.livemd).
+[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.3.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Fdelegation-and-budgets.livemd).
 
 Run the [core walkthrough](bap-walkthrough.livemd) first if grants and holder proofs are new to you.
 
@@ -18,7 +18,7 @@ Run the [core walkthrough](bap-walkthrough.livemd) first if grants and holder pr
 Install the exact published package.
 
 ```elixir
-Mix.install([{:bounded_authority_protocol, "== 2.2.0"}])
+Mix.install([{:bounded_authority_protocol, "== 2.3.0"}])
 ```
 
 <!-- livebook:{"output":true} -->

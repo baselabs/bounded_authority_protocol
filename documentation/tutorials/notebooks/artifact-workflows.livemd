@@ -9,7 +9,7 @@ Download this `.livemd` file, open it in [Livebook](https://livebook.dev), and c
 with access to Hex. All keys are ephemeral and generated here; the package receives only public
 keys and signatures. No secrets or external services are needed.
 
-[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.2.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Fartifact-workflows.livemd).
+[Open the published notebook in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fbaselabs%2Fbounded_authority_protocol%2Fblob%2Fbaselabs_bounded_authority_protocol-v2.3.0%2Fdocumentation%2Ftutorials%2Fnotebooks%2Fartifact-workflows.livemd).
 
 See [Choose a profile](../../topics/profiles/choosing-a-profile.md) first. The
 [HTTP walkthrough](bap-walkthrough.livemd) covers majors 1 and 3. This notebook covers
@@ -20,7 +20,7 @@ major 2 and the artifact helpers. The displayed outputs are checked by the test 
 Install the exact published package.
 
 ```elixir
-Mix.install([{:bounded_authority_protocol, "== 2.2.0"}])
+Mix.install([{:bounded_authority_protocol, "== 2.3.0"}])
 ```
 
 <!-- livebook:{"output":true} -->

@@ -4,6 +4,11 @@ All notable changes to `bounded_authority_protocol` are documented here.
 
 ## [Unreleased]
 
+## [2.3.0] (2027-01-02)
+
+This release adds role attestations for P-256 keys. Existing profiles keep their bytes, functions and
+verdicts. See [Upgrading](documentation/how-to/upgrading.md) for the steps.
+
 ### Added
 
 - Browser package 0.3.0 exposes approval document revision 2 as `approvalDocumentV2`. It uses
