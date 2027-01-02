@@ -350,6 +350,7 @@ sdks/go/content_assertion_es256_corpus_test.go
 priv/conformance/authenticated-operations/signed-successor-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assembly-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assertion-structure-cases.json
+priv/conformance/attestation-profiles/role-attestation-es256/v1/attestation-cases.json
 priv/conformance/content-profiles/action-approval/v1/approval-cases.json
 priv/conformance/attestation-profiles/session-bounds/cases-1.json
 priv/conformance/attestation-profiles/session-bounds/cases-10.json
@@ -531,6 +532,7 @@ lib/bounded_authority_protocol/conformance/cli.ex
 sdks/python/candidate/test_profiles.py
 sdks/go/content_assertion_es256_corpus_test.go
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assertion-structure-cases.json
+priv/conformance/attestation-profiles/role-attestation-es256/v1/attestation-cases.json
 priv/conformance/attestation-profiles/holder-custody-attestation/v1/attestation-cases.json
 priv/conformance/attestation-profiles/holder-custody-attestation/v1/custody-separation-cases.json
 priv/conformance/attestation-profiles/holder-custody-attestation/v1/profile.json
@@ -621,6 +623,7 @@ EOF
 priv/conformance/authenticated-operations/signed-successor-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assembly-cases.json
 priv/conformance/attestation-profiles/content-assertion-es256/v1/assertion-structure-cases.json
+priv/conformance/attestation-profiles/role-attestation-es256/v1/attestation-cases.json
 priv/conformance/content-profiles/action-approval/v1/approval-cases.json
 priv/conformance/attestation-profiles/session-bounds/profile.json
 priv/conformance/attestation-profiles/session-bounds/cases-1.json
