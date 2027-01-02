@@ -23,7 +23,6 @@ Elixir and the TypeScript verifier provide the last row. The TypeScript namespac
 
 [ES256 role attestations](../../../spec/bap-role-attestation-es256-v1.md) use a separate API and
 conformance corpus. The Elixir namespace is `BoundedAuthorityProtocol.RoleAttestation.ES256.V1`.
-The TypeScript source exports `roleAttestationEs256`.
 
 A [sandboxed WebAssembly module](../../how-to/sandboxed-verifier.md) runs the Rust verifier in a host
 that has no native SDK.
