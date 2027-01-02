@@ -14,9 +14,9 @@ apply. Use the [Hex archive](https://hex.pm/packages/bounded_authority_protocol)
 
 ## Optional signer
 
-The [Elixir signer](https://hex.pm/packages/bounded_authority_report_adapter) 2.x requires this
-package at `~> 2.0`, so both resolve in one Mix project. Signer 1.x requires the 1.x line and does not
-resolve with it. See [Choosing a profile](../profiles/choosing-a-profile.md) for the contract-major to sign.
+The [Elixir signer](https://hex.pm/packages/bounded_authority_report_adapter) 2.x requires the 2.x
+line of this package, so both resolve in one Mix project. Signer 2.2 requires `~> 2.3`. Signer 1.x
+requires the 1.x line and does not resolve with it. See [Choosing a profile](../profiles/choosing-a-profile.md) for the contract-major to sign.
 
 ## Security floors
 
